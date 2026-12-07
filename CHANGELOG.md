@@ -4,6 +4,21 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循
 [SemVer](https://semver.org/lang/zh-CN/)。
 
+## [1.3.0] - 2026-12-07
+
+金融模式补上宿主标准组合里的时间上下文与提醒工具：模型知道当前时间，并能在会话里创建、查看定时任务。
+
+### Added
+
+- 金融模式的 preset 补回 `@deepseek-ai/dsh-time-context` 与 `@deepseek-ai/dsh-tool-schedule`。前者把当前时间与时区交给模型；后者贡献 `schedule_create` / `schedule_list` / `schedule_edit` / `schedule_view`（具体工具名由宿主版本决定），提醒到期后投递回创建它的会话。
+- 这两行在 `engines.dsh` 下限 0.2.1-rc.2 的 `standard` 组合里已存在，宿主版本下限不变。
+
+### Changed
+
+- 预设漂移守卫不再把 `time-context` / `tool-schedule` 记为「有意省略」：金融模式的组合与基线 `standard` 对齐到同一表面，偏离只剩 persona 身份与金融专用行。
+- npm 包描述与中英文介绍统一为「170+ 免费 FTShare 数据接口、无需 API Key」，安装页与插件市场卡片口径一致。
+- README 在功能截图后增加微信群二维码，并说明二维码定时更新。
+
 ## [1.2.1] - 2026-11-27
 
 模拟盘依赖下限提到 0.9.0：1.2.0 发布时 0.9.0 尚未上架，本版把 FTShare 品牌入口与品牌写法统一带进安装。
@@ -438,3 +453,4 @@ K 线改由上游 `0.6.11` 提供，FT 定制构建退场；本次只更新装�
 [1.1.1]: https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/compare/v1.1.0...v1.1.1
 [1.2.0]: https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/compare/v1.1.1...v1.2.0
 [1.2.1]: https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/compare/v1.2.0...v1.2.1
+[1.3.0]: https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/compare/v1.2.1...v1.3.0
