@@ -7,9 +7,9 @@
  * bundle requires 0.2.2-rc.1 the whole delegated surface follows that host:
  * one `tool-subagent-control` instance registers send_message, interrupt_agent
  * and list_agents (0.2.2 folded the `/list-agents` subpath into it), and the
- * spawn tool carries the host's model-selection keys. The preset still keeps
- * the 0.2.0-era tooling surface: the rows 0.2.2 added to `standard` stay
- * omitted and are recorded in FLOOR_OMITTED_ROWS. Two guards therefore run:
+ * spawn tool carries the host's model-selection keys. The preset mirrors that
+ * floor surface completely, including the time context and the reminder tools
+ * that its `standard` already declares. Two guards therefore run:
  *
  * 1. the floor: the composition equals the `dsh-v0.2.2-rc.1` tag's preset,
  *    row for row, except the omitted rows above;
@@ -73,8 +73,8 @@ const PRESET_ONLY_ROWS = ['mcp-dsh-kline', 'ft-ftshare-tools', 'ft-ftshare-mask'
 const FLOOR_TAG = 'dsh-v0.2.2-rc.1'
 /** The floor composition size at that tag; growing requires a re-sync. */
 const FLOOR_PLUGIN_COUNT = 22
-/** Floor rows this preset deliberately omits (it keeps the 0.2.0-era surface). */
-const FLOOR_OMITTED_ROWS = ['time-context', 'tool-schedule']
+/** Floor rows this preset deliberately omits; none: it carries the whole floor surface. */
+const FLOOR_OMITTED_ROWS = []
 /** Floor rows this bundle deliberately no longer carries. */
 const RETIRED_FLOOR_ROWS = []
 /** Rows the reachable host's standard carries and this preset omits. */
@@ -506,10 +506,11 @@ describe('the finance preset in this bundle', () => {
     const floorRows = floor === null ? [] : requirePlugins(floorPatch, UPSTREAM_PRESET_ID, floor.label)
     /** The floor declares the `delegation` group only while it still ships it. */
     const floorCarriesDelegation = floorRows.some(row => row.id === 'delegation')
+    /** Rows whose absence the floor guard tolerates; the drift message names them. */
+    const absentRows = () => [...RETIRED_FLOOR_ROWS, ...FLOOR_OMITTED_ROWS]
     /** Floor rows this preset does not mirror: retired rows plus the recorded group leftovers. */
     const floorDropped = () => new Set([
-      ...RETIRED_FLOOR_ROWS,
-      ...FLOOR_OMITTED_ROWS,
+      ...absentRows(),
       ...(floorCarriesDelegation ? [] : CURRENT_DROPPED_ROWS),
     ])
 
@@ -540,7 +541,7 @@ describe('the finance preset in this bundle', () => {
       assert.deepEqual(
         drift,
         [],
-        `"${PRESET_ID}" drifted from ${floor.label} ("${UPSTREAM_PRESET_ID}"); only the persona prefix and suffix may differ, and only ${[...RETIRED_FLOOR_ROWS, ...FLOOR_OMITTED_ROWS].join(', ')} may be absent`,
+        `"${PRESET_ID}" drifted from ${floor.label} ("${UPSTREAM_PRESET_ID}"); only the persona prefix and suffix may differ${absentRows().length > 0 ? `, and only ${absentRows().join(', ')} may be absent` : ', and no row may be absent'}`,
       )
     })
 
