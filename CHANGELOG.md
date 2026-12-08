@@ -123,7 +123,7 @@
 ### Changed
 
 - `packages/dsh-fft-bundle/README.md` 的「免费申请地址」由登录后的 `/me/profile?tab=api-key`
-  （只带 `utm_source`）改为 `https://ftai.chat/ftshare?utm_source=dsh-fft&utm_medium=AI&utm_campaign=dsh`
+  （只带 `utm_source`）改为 `https://ftai.chat/?utm_source=dsh-fft&utm_medium=AI&utm_campaign=dsh`
 - 仓库内两个未发布插件的 `#path:` 依赖边随本版前移到 `v1.0.4`
 
 ### Note

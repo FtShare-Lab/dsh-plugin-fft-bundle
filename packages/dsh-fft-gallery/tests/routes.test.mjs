@@ -260,13 +260,13 @@ describe('personal entries', () => {
   it('adds a link, defaulting the title to its host, then edits and removes it', async () => {
     const dir = await scratch()
     const route = createStateRoute({ stateFile: join(dir, 'state.json'), now: () => '2026-11-19T00:00:00.000Z' })
-    const added = await (await post(route, { op: 'add-link', url: 'https://market.ft.tech/gateway/doc/' })).json()
+    const added = await (await post(route, { op: 'add-link', url: 'https://ftai.chat/ftshare-gateway/doc/' })).json()
     assert.equal(added.ok, true)
     assert.equal(added.state.links.length, 1)
     const [link] = added.state.links
     assert.match(link.id, /^link_[a-z0-9]{8,}$/u)
-    assert.equal(link.title, 'market.ft.tech')
-    assert.equal(link.url, 'https://market.ft.tech/gateway/doc/')
+    assert.equal(link.title, 'ftai.chat')
+    assert.equal(link.url, 'https://ftai.chat/ftshare-gateway/doc/')
     assert.equal(link.at, '2026-11-19T00:00:00.000Z')
 
     const edited = await (await post(route, { op: 'update-link', id: link.id, title: 'FtShare 接口文档' })).json()
