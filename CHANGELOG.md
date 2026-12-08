@@ -4,6 +4,26 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循
 [SemVer](https://semver.org/lang/zh-CN/)。
 
+## [1.3.1] - 2026-12-08
+
+本版把 1.3.0（当时发布失败、从未上 npm）一起补上：金融模式恢复宿主标准组合里的时间上下文与定时任务工具。自包含安装包内联的模拟盘升到 0.12.0、FTShare 底座升到 0.4.7、画廊升到 0.1.5，依赖下限同步抬到本次实际内联的版本。
+
+### Changed
+
+- 内联的 `@dsh-ft/dsh-fft-paper-trading` 由 0.9.0 升到 0.12.0：场内基金（ETF / LOF / 封闭式 / REITs）可交易、分红入现金与空闲资金计息、标的名称目录与涨跌停区间、下单卡与提示重做，以及账户面板与顶栏数据一致性修复。
+- 内联的 `@dsh-ft/dsh-fft-ftshare` 由 0.4.4 升到 0.4.7：判定不再丢掉标量数组与空容器里的数字与嵌套字段，结果被截断时提示改为指向官方 Python SDK。
+- 内联的 `@dsh-ft/dsh-fft-gallery` 由 0.1.3 升到 0.1.5：右侧栏标签由「金融组件画廊」缩短为「画廊」；0.1.5 本身只是文档与组件目录重发。
+- 依赖下限抬高到本次内联的版本：模拟盘 `>=0.12.0`、FTShare `>=0.4.7`、画廊 `>=0.1.5`；设置页 `>=0.7.3`、出图 `>=0.2.0`、K 线 `>=0.6.11` 维持不变。
+
+### Components
+
+- `@dsh-ft/dsh-fft-paper-trading`：0.9.0 → 0.12.0
+- `@dsh-ft/dsh-fft-ftshare`：0.4.4 → 0.4.7
+- `@dsh-ft/dsh-fft-gallery`：0.1.3 → 0.1.5
+- `@dsh-ft/dsh-fft-settings`：0.7.3（不变）
+- `@dsh-ft/dsh-fft-plot`：0.2.0（不变）
+- `@ftshare-lab/dsh-kline`：0.6.11（不变）
+
 ## [1.3.0] - 2026-12-07
 
 金融模式补上宿主标准组合里的时间上下文与提醒工具：模型知道当前时间，并能在会话里创建、查看定时任务。
@@ -453,4 +473,5 @@ K 线改由上游 `0.6.11` 提供，FT 定制构建退场；本次只更新装�
 [1.1.1]: https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/compare/v1.1.0...v1.1.1
 [1.2.0]: https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/compare/v1.1.1...v1.2.0
 [1.2.1]: https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/compare/v1.2.0...v1.2.1
+[1.3.1]: https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/compare/v1.2.1...v1.3.0
