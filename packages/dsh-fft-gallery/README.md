@@ -47,6 +47,9 @@ dsh plugin --profile desktop add @dsh-ft/dsh-fft-gallery
 （plugin 可选：`{ "kind": "侧栏 tab kind" }` 或 `{ "panel": "主栏面板 id" }`）、`category`
 （可选：`market` / `research` / `chart` / `tool` / `panel`）、`homepage`、`author`、`engines.dsh` 可选。
 
+`summary` 每种语言 ≤ 500 字符、`details` ≤ 20000 字符：上限只为挡超大内容，写长了不影响收录，
+卡片按行截断、详情页滚动。单条不合格只丢这一条，同仓库其他条目照常上架。
+
 作者缺省取仓库 owner；截图只用作者自己的 HTTPS 地址，画廊不托管图片。
 
 ## 目录如何更新

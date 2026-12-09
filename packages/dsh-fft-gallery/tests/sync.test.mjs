@@ -143,6 +143,25 @@ describe('parseManifest', () => {
     )
   })
 
+  it('drops one bad entry and keeps the rest when a collector is provided', () => {
+    const text = JSON.stringify({
+      entries: [
+        webEntry({ id: 'demo.one' }),
+        webEntry({ id: 'demo.two', summary: { zh: '长'.repeat(501), en: 'ok' } }),
+        webEntry({ id: 'demo.three' }),
+      ],
+    })
+    const dropped = []
+    const entries = parseManifest(text, {
+      file: 'manifest.json',
+      baseManifestUrl: MANIFEST_URL,
+      onEntryError: (error, index) => dropped.push({ index, message: error.message }),
+    })
+    assert.deepEqual(entries.map(entry => entry.id), ['demo.one', 'demo.three'])
+    assert.deepEqual(dropped.map(item => item.index), [1])
+    assert.match(dropped[0].message, /longer than 500 characters/)
+  })
+
   it('rejects an empty manifest and unknown top-level fields', () => {
     assert.throws(() => parseManifest('{"entries":[]}'), /entries must be a non-empty array/)
     assert.throws(
@@ -186,8 +205,10 @@ describe('validateEntry', () => {
   })
 
   it('holds the summary and details limits', () => {
-    assert.throws(() => validateEntry(webEntry({ summary: { zh: '长'.repeat(81), en: 'ok' } })), /longer than 80 characters/)
-    assert.throws(() => validateEntry(webEntry({ details: { zh: '长'.repeat(801), en: 'ok' } })), /longer than 800 characters/)
+    assert.doesNotThrow(() => validateEntry(webEntry({ summary: { zh: '长'.repeat(500), en: 'ok' } })))
+    assert.throws(() => validateEntry(webEntry({ summary: { zh: '长'.repeat(501), en: 'ok' } })), /longer than 500 characters/)
+    assert.doesNotThrow(() => validateEntry(webEntry({ details: { zh: '长'.repeat(20000), en: 'ok' } })))
+    assert.throws(() => validateEntry(webEntry({ details: { zh: '长'.repeat(20001), en: 'ok' } })), /longer than 20000 characters/)
   })
 
   it('refuses a non-HTTPS url, embedded credentials and cross-kind fields', () => {
@@ -551,7 +572,7 @@ describe('syncFromGitHub', () => {
       log: () => {},
       warn: () => {},
     })
-    assert.deepEqual(summary, { written: 1, skipped: 0, failed: 0, dryRun: false })
+    assert.deepEqual(summary, { written: 1, skipped: 0, failed: 0, dropped: 0, dryRun: false })
     const names = await readdir(dir)
     assert.deepEqual(names, ['Example-Lab__dsh-ft-demo.json'])
     const written = JSON.parse(await readFile(join(dir, names[0]), 'utf8'))

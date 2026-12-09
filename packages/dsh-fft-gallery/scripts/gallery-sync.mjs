@@ -52,8 +52,13 @@ export const IMAGE_SIZE_HINT = 1024 * 1024
 const KINDS = new Set(['web', 'plugin'])
 const CATEGORY_IDS = new Set(Object.keys(CATEGORIES))
 const IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp'])
-const SUMMARY_MAX = 80
-const DETAILS_MAX = 800
+/**
+ * Content limits only stop oversized payloads reaching the catalog; they are not
+ * a prose review. The shelf clamps the card and the detail page scrolls, so a
+ * longer sentence is a layout detail, never a broken entry.
+ */
+const SUMMARY_MAX = 500
+const DETAILS_MAX = 20000
 const MAX_SCREENSHOTS = 4
 const NPM_NAME = /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/
 const SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/
@@ -306,9 +311,12 @@ export function validateEntry(entry, { knownIds, file } = {}) {
  * @param options.baseManifestUrl - URL the manifest was read from; relative
  *   assets resolve against it. Falls back to `repoUrl`.
  * @param options.knownIds - ids already taken by other repositories.
+ * @param options.onEntryError - collector that turns a bad entry into a
+ *   warning: the remaining entries still validate and the repository keeps its
+ *   place in the catalog. Without it a single bad entry fails the manifest.
  * @returns the validated entries, in declaration order.
  */
-export function parseManifest(text, { file = MANIFEST_FILE, repoUrl = '', baseManifestUrl, knownIds } = {}) {
+export function parseManifest(text, { file = MANIFEST_FILE, repoUrl = '', baseManifestUrl, knownIds, onEntryError } = {}) {
   const base = baseManifestUrl ?? repoUrl
   const where = file === undefined ? MANIFEST_FILE : file
   const fail = message => { throw new GalleryError(`${where}: ${message}`) }
@@ -324,20 +332,27 @@ export function parseManifest(text, { file = MANIFEST_FILE, repoUrl = '', baseMa
   if (unknown.length > 0) fail(`unknown top-level field(s): ${unknown.join(', ')}`)
   if (!Array.isArray(data.entries) || data.entries.length === 0) fail('entries must be a non-empty array')
 
-  return data.entries.map((raw, index) => {
-    if (!isObject(raw)) fail(`entry #${index + 1} must be an object`)
-    const extra = Object.keys(raw).filter(key => !MANIFEST_FIELDS.has(key))
-    if (extra.length > 0) fail(`entry #${index + 1} has unknown field(s): ${extra.join(', ')}`)
-    const entry = { ...raw }
-    if (raw.cover !== undefined) entry.cover = resolveAsset(base, raw.cover)
-    if (Array.isArray(raw.screenshots)) {
-      entry.screenshots = raw.screenshots.map((shot, shotIndex) => {
-        if (!isObject(shot) || shot.src === undefined) return shot
-        return { ...shot, src: resolveAsset(base, shot.src) }
-      })
+  const entries = []
+  for (const [index, raw] of data.entries.entries()) {
+    try {
+      if (!isObject(raw)) fail(`entry #${index + 1} must be an object`)
+      const extra = Object.keys(raw).filter(key => !MANIFEST_FIELDS.has(key))
+      if (extra.length > 0) fail(`entry #${index + 1} has unknown field(s): ${extra.join(', ')}`)
+      const entry = { ...raw }
+      if (raw.cover !== undefined) entry.cover = resolveAsset(base, raw.cover)
+      if (Array.isArray(raw.screenshots)) {
+        entry.screenshots = raw.screenshots.map((shot, shotIndex) => {
+          if (!isObject(shot) || shot.src === undefined) return shot
+          return { ...shot, src: resolveAsset(base, shot.src) }
+        })
+      }
+      entries.push(validateEntry(entry, { file: where, knownIds }))
+    } catch (error) {
+      if (onEntryError === undefined) throw error
+      onEntryError(error, index)
     }
-    return validateEntry(entry, { file: where, knownIds })
-  })
+  }
+  return entries
 }
 
 /**
@@ -698,7 +713,7 @@ async function writeJson(file, value) {
  * A broken repository (no manifest, invalid entries, network failure) is a
  * warning; the run continues. Only a failure to search at all is fatal.
  *
- * @returns `{ written, skipped, failed, dryRun }` counts for the caller.
+ * @returns `{ written, skipped, failed, dropped, dryRun }` counts for the caller.
  */
 export async function syncFromGitHub(options = {}, context = {}) {
   const {
@@ -720,7 +735,7 @@ export async function syncFromGitHub(options = {}, context = {}) {
   log(`topic ${TOPIC}: ${repositories.length} repositories`)
 
   const knownIds = await existingIds(entriesDir, warn)
-  const summary = { written: 0, skipped: 0, failed: 0, dryRun }
+  const summary = { written: 0, skipped: 0, failed: 0, dropped: 0, dryRun }
   for (const repository of repositories) {
     const name = `${repository.owner}/${repository.name}`
     const target = entriesFileName(repository)
@@ -745,9 +760,23 @@ export async function syncFromGitHub(options = {}, context = {}) {
     for (const [file, ids] of knownIds) if (file !== target) for (const id of ids) taken.add(id)
     let entries
     try {
-      entries = parseManifest(manifest, { file: `${name}/${MANIFEST_FILE}`, repoUrl: repository.url, baseManifestUrl: rawUrl, knownIds: taken })
+      entries = parseManifest(manifest, {
+        file: `${name}/${MANIFEST_FILE}`,
+        repoUrl: repository.url,
+        baseManifestUrl: rawUrl,
+        knownIds: taken,
+        onEntryError: (error, index) => {
+          warn(`${name}: entry #${index + 1} dropped (${error instanceof Error ? error.message : String(error)})`)
+          summary.dropped += 1
+        },
+      })
     } catch (error) {
       warn(`${name}: ${error instanceof Error ? error.message : String(error)}; skipped`)
+      summary.failed += 1
+      continue
+    }
+    if (entries.length === 0) {
+      warn(`${name}: no valid entry left; skipped`)
       summary.failed += 1
       continue
     }
@@ -766,7 +795,7 @@ export async function syncFromGitHub(options = {}, context = {}) {
   }
 
   if (summary.written === 0) warn('no repository produced an entries file')
-  log(`${dryRun ? 'dry run' : 'sync'}: ${summary.written} written, ${summary.skipped} skipped, ${summary.failed} failed`)
+  log(`${dryRun ? 'dry run' : 'sync'}: ${summary.written} written, ${summary.skipped} skipped, ${summary.failed} failed, ${summary.dropped} entries dropped`)
   return summary
 }
 
