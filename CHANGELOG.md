@@ -4,6 +4,15 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循
 [SemVer](https://semver.org/lang/zh-CN/)。
 
+## [1.3.2] - 2026-12-09
+
+文档与申请入口的 FtShare 链接改到新官网首页；画廊的收录规则改为逐条判定，一条条目不合格不再连累整个仓库。模拟盘与底座的对应 patch（0.12.1 / 0.4.8 / 0.7.4）随依赖下界解析安装。
+
+### Changed
+
+- README 的「免费申请地址」与画廊示例里的接口文档链接改到 `https://ftai.chat/` 新地址，渠道参数不变。
+- 画廊收录规则：条目摘要上限放宽到 500 字符（详情 20000），单条超限或格式错误只跳过该条，同仓库其他条目照常收录。
+
 ## [1.3.1] - 2026-12-08
 
 本版把 1.3.0（当时发布失败、从未上 npm）一起补上：金融模式恢复宿主标准组合里的时间上下文与定时任务工具。自包含安装包内联的模拟盘升到 0.12.0、FTShare 底座升到 0.4.7、画廊升到 0.1.5，依赖下限同步抬到本次实际内联的版本。
@@ -475,3 +484,4 @@ K 线改由上游 `0.6.11` 提供，FT 定制构建退场；本次只更新装�
 [1.2.1]: https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/compare/v1.2.0...v1.2.1
 [1.3.1]: https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/compare/v1.2.1...v1.3.0
+[1.3.2]: https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/compare/v1.3.1...v1.3.2
