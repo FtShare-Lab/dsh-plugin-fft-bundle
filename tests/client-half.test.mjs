@@ -22,6 +22,7 @@ function fakeReact() {
     useEffect: () => {},
     useCallback: fn => fn,
     useMemo: fn => fn(),
+    useRef: () => ({ current: null }),
   }
 }
 
@@ -79,13 +80,18 @@ describe('browser half', () => {
       },
     }
     exportsObject.apply(ctx)
-    assert.deepEqual(injections, ['ftshare.settings.card'])
-    assert.equal(registrations.length, 1)
-    assert.equal(registrations[0].key, 'ftshare.settings.card')
-    assert.equal(registrations[0].options.id, 'workbench')
+    assert.deepEqual(injections, ['ftshare.settings.card', 'settings.onboarding'])
+    const card = registrations.find(entry => entry.key === 'ftshare.settings.card')
+    assert.ok(card, 'workbench card was not registered')
+    assert.equal(card.options.id, 'workbench')
     // Sits between the API Key card (10) and the request log card (20).
-    assert.equal(registrations[0].options.order, 15)
-    assert.equal(typeof registrations[0].component, 'function')
+    assert.equal(card.options.order, 15)
+    assert.equal(typeof card.component, 'function')
+    const landing = registrations.find(entry => entry.key === 'settings.onboarding')
+    assert.ok(landing, 'landing step was not registered')
+    assert.equal(landing.options.id, 'ft-landing')
+    assert.equal(landing.options.order, 10)
+    assert.equal(typeof landing.component, 'function')
   })
 
   it('renders its loading state without touching the network', () => {
@@ -101,7 +107,8 @@ describe('browser half', () => {
         register: (options, component) => registered.push(component),
       },
     })
-    const text = textOf(registered[0]()).join(' ')
+    const card = registered.find(component => component.name === 'WorkbenchCard') ?? registered[0]
+    const text = textOf(card()).join(' ')
     assert.match(text, /金融工作台/u)
     assert.match(text, /正在读取/u)
     // The card must never show what it has not read.

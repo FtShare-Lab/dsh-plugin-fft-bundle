@@ -4,8 +4,13 @@ window.__ModuleLoader__.load({
     var module = { exports: {} }
     var exports = module.exports
     const React = require('react')
-    const { useCallback, useEffect, useState } = React
+    const { useCallback, useEffect, useRef, useState } = React
     const h = React.createElement
+    // The onboarding step is mounted inside the settings layout. A portal keeps
+    // its fixed backdrop relative to the viewport even when a parent transforms.
+    const createPortal = (() => {
+      try { return require('react-dom')?.createPortal } catch { return undefined }
+    })()
 
     /** Exact route the host half serves; the two are one contract. */
     const ROUTE = '/api/ft-workbench'
@@ -231,6 +236,547 @@ window.__ModuleLoader__.load({
 @media(max-width:540px) { .ftw .ftw-row { grid-template-columns:12px minmax(0,1fr); } .ftw .ftw-row dd { grid-column:2; } }
 `
 
+
+    // ===== FT 首屏（settings.onboarding） =====
+    /** Host settings-shell seat for first-run steps. */
+    const LANDING_SLOT = 'settings.onboarding'
+    const LANDING_ID = 'ft-landing'
+    const LANDING_ORDER = 10
+    const LANDING_STORAGE_KEY = 'dsh-fft.landing.v1'
+    const FREE_KEY_NOTICE_STORAGE_KEY = 'dsh-fft.free-key-notice.v1'
+    const LANDING_INTERVAL_MS = 6000
+    const LANDING_START_DELAY_MS = 600
+    const LANDING_PYTHON_URL = 'https://www.python.org/downloads/'
+    const LANDING_ACCOUNT_URL = 'https://ftai.chat/login?utm_source=dsh-fft&utm_medium=AI&utm_campaign=dsh&utm_content=welcome'
+
+    /**
+     * First-run copy. The K-line slide is the upstream 0.7.1 welcome copy
+     * verbatim; the other three keep the same slots so the dialog height does
+     * not move while it rotates.
+     */
+    const LANDING_COPY = {
+      zh: {
+        product: 'FT 金融工作台',
+        badge: '金融研究 · 模拟交易',
+        close: '关闭',
+        slides: [
+          {
+            title: '看行情，也能直接画出来。',
+            lead: '从一张 K 线开始，用自然语言分析走势、绘制图形，再继续选中、修改和撤销。',
+            tags: ['多市场行情', '技术指标', '自然语言绘图'],
+            visual: 'kline',
+            caption: '绘图功能示意',
+          },
+          {
+            title: '模拟盘里，大展身手。',
+            lead: 'A 股、ETF、期货都能模拟下单，成交、持仓和复盘都留在本地。',
+            tags: ['A 股与 ETF', '期货', '复盘'],
+            visual: 'paper',
+            caption: '账户与下单卡示意',
+          },
+          {
+            title: '聊天，就是研究。',
+            lead: 'FTShare 数据取回来，在对话里直接生成折线、柱状和对比图。',
+            tags: ['FTShare 数据', '内联 SVG', '一键生成'],
+            visual: 'plot',
+            caption: '研究出图示意',
+          },
+          {
+            title: '看看大家怎么用数据。',
+            lead: '从画廊里挑一个现成工作流，打开就能用。',
+            tags: ['真实用例', '组件目录', '一键打开'],
+            visual: 'gallery',
+            caption: '画廊用例示意',
+          },
+        ],
+        connectTitle: '免费注册 FTShare，连接行情数据',
+        connectBody: '注册后获取 API Key，即可在插件中连接。',
+        connectNote: '免费数据覆盖依公开源、接口及账号权限而定。',
+        register: '免费注册 / 登录',
+        configure: '已有 Key，去配置',
+        skip: '先使用基础行情',
+        skipHint: '无需填写 Key，也可先体验',
+        ready: '运行需要 Python 3.11+，已有 3.12 / 3.13 无需重装',
+        limited: 'K 线功能受限 · 需要 Python 3.11+',
+        limitedDetail: '当前 Python 版本低于 K 线要求；数据、模拟交易、画廊不受影响。',
+        install: '安装指引',
+        previous: '上一张',
+        next: '下一张',
+        pause: '暂停轮播',
+        play: '播放轮播',
+        slideLabel: '第 {n} 张，共 {total} 张',
+        paper: { account: '模拟账户', available: '可用', positions: '持仓', pnl: '今日盈亏', value: '¥ 1,000,000', zero: '0', flat: '+0.00', symbol: '贵州茅台', code: '600519.XSHG', side: '买入 100 股', price: '¥ 1,523.00' },
+        gallery: [
+          { icon: '▤', label: '财报对比', meta: '财报' },
+          { icon: '↗', label: '涨停复盘', meta: '复盘' },
+          { icon: '◔', label: '资金流', meta: '资金' },
+          { icon: '◫', label: '自选看板', meta: '看板' },
+        ],
+      },
+      en: {
+        product: 'FT Finance Workbench',
+        badge: 'Research · Paper trading',
+        close: 'Close',
+        slides: [
+          {
+            title: 'See the market. Draw it directly.',
+            lead: 'Start from a K-line, analyze and draw in natural language, then select, edit or undo.',
+            tags: ['Multi-market', 'Indicators', 'Natural-language drawing'],
+            visual: 'kline',
+            caption: 'Drawing illustration',
+          },
+          {
+            title: 'Take the paper account for a spin.',
+            lead: 'Paper-trade A-shares, ETFs and futures; orders, positions and reviews stay local.',
+            tags: ['A-shares & ETFs', 'Futures', 'Reviews'],
+            visual: 'paper',
+            caption: 'Account and order ticket illustration',
+          },
+          {
+            title: 'Chat is research.',
+            lead: 'Pull FTShare data and generate line, bar and comparison charts right in the conversation.',
+            tags: ['FTShare data', 'Inline SVG', 'One-click chart'],
+            visual: 'plot',
+            caption: 'Research chart illustration',
+          },
+          {
+            title: 'See how people use data.',
+            lead: 'Pick a ready-made workflow from the gallery and open it.',
+            tags: ['Real examples', 'Catalog', 'One-click open'],
+            visual: 'gallery',
+            caption: 'Gallery example illustration',
+          },
+        ],
+        connectTitle: 'Register for free and connect FTShare',
+        connectBody: 'Get an API key after registration, then connect it in the plugin.',
+        connectNote: 'Free coverage depends on public sources, endpoints and account access.',
+        register: 'Register / sign in',
+        configure: 'I have a key',
+        skip: 'Use basic market data',
+        skipHint: 'Try it without a key',
+        ready: 'Requires Python 3.11+. Existing 3.12 / 3.13 works.',
+        limited: 'K-line limited · needs Python 3.11+',
+        limitedDetail: 'The current Python version is below the K-line requirement; data, paper trading and the gallery are unaffected.',
+        install: 'Install guide',
+        previous: 'Previous',
+        next: 'Next',
+        pause: 'Pause carousel',
+        play: 'Play carousel',
+        slideLabel: 'Slide {n} of {total}',
+        paper: { account: 'Paper account', available: 'Available', positions: 'Positions', pnl: 'Day P&L', value: '¥ 1,000,000', zero: '0', flat: '+0.00', symbol: 'Kweichow Moutai', code: '600519.XSHG', side: 'Buy 100 shares', price: '¥ 1,523.00' },
+        gallery: [
+          { icon: '▤', label: 'Financials', meta: 'Filings' },
+          { icon: '↗', label: 'Limit-up review', meta: 'Review' },
+          { icon: '◔', label: 'Fund flows', meta: 'Flows' },
+          { icon: '◫', label: 'Watchboard', meta: 'Board' },
+        ],
+      },
+    }
+    const LANDING = ZH ? LANDING_COPY.zh : LANDING_COPY.en
+    const LANDING_SLIDES = LANDING.slides
+
+    function landingStorage() {
+      try { return typeof window === 'undefined' ? undefined : window.localStorage } catch { return undefined }
+    }
+    function landingSeen(storage = landingStorage()) {
+      try { return storage?.getItem(LANDING_STORAGE_KEY) === '1' } catch { return false }
+    }
+    function markLandingSeen(storage = landingStorage()) {
+      try {
+        storage?.setItem(LANDING_STORAGE_KEY, '1')
+        storage?.setItem(FREE_KEY_NOTICE_STORAGE_KEY, '1')
+      } catch {}
+    }
+    function suppressFreeKeyNotice(storage = landingStorage()) {
+      try { storage?.setItem(FREE_KEY_NOTICE_STORAGE_KEY, '1') } catch {}
+    }
+    function landingEnvironment(data) {
+      if (data?.ok === true) return 'ready'
+      const runtime = data?.runtime
+      const code = runtime?.failure_code
+      const status = runtime?.python?.status
+      if (typeof code === 'string' && code.startsWith('PYTHON_')) return 'limited'
+      if (['missing', 'too_old', 'venv_unavailable', 'store_alias', 'unusable'].includes(status)) return 'limited'
+      if (runtime?.stage === 'blocked' || runtime?.stage === 'error') return 'limited'
+      return 'unknown'
+    }
+    function landingReducedMotion() {
+      try { return globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches === true } catch { return false }
+    }
+
+    function LandingTagIcon({ index }) {
+      const nodes = [
+        [
+          h('path', { key: 'line', d: 'M4 3v14M10 5v10M16 2v16' }),
+          h('path', { key: 'fill', className: 'ftl-icon-fill', d: 'M2 6h4v6H2zM8 8h4v4H8zM14 5h4v8h-4z' }),
+        ],
+        [h('path', { key: 'line', d: 'M2 14 6 8l4 3 4-7 4 3M2 18h16' })],
+        [
+          h('path', { key: 'line', d: 'm3 15 5-8 5 5 4-9' }),
+          h('circle', { key: 'a', className: 'ftl-icon-fill', cx: 3, cy: 15, r: 1.3 }),
+          h('circle', { key: 'b', className: 'ftl-icon-fill', cx: 8, cy: 7, r: 1.3 }),
+          h('circle', { key: 'c', className: 'ftl-icon-fill', cx: 13, cy: 12, r: 1.3 }),
+          h('circle', { key: 'd', className: 'ftl-icon-fill', cx: 17, cy: 3, r: 1.3 }),
+        ],
+      ]
+      return h('svg', { viewBox: '0 0 20 20', 'aria-hidden': 'true' }, nodes[index] ?? nodes[0])
+    }
+
+    /** K-line 0.7.1 welcome illustration, kept as-is. */
+    function LandingKlineArt() {
+      return h('svg', { viewBox: '0 0 640 126', preserveAspectRatio: 'xMidYMid slice', 'aria-hidden': 'true', className: 'ftl-art-svg' },
+        h('defs', null,
+          h('linearGradient', { id: 'ftlChartFade', x1: '0', x2: '1' },
+            h('stop', { stopColor: 'var(--ftl-bg)', stopOpacity: '.85' }),
+            h('stop', { offset: '.2', stopColor: 'var(--ftl-bg)', stopOpacity: '0' }),
+            h('stop', { offset: '.8', stopColor: 'var(--ftl-bg)', stopOpacity: '0' }),
+            h('stop', { offset: '1', stopColor: 'var(--ftl-bg)', stopOpacity: '.85' }),
+          ),
+        ),
+        h('path', { className: 'ftl-grid', d: 'M0 35h640M0 75h640M80 8v110M160 8v110M240 8v110M320 8v110M400 8v110M480 8v110M560 8v110' }),
+        h('g', { className: 'ftl-wick', stroke: '#00aa82', fill: '#00aa82' },
+          h('path', { d: 'M24 77v29M67 70v31M131 37v37M196 37v34M261 58v33M326 72v35M391 53v34M456 20v35M521 38v32M586 60v34' }),
+          h('path', { d: 'M19 85h10v12H19zM62 78h10v15H62zM126 45h10v20h-10zM191 44h10v18h-10zM256 65h10v17h-10zM321 80h10v19h-10zM386 62h10v18h-10zM451 26h10v22h-10zM516 45h10v17h-10zM581 70h10v14h-10z' }),
+        ),
+        h('g', { className: 'ftl-wick', stroke: '#f04462', fill: '#f04462' },
+          h('path', { d: 'M45 66v29M88 46v36M109 33v28M153 30v30M174 19v32M218 43v37M239 47v42M283 66v30M304 76v35M348 70v35M369 57v36M413 37v35M434 25v30M478 23v29M499 28v31M543 49v34M564 59v34M608 65v31' }),
+          h('path', { d: 'M40 73h10v16H40zM83 53h10v22H83zM104 39h10v17h-10zM148 35h10v18h-10zM169 25h10v17h-10zM213 50h10v22h-10zM234 53h10v25h-10zM278 73h10v18h-10zM299 85h10v18h-10zM343 77h10v18h-10zM364 64h10v23h-10zM408 45h10v20h-10zM429 32h10v17h-10zM473 29h10v16h-10zM494 35h10v17h-10zM538 56h10v20h-10zM559 66h10v18h-10zM603 72h10v17h-10z' }),
+        ),
+        h('path', { className: 'ftl-wave', d: 'm174 19 130 92 152-91 130 74' }),
+        h('g', { fill: '#fff', stroke: '#e58a51', strokeWidth: '1.4' },
+          h('circle', { cx: '174', cy: '19', r: '3' }), h('circle', { cx: '304', cy: '111', r: '3' }),
+          h('circle', { cx: '456', cy: '20', r: '3' }), h('circle', { cx: '586', cy: '94', r: '3' }),
+        ),
+        h('path', { d: 'M0 0h640v126H0z', fill: 'url(#ftlChartFade)' }),
+      )
+    }
+
+    function LandingPaperArt() {
+      return h('div', { className: 'ftl-paper', 'aria-hidden': 'true' },
+        h('div', { className: 'ftl-paper-head' },
+          h('span', null, LANDING.paper.account),
+          h('strong', null, LANDING.paper.value),
+        ),
+        h('div', { className: 'ftl-paper-grid' },
+          h('div', null, h('span', null, LANDING.paper.available), h('b', null, LANDING.paper.zero)),
+          h('div', null, h('span', null, LANDING.paper.positions), h('b', null, LANDING.paper.zero)),
+          h('div', null, h('span', null, LANDING.paper.pnl), h('b', { className: 'ftl-up' }, LANDING.paper.flat)),
+        ),
+        h('div', { className: 'ftl-order' },
+          h('span', { className: 'ftl-order-symbol' }, LANDING.paper.symbol),
+          h('span', null, LANDING.paper.code),
+          h('span', { className: 'ftl-order-side' }, LANDING.paper.side),
+          h('span', { className: 'ftl-order-price' }, LANDING.paper.price),
+        ),
+      )
+    }
+
+    function LandingPlotArt() {
+      return h('svg', { viewBox: '0 0 340 126', className: 'ftl-art-svg', 'aria-hidden': 'true' },
+        h('path', { className: 'ftl-grid', d: 'M20 24h300M20 62h300M20 100h300' }),
+        h('g', { className: 'ftl-bars' },
+          [36, 58, 44, 76, 62, 92, 70, 84, 54, 96, 72, 88].map((value, i) =>
+            h('rect', { key: i, x: 34 + i * 24, y: 104 - value, width: 11, height: value, rx: 2 }),
+          ),
+        ),
+        h('path', { className: 'ftl-trend', d: 'M40 86 64 72 88 80 112 52 136 60 160 38 184 48 208 34 232 44 256 26 280 34 304 18' }),
+        h('g', { className: 'ftl-dots' },
+          [40, 88, 136, 184, 232, 280, 304].map((x, i) =>
+            h('circle', { key: i, cx: x, cy: [86, 80, 60, 48, 44, 34, 18][i], r: 2.6 }),
+          ),
+        ),
+      )
+    }
+
+    function LandingGalleryArt() {
+      return h('div', { className: 'ftl-gallery', 'aria-hidden': 'true' },
+        LANDING.gallery.map((item, i) =>
+          h('div', { key: i, className: 'ftl-tile' },
+            h('span', { className: 'ftl-tile-icon' }, item.icon),
+            h('strong', null, item.label),
+            h('small', null, item.meta),
+          ),
+        ),
+      )
+    }
+
+    function LandingVisual({ visual }) {
+      if (visual === 'paper') return h(LandingPaperArt)
+      if (visual === 'plot') return h(LandingPlotArt)
+      if (visual === 'gallery') return h(LandingGalleryArt)
+      return h(LandingKlineArt)
+    }
+
+    function LandingOnboarding({ complete, openSection, explicit = false }) {
+      const [index, setIndex] = useState(0)
+      const [auto, setAuto] = useState(() => !landingReducedMotion())
+      const [paused, setPaused] = useState(false)
+      const [hidden, setHidden] = useState(false)
+      const [environment, setEnvironment] = useState('unknown')
+      const [seen] = useState(() => landingSeen())
+      const started = useRef(false)
+      const dialogRef = useRef(null)
+      const done = seen && !explicit
+      const slide = LANDING_SLIDES[index]
+
+      useEffect(() => {
+        if (!done) return
+        complete()
+      }, [done, complete])
+
+      useEffect(() => {
+        if (done) return
+        suppressFreeKeyNotice()
+        const controller = new AbortController()
+        const timer = setTimeout(() => controller.abort(), 2000)
+        let alive = true
+        fetch('/dsh-kline/healthz', { cache: 'no-store', signal: controller.signal })
+          .then(async response => ({ response, data: await response.json().catch(() => undefined) }))
+          .then(({ response, data }) => {
+            if (!alive) return
+            if (!response.ok && !data) return setEnvironment('unknown')
+            setEnvironment(landingEnvironment(data))
+          })
+          .catch(() => { if (alive) setEnvironment('unknown') })
+          .finally(() => clearTimeout(timer))
+        return () => { alive = false; clearTimeout(timer); controller.abort() }
+      }, [done])
+
+      useEffect(() => {
+        if (done) return
+        const node = dialogRef.current?.querySelector('[data-landing-autofocus]')
+        node?.focus?.()
+      }, [done])
+
+      useEffect(() => {
+        if (typeof document === 'undefined') return
+        const update = () => setHidden(document.hidden)
+        update()
+        document.addEventListener('visibilitychange', update)
+        return () => document.removeEventListener('visibilitychange', update)
+      }, [])
+
+      useEffect(() => {
+        if (done || createPortal === undefined || typeof document === 'undefined') return
+        const appRoot = document.getElementById('root')
+        if (appRoot === null) return
+        const previous = appRoot.inert
+        const previousOverflow = document.body.style.overflow
+        appRoot.inert = true
+        document.body.style.overflow = 'hidden'
+        return () => {
+          appRoot.inert = previous
+          document.body.style.overflow = previousOverflow
+        }
+      }, [done])
+
+      useEffect(() => {
+        if (done || !auto || paused || hidden) return
+        const delay = started.current ? LANDING_INTERVAL_MS : LANDING_START_DELAY_MS
+        started.current = true
+        const timer = setTimeout(() => {
+          if (index >= LANDING_SLIDES.length - 1) {
+            setIndex(0)
+            setAuto(false)
+          } else {
+            setIndex(value => value + 1)
+          }
+        }, delay)
+        return () => clearTimeout(timer)
+      }, [auto, done, hidden, index, paused])
+
+      if (done) return null
+
+      function finish(openSettings = false) {
+        markLandingSeen()
+        complete()
+        if (openSettings) openSection('dsh-fft')
+      }
+      function go(next) {
+        setAuto(false)
+        setIndex((next + LANDING_SLIDES.length) % LANDING_SLIDES.length)
+      }
+      function onKeyDown(event) {
+        if (event.key === 'Tab') {
+          const nodes = [...(dialogRef.current?.querySelectorAll('a[href],button:not([disabled]),[tabindex]:not([tabindex="-1"])') ?? [])]
+          if (nodes.length > 0) {
+            const first = nodes[0]
+            const last = nodes[nodes.length - 1]
+            if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus() }
+            else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
+          }
+          return
+        }
+        if (event.key === 'Escape') { event.preventDefault(); finish() }
+        else if (event.key === 'ArrowLeft') { event.preventDefault(); go(index - 1) }
+        else if (event.key === 'ArrowRight') { event.preventDefault(); go(index + 1) }
+        else if (event.key === ' ' || event.key === 'Spacebar') { event.preventDefault(); setPaused(value => !value) }
+      }
+
+      const limited = environment === 'limited'
+      const content = h('div', {
+        className: 'ftl-backdrop',
+        onMouseDown: event => { if (event.target === event.currentTarget) finish() },
+      },
+        h('style', null, LANDING_CSS),
+        h('section', {
+          ref: dialogRef,
+          className: 'ftl-dialog',
+          role: 'dialog',
+          'aria-modal': 'true',
+          'aria-labelledby': 'ftlTitle',
+          tabIndex: -1,
+          onKeyDown,
+          onMouseEnter: () => setPaused(true),
+          onMouseLeave: () => setPaused(false),
+          onFocusCapture: () => { if (started.current) setPaused(true) },
+          onBlurCapture: event => { if (!event.currentTarget.contains(event.relatedTarget)) setPaused(false) },
+        },
+          h('button', {
+            type: 'button',
+            className: 'ftl-close',
+            'aria-label': LANDING.close,
+            'data-landing-autofocus': '',
+            onClick: () => finish(),
+          }, '×'),
+          h('div', { className: 'ftl-identity' },
+            h('span', { className: 'ftl-logo', 'aria-hidden': 'true' }, 'FT'),
+            h('span', { className: 'ftl-product' }, LANDING.product),
+            h('span', { className: 'ftl-badge' }, LANDING.badge),
+          ),
+          h('div', { className: 'ftl-slide', 'aria-live': 'polite' },
+            h('h2', { id: 'ftlTitle', className: 'ftl-title' }, slide.title),
+            h('p', { className: 'ftl-lead' }, slide.lead),
+            h('div', { className: 'ftl-tags' }, slide.tags.map((tag, tagIndex) =>
+              h('span', { key: tag }, h(LandingTagIcon, { index: tagIndex }), tag),
+            )),
+            h('div', { className: 'ftl-visual' },
+              h(LandingVisual, { visual: slide.visual }),
+              slide.visual === 'kline' ? h('span', { className: 'ftl-caption' }, slide.caption) : null,
+            ),
+          ),
+          h('div', { className: 'ftl-controls' },
+            h('button', { type: 'button', className: 'ftl-arrow', 'aria-label': LANDING.previous, onClick: () => go(index - 1) }, '‹'),
+            h('div', { className: 'ftl-dots', role: 'tablist', 'aria-label': LANDING.product },
+              LANDING_SLIDES.map((item, i) => h('button', {
+                key: i,
+                type: 'button',
+                role: 'tab',
+                className: i === index ? 'ftl-dot active' : 'ftl-dot',
+                'aria-selected': i === index,
+                'aria-label': LANDING.slideLabel.replace('{n}', String(i + 1)).replace('{total}', String(LANDING_SLIDES.length)),
+                onClick: () => go(i),
+              })),
+            ),
+            h('button', { type: 'button', className: 'ftl-arrow', 'aria-label': LANDING.next, onClick: () => go(index + 1) }, '›'),
+            auto ? h('button', {
+              type: 'button',
+              className: 'ftl-pause',
+              'aria-label': paused ? LANDING.play : LANDING.pause,
+              onClick: () => setPaused(value => !value),
+            }, paused ? '▶' : '⏸') : null,
+            auto && !paused ? h('span', { key: index, className: 'ftl-progress' }, h('i', null)) : null,
+          ),
+          h('div', { className: 'ftl-connect' },
+            h('h3', null, LANDING.connectTitle),
+            h('p', null, LANDING.connectBody),
+            h('p', null, LANDING.connectNote),
+            h('div', { className: 'ftl-actions' },
+              h('a', { className: 'ftl-btn primary', href: LANDING_ACCOUNT_URL, target: '_blank', rel: 'noopener noreferrer' },
+                LANDING.register,
+                h('svg', { viewBox: '0 0 16 16', 'aria-hidden': 'true' }, h('path', { d: 'M8 3h5v5M13 3 6 10M6 4H3v9h9v-3' })),
+              ),
+              h('button', { type: 'button', className: 'ftl-btn', onClick: () => finish(true) }, LANDING.configure),
+            ),
+            h('div', { className: 'ftl-skip' },
+              h('button', { type: 'button', className: 'ftl-skip-btn', onClick: () => finish() }, LANDING.skip),
+              h('span', null, LANDING.skipHint),
+            ),
+          ),
+          h('div', { className: limited ? 'ftl-env limited' : 'ftl-env', title: limited ? LANDING.limitedDetail : undefined },
+            h('span', null, limited ? LANDING.limited : LANDING.ready),
+            h('a', { href: LANDING_PYTHON_URL, target: '_blank', rel: 'noopener noreferrer' }, LANDING.install),
+          ),
+        ),
+      )
+      return createPortal === undefined ? content : createPortal(content, document.body)
+    }
+
+    const LANDING_CSS = `
+.ftl-backdrop, .ftl-backdrop * { box-sizing:border-box; }
+.ftl-backdrop { --ftl-bg:var(--dsw-alias-bg-base,#15191f); --ftl-soft:var(--dsw-alias-bg-layer-2,#20262e); --ftl-border:var(--dsw-alias-border-l2,#303842); --ftl-text:var(--dsw-alias-label-primary,#f5f7fa); --ftl-muted:var(--dsw-alias-label-secondary,#aeb7c2); --ftl-accent:#ff6b00; --ftl-info:#60a5fa; --ftl-up:#ff6179; position:fixed; z-index:80; inset:0; display:grid; place-items:center; padding:16px; background:rgba(12,17,25,.35); color:var(--ftl-text); font-family:-apple-system,"Segoe UI",system-ui,"PingFang SC","Microsoft YaHei",sans-serif; font-size:12px; line-height:1.65; }
+.ftl-dialog { position:relative; width:min(640px,100%); max-height:calc(100dvh - 32px); overflow:auto; padding:32px 36px 0; border:1px solid var(--ftl-border); border-radius:20px; background:var(--ftl-bg); box-shadow:0 28px 70px rgba(15,25,40,.28); color:var(--ftl-text); outline:none; }
+.ftl-close { position:absolute; top:22px; right:20px; width:30px; height:30px; padding:0; border:0; border-radius:7px; background:transparent; color:var(--ftl-muted); cursor:pointer; font-size:20px; line-height:1; }
+.ftl-close:hover { background:var(--ftl-soft); color:var(--ftl-text); }
+.ftl-identity { display:flex; align-items:center; gap:10px; margin-bottom:27px; padding-right:24px; }
+.ftl-logo { display:grid; place-items:center; width:30px; height:30px; border-radius:7px; background:var(--ftl-accent); color:#fff; font-size:11px; font-weight:800; letter-spacing:-.3px; }
+.ftl-product { font-size:15px; font-weight:650; letter-spacing:.1px; }
+.ftl-badge { padding:4px 8px; border-radius:5px; background:color-mix(in srgb,var(--ftl-accent) 11%,var(--ftl-bg)); color:var(--ftl-text); font-size:11px; font-weight:600; white-space:nowrap; }
+.ftl-slide { min-height:318px; }
+.ftl-title { min-height:41px; margin:0 0 10px; color:var(--ftl-text); font-size:30px; font-weight:650; line-height:1.35; letter-spacing:-.7px; }
+.ftl-lead { min-height:48px; max-width:39em; margin:0; color:var(--ftl-muted); font-size:14px; line-height:1.7; }
+.ftl-tags { display:flex; flex-wrap:wrap; align-items:center; gap:6px 22px; min-height:22px; margin-top:18px; color:var(--ftl-muted); font-size:12px; }
+.ftl-tags span { display:inline-flex; align-items:center; gap:6px; white-space:nowrap; }
+.ftl-tags svg { width:14px; height:14px; fill:none; stroke:var(--ftl-muted); stroke-width:1.2; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+.ftl-tags .ftl-icon-fill { fill:var(--ftl-muted); stroke:none; }
+.ftl-visual { position:relative; height:126px; margin:20px -36px 0; overflow:hidden; background:linear-gradient(180deg,var(--ftl-bg),var(--ftl-soft)); }
+.ftl-art-svg { display:block; width:100%; height:126px; }
+.ftl-grid { stroke:var(--ftl-border); stroke-width:1; stroke-dasharray:3 4; fill:none; }
+.ftl-wick { stroke-width:1.2; }
+.ftl-wave { stroke:#e58a51; stroke-width:1.7; fill:none; stroke-linejoin:round; }
+.ftl-caption { position:absolute; right:35px; bottom:14px; color:var(--ftl-muted); font-size:10px; }
+.ftl-paper { display:grid; gap:6px; padding:8px 22px; }
+.ftl-paper-head { display:flex; align-items:baseline; justify-content:space-between; color:var(--ftl-muted); font-size:10px; }
+.ftl-paper-head strong { color:var(--ftl-text); font-size:16px; letter-spacing:-.3px; }
+.ftl-paper-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+.ftl-paper-grid > div { padding:4px 8px; border:1px solid var(--ftl-border); border-radius:6px; background:var(--ftl-bg); }
+.ftl-paper-grid span { display:block; color:var(--ftl-muted); font-size:9px; }
+.ftl-paper-grid b { font-size:12px; font-weight:600; }
+.ftl-up { color:var(--ftl-up); }
+.ftl-order { display:grid; grid-template-columns:auto minmax(0,1fr) auto auto; gap:8px; align-items:center; padding:5px 9px; overflow:hidden; border:1px solid color-mix(in srgb,var(--ftl-accent) 28%,var(--ftl-border)); border-radius:6px; background:color-mix(in srgb,var(--ftl-accent) 6%,var(--ftl-bg)); font-size:10px; }
+.ftl-order > span { min-width:0; white-space:nowrap; }
+.ftl-order-symbol { font-weight:650; }
+.ftl-order-side { color:var(--ftl-up); font-weight:600; }
+.ftl-order-price { color:var(--ftl-muted); }
+.ftl-bars rect { fill:color-mix(in srgb,var(--ftl-accent) 28%,var(--ftl-border)); }
+.ftl-trend { fill:none; stroke:var(--ftl-accent); stroke-width:2; stroke-linejoin:round; }
+.ftl-dots circle { fill:var(--ftl-bg); stroke:var(--ftl-accent); stroke-width:1.4; }
+.ftl-gallery { display:grid; grid-template-columns:1fr 1fr; gap:6px; padding:8px 22px; }
+.ftl-tile { display:grid; grid-template-columns:auto 1fr; grid-template-rows:auto auto; gap:0 8px; align-items:center; padding:6px 8px; border:1px solid var(--ftl-border); border-radius:6px; background:var(--ftl-bg); }
+.ftl-tile-icon { grid-row:1 / span 2; display:grid; place-items:center; width:20px; height:20px; border-radius:5px; background:color-mix(in srgb,var(--ftl-accent) 12%,var(--ftl-bg)); color:var(--ftl-accent); font-size:12px; }
+.ftl-tile strong { font-size:10px; font-weight:600; }
+.ftl-tile small { color:var(--ftl-muted); font-size:9px; }
+.ftl-controls { display:flex; align-items:center; gap:6px; min-height:30px; margin-top:2px; }
+.ftl-arrow,.ftl-pause { width:28px; height:28px; padding:0; border:1px solid var(--ftl-border); border-radius:5px; background:var(--ftl-soft); color:var(--ftl-text); cursor:pointer; line-height:1; opacity:.9; }
+.ftl-arrow:hover,.ftl-pause:hover { opacity:1; border-color:color-mix(in srgb,var(--ftl-accent) 40%,var(--ftl-border)); }
+.ftl-dots { display:flex; align-items:center; gap:0; margin:0 4px; }
+.ftl-dot { position:relative; width:24px; height:24px; padding:0; border:0; background:transparent; cursor:pointer; }
+.ftl-dot::before { content:""; position:absolute; left:9px; right:9px; top:9px; bottom:9px; border-radius:50%; background:color-mix(in srgb,var(--ftl-muted) 45%,var(--ftl-bg)); }
+.ftl-dot.active::before { left:4px; right:4px; top:11px; bottom:11px; border-radius:2px; background:var(--ftl-accent); }
+.ftl-progress { position:relative; flex:1 1 auto; height:2px; margin-left:8px; overflow:hidden; border-radius:2px; background:var(--ftl-border); }
+.ftl-progress i { display:block; width:100%; height:100%; background:var(--ftl-accent); transform-origin:left; animation:ftl-progress 6000ms linear forwards; }
+.ftl-connect { padding-top:24px; border-top:1px solid var(--ftl-border); }
+.ftl-connect h3 { margin:0 0 7px; color:var(--ftl-text); font-size:17px; font-weight:650; letter-spacing:-.25px; }
+.ftl-connect p { margin:0; color:var(--ftl-muted); font-size:12px; line-height:1.8; }
+.ftl-actions { display:flex; gap:10px; margin-top:18px; }
+.ftl-btn { display:inline-flex; align-items:center; justify-content:center; min-height:36px; padding:7px 17px; border:1px solid var(--ftl-border); border-radius:7px; background:var(--ftl-soft); color:var(--ftl-text); cursor:pointer; font:inherit; font-size:12px; font-weight:550; line-height:1.5; text-decoration:none; }
+.ftl-btn:hover { border-color:color-mix(in srgb,var(--ftl-accent) 40%,var(--ftl-border)); }
+.ftl-btn.primary { border-color:var(--ftl-accent); background:var(--ftl-accent); color:#fff; }
+.ftl-btn svg { width:13px; height:13px; fill:none; stroke:currentColor; stroke-width:1.5; }
+.ftl-skip { display:flex; align-items:center; gap:12px; margin:17px 0 24px; }
+.ftl-skip-btn { padding:2px 0; border:0; background:transparent; color:var(--ftl-muted); cursor:pointer; font:inherit; font-size:12px; }
+.ftl-skip-btn:hover { color:var(--ftl-accent); text-decoration:underline; text-underline-offset:4px; }
+.ftl-skip span { padding-left:12px; border-left:1px solid var(--ftl-border); color:var(--ftl-muted); font-size:11px; }
+.ftl-env { display:flex; align-items:center; gap:8px; margin:0 -36px; padding:15px 36px; border-top:1px solid var(--ftl-border); background:var(--ftl-soft); color:var(--ftl-muted); font-size:11px; line-height:1.6; border-radius:0 0 20px 20px; }
+.ftl-env.limited { color:var(--ftl-text); }
+.ftl-env a { flex-shrink:0; margin-left:auto; color:var(--ftl-muted); text-decoration:underline; text-underline-offset:3px; }
+.ftl-env a:hover { color:var(--ftl-accent); }
+.ftl-dialog :is(button,a):focus-visible { outline:2px solid var(--ftl-info); outline-offset:3px; }
+@keyframes ftl-progress { from { transform:scaleX(0) } to { transform:scaleX(1) } }
+@media (prefers-reduced-motion: reduce) { .ftl-progress i { animation:none; } }
+@media (max-width:560px) { .ftl-dialog { padding:26px 24px 0; border-radius:16px; } .ftl-title { font-size:26px; } .ftl-lead { font-size:13px; } .ftl-tags { gap:12px; font-size:11px; } .ftl-visual { height:111px; margin-left:-24px; margin-right:-24px; } .ftl-art-svg { height:111px; } .ftl-caption { right:24px; } .ftl-env { margin-left:-24px; margin-right:-24px; padding:14px 24px; font-size:10px; border-radius:0 0 16px 16px; } .ftl-actions { display:grid; grid-template-columns:1fr 1fr; } .ftl-skip span { display:none; } }
+`
+
     /** Browser context this card requires: the slots service plus the page's fetch. */
     function apply(ctx) {
       ctx.slots.inject(CARD_SLOT, () => ctx.slots.register({
@@ -238,11 +784,23 @@ window.__ModuleLoader__.load({
         id: CARD_ID,
         order: CARD_ORDER,
       }, WorkbenchCard))
+      // The first-run carousel is bundle-owned: the shared settings plugin only
+      // declares the slot and stays free of bundle-specific copy.
+      ctx.slots.inject(LANDING_SLOT, () => ctx.slots.register({
+        name: LANDING_SLOT,
+        id: LANDING_ID,
+        order: LANDING_ORDER,
+      }, LandingOnboarding))
     }
 
     const inject = ['slots']
     exports.apply = apply
     exports.inject = inject
+    exports.LANDING_SLIDES = LANDING_SLIDES
+    exports.LANDING_STORAGE_KEY = LANDING_STORAGE_KEY
+    exports.landingSeen = landingSeen
+    exports.markLandingSeen = markLandingSeen
+    exports.landingEnvironment = landingEnvironment
     return module.exports
   },
 })
