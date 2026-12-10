@@ -45,6 +45,7 @@ function textOf(node) {
   if (node === null || node === undefined || typeof node === 'boolean') return []
   if (typeof node === 'string' || typeof node === 'number') return [String(node)]
   if (Array.isArray(node)) return node.flatMap(textOf)
+  if (typeof node.type === 'function') return textOf(node.type(node.props ?? {}))
   return [].concat(textOf(node.children))
 }
 
@@ -60,7 +61,7 @@ describe('browser half', () => {
     assert.ok(exportsObject.inject.includes('slots'))
   })
 
-  it('contributes one card to the existing FT settings page', () => {
+  it('contributes the runtime and workbench cards to the existing FT settings page', () => {
     const spec = loadClient()
     const exportsObject = spec.factory(id => {
       if (id === 'react') return fakeReact()
@@ -80,18 +81,19 @@ describe('browser half', () => {
       },
     }
     exportsObject.apply(ctx)
-    assert.deepEqual(injections, ['ftshare.settings.card', 'settings.onboarding'])
-    const card = registrations.find(entry => entry.key === 'ftshare.settings.card')
-    assert.ok(card, 'workbench card was not registered')
-    assert.equal(card.options.id, 'workbench')
-    // Sits between the API Key card (10) and the request log card (20).
-    assert.equal(card.options.order, 15)
-    assert.equal(typeof card.component, 'function')
+    assert.deepEqual(injections, ['ftshare.settings.card', 'ftshare.settings.card', 'settings.onboarding'])
+    const runtime = registrations.find(entry => entry.options.id === 'runtime')
+    const workbench = registrations.find(entry => entry.options.id === 'workbench')
     const landing = registrations.find(entry => entry.key === 'settings.onboarding')
+    assert.ok(runtime, 'runtime card was not registered')
+    assert.equal(runtime.options.order, 0)
+    assert.ok(workbench, 'workbench card was not registered')
+    // Sits between the API Key card (10) and the request log card (20).
+    assert.equal(workbench.options.order, 15)
     assert.ok(landing, 'landing step was not registered')
     assert.equal(landing.options.id, 'ft-landing')
     assert.equal(landing.options.order, 10)
-    assert.equal(typeof landing.component, 'function')
+    for (const registration of registrations) assert.equal(typeof registration.component, 'function')
   })
 
   it('renders its loading state without touching the network', () => {
@@ -104,19 +106,23 @@ describe('browser half', () => {
     exportsObject.apply({
       slots: {
         inject: (key, callback) => callback(),
-        register: (options, component) => registered.push(component),
+        register: (options, component) => registered.push({ options, component }),
       },
     })
-    const card = registered.find(component => component.name === 'WorkbenchCard') ?? registered[0]
-    const text = textOf(card()).join(' ')
-    assert.match(text, /金融工作台/u)
-    assert.match(text, /正在读取/u)
-    // The card must never show what it has not read.
-    assert.doesNotMatch(text, /全部就绪/u)
+    const runtime = textOf(registered.find(entry => entry.options.id === 'runtime').component()).join(' ')
+    assert.match(runtime, /运行环境/u)
+    assert.match(runtime, /正在读取运行环境/u)
+    const workbench = textOf(registered.find(entry => entry.options.id === 'workbench').component()).join(' ')
+    assert.match(workbench, /金融工作台/u)
+    assert.match(workbench, /正在读取/u)
+    // The cards must never show what they have not read.
+    assert.doesNotMatch(runtime, /运行环境已就绪/u)
+    assert.doesNotMatch(workbench, /全部就绪/u)
   })
 
   it('reads the route constant the host half exports', async () => {
     const host = await import('../lib/index.js')
     assert.match(source, new RegExp(host.WORKBENCH_ROUTE.replaceAll('/', '\\/'), 'u'))
+    assert.match(source, new RegExp(host.RUNTIME_ROUTE.replaceAll('/', '\\/'), 'u'))
   })
 })

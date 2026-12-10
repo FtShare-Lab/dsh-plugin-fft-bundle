@@ -21,8 +21,15 @@ import {
   type WorkbenchHostLike,
   type WorkbenchStatus,
 } from './status.js'
+import {
+  collectRuntimeStatus,
+  RUNTIME_ROUTE,
+  startRuntimeInstall,
+  type RuntimeContext,
+} from './runtime.js'
 
 export * from './status.js'
+export { RUNTIME_ROUTE } from './runtime.js'
 
 /** Package name the Loader and the plugin manager show. */
 export const name = '@dsh-ft/finance-all-in-one'
@@ -90,11 +97,40 @@ export function createWorkbenchRoute(collect: () => Promise<WorkbenchStatus>): F
   }
 }
 
+
+/**
+ * Build the runtime status/install route the settings card reads.
+ * @param ctx - host context with the named logger.
+ * @param baseUrl - the bundle module URL, used to resolve the chart package.
+ * @returns the exact Fetch route.
+ */
+export function createRuntimeRoute(ctx: RuntimeContext, baseUrl: string): FetchRouteLike {
+  return {
+    path: RUNTIME_ROUTE,
+    methods: ['GET', 'POST'],
+    requestBody: 'buffered',
+    async fetch(request: Request): Promise<Response> {
+      try {
+        if (request.method === 'GET') {
+          return json(200, { ok: true, status: await collectRuntimeStatus() })
+        }
+        if (request.method === 'POST') {
+          return json(202, { ok: true, status: startRuntimeInstall(ctx, baseUrl) })
+        }
+        return json(405, { ok: false, error: { code: 'METHOD_NOT_ALLOWED', message: '只支持 GET 或 POST' } })
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        return json(200, { ok: false, error: { code: 'RUNTIME_FAILED', message } })
+      }
+    },
+  }
+}
+
 /**
  * Attach the workbench status route.
  *
- * The route is the bundle's only runtime contribution: it registers with the
- * connection service, so a profile without that service simply has no route.
+ * Both routes register with the connection service, so a profile without that
+ * service simply has no route.
  * @param ctx - the plugin context.
  */
 export function apply(ctx: WorkbenchContext): void {
@@ -105,6 +141,10 @@ export function apply(ctx: WorkbenchContext): void {
     scope.effect(
       () => connection.fetch.register(createWorkbenchRoute(() => collectWorkbenchStatus(ctx, baseUrl))),
       'finance-all-in-one: workbench status route',
+    )
+    scope.effect(
+      () => connection.fetch.register(createRuntimeRoute(ctx as WorkbenchContext & RuntimeContext, baseUrl)),
+      'finance-all-in-one: runtime status route',
     )
   })
 }

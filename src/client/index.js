@@ -14,6 +14,7 @@ window.__ModuleLoader__.load({
 
     /** Exact route the host half serves; the two are one contract. */
     const ROUTE = '/api/ft-workbench'
+    const RUNTIME_ROUTE = '/api/ft-runtime'
     /** Card seat inside the existing FT settings page. */
     const CARD_SLOT = 'ftshare.settings.card'
     const CARD_ID = 'workbench'
@@ -212,6 +213,254 @@ window.__ModuleLoader__.load({
         onCopy: () => void copy(),
       })
     }
+
+
+    /** Read the host runtime status; a failure is shown, never hidden. */
+    async function readRuntime() {
+      const response = await fetch(RUNTIME_ROUTE, { headers: { accept: 'application/json' } })
+      const body = await response.json().catch(() => undefined)
+      if (!response.ok || body?.ok !== true) throw new Error(body?.error?.message ?? `HTTP ${response.status}`)
+      return body.status
+    }
+
+    /** Start preparation; repeated clicks join the live job. */
+    async function startRuntime() {
+      const response = await fetch(RUNTIME_ROUTE, { method: 'POST', headers: { accept: 'application/json' } })
+      const body = await response.json().catch(() => undefined)
+      if (!response.ok || body?.ok !== true) throw new Error(body?.error?.message ?? `HTTP ${response.status}`)
+      return body.status
+    }
+
+    const RUNTIME_TEXT = {
+      missing: pick('未就绪', 'Not ready'),
+      installing: pick('正在配置', 'Preparing'),
+      starting: pick('等待服务', 'Starting'),
+      ready: pick('已就绪', 'Ready'),
+      failed: pick('需要处理', 'Needs attention'),
+    }
+
+    /** One row in the expanded runtime details. */
+    function RuntimeRow({ label, value, meta, tone, status, onCopy }) {
+      return h('div', { className: 'ftr-row' },
+        h('span', { className: `ftr-dot ftr-dot-${tone ?? 'muted'}`, 'aria-hidden': 'true' }),
+        h('div', { className: 'ftr-row-main' },
+          h('div', { className: 'ftr-row-value' },
+            h('span', null, value),
+            h('span', { className: `ftr-row-status ftr-${tone ?? 'muted'}` }, status),
+          ),
+          meta === undefined ? null : h('div', { className: 'ftr-row-meta' },
+            h('span', null, meta),
+            onCopy === undefined ? null : h('button', {
+              type: 'button', className: 'ftr-copy', onClick: onCopy, title: pick('复制路径', 'Copy path'), 'aria-label': pick('复制路径', 'Copy path'),
+            }, '⧉'),
+          ),
+        ),
+      )
+    }
+
+    function RuntimeCard({ workspace }) {
+      const [state, setState] = useState({ phase: 'loading', busy: false })
+      const [message, setMessage] = useState(undefined)
+      const load = useCallback(async () => {
+        try {
+          const status = await readRuntime()
+          setState(previous => ({ phase: 'ready', status, busy: false }))
+        } catch (error) {
+          setState(previous => ({ ...previous, phase: previous.status === undefined ? 'error' : 'ready', busy: false }))
+          setMessage(error instanceof Error ? error.message : String(error))
+        }
+      }, [])
+      useEffect(() => { void load() }, [load])
+      useEffect(() => {
+        if (state.phase !== 'ready') return undefined
+        const phase = state.status?.phase
+        if (phase !== 'installing' && phase !== 'starting') return undefined
+        const timer = setInterval(() => { void load() }, 1000)
+        return () => clearInterval(timer)
+      }, [load, state.phase, state.status?.phase])
+      const install = useCallback(async () => {
+        setState(previous => ({ ...previous, busy: true }))
+        try {
+          await startRuntime()
+          setMessage(undefined)
+          await load()
+        } catch (error) {
+          setMessage(error instanceof Error ? error.message : String(error))
+          setState(previous => ({ ...previous, busy: false }))
+        }
+      }, [load])
+      const copy = useCallback(async text => {
+        try {
+          await navigator.clipboard.writeText(text)
+          setMessage(pick('已复制。', 'Copied.'))
+        } catch {
+          setMessage(pick('复制失败：浏览器不允许写入剪贴板。', 'Copy failed: the browser denied clipboard access.'))
+        }
+      }, [])
+      const guide = useCallback(async () => {
+        const prompt = pick(
+          `请为 DSH 的 FT 运行环境配置 Python 3.11+：\n1. 先复用已有 3.11/3.12/3.13；没有就用 uv 安装私有 Python 3.12 到稳定目录，不改系统 Python。\n2. 找到 K 线包目录，执行：\n   DSH_KLINE_PYTHON=<python 路径> \\\n   DSH_KLINE_CACHE_DIR=<与 DSH 一致> \\\n   DSH_KLINE_RUNTIME_DIR=<与 DSH 一致> \\\n   node scripts/run-dsh-kline.mjs --bootstrap-runtime\n3. 退出码为 0 即成功；它会创建 venv 并安装依赖。\n4. 不要替换系统 Python，不要使用 sudo，不要写运行时指针文件。\n5. 完成后报告 Python 路径、版本和命令退出码。`,
+          `Configure the DSH FT runtime with Python 3.11+:\n1. Reuse an existing 3.11/3.12/3.13; otherwise install a private Python 3.12 with uv, without changing the system Python.\n2. Find the chart package and run:\n   DSH_KLINE_PYTHON=<python path> \\\n   DSH_KLINE_CACHE_DIR=<same as DSH> \\\n   DSH_KLINE_RUNTIME_DIR=<same as DSH> \\\n   node scripts/run-dsh-kline.mjs --bootstrap-runtime\n3. Exit code 0 means success; it creates the venv and installs dependencies.\n4. Do not replace the system Python, use sudo, or write a runtime pointer.\n5. Report the Python path, version, and exit code.`,
+        )
+        try {
+          if (workspace?.startSession !== undefined) {
+            workspace.startSession(undefined, { prompt, clearPreviousDraft: false })
+            setMessage(pick('已填入新对话。', 'Guidance placed in a new conversation.'))
+            return
+          }
+        } catch { /* fall through to the clipboard */ }
+        await copy(prompt)
+      }, [copy, workspace])
+      if (state.phase === 'loading') {
+        return h('section', { className: 'ftshare-settings ftr', 'data-ft-runtime-card': '', 'aria-busy': 'true' },
+          h('style', null, RUNTIME_CSS),
+          h('header', { className: 'ftr-head' }, h('h2', null, pick('运行环境', 'Runtime'))),
+          h('p', { role: 'status' }, pick('正在读取运行环境…', 'Reading runtime…')),
+        )
+      }
+      if (state.phase === 'error') {
+        return h('section', { className: 'ftshare-settings ftr', 'data-ft-runtime-card': '' },
+          h('style', null, RUNTIME_CSS),
+          h('header', { className: 'ftr-head' }, h('h2', null, pick('运行环境', 'Runtime'))),
+          h('p', { className: 'ftr-error', role: 'alert' }, pick('读取运行环境失败：', 'Could not read the runtime: ') + message),
+          h('div', { className: 'ftr-actions' }, h('button', { type: 'button', className: 'ftr-btn', onClick: () => void load() }, pick('重试', 'Retry'))),
+        )
+      }
+      const status = state.status
+      const phase = status?.phase ?? 'missing'
+      const tone = phase === 'ready' ? 'ok' : phase === 'missing' || phase === 'failed' ? 'warn' : 'busy'
+      const python = status?.python
+      const venv = status?.venv
+      const deps = status?.deps
+      const service = status?.service
+      const detailRows = [
+        h(RuntimeRow, {
+          key: 'python', label: pick('解释器', 'Interpreter'),
+          value: python?.path === undefined ? pick('未找到可用的 Python 3.11+', 'No usable Python 3.11+') : `Python ${python.version || '…'}`,
+          meta: python?.path,
+          tone: python === undefined ? 'warn' : 'ok',
+          status: python === undefined ? pick('未就绪', 'Not ready') : pick('可用', 'Available'),
+          onCopy: python?.path === undefined ? undefined : () => void copy(python.path),
+        }),
+        h(RuntimeRow, {
+          key: 'deps', label: pick('运行依赖', 'Dependencies'),
+          value: deps === undefined ? pick('等待解释器', 'Waiting for the interpreter') : `${deps.count ?? '—'} ${pick('个包', 'packages')}${deps.talib ? ` · TA-Lib ${deps.talib}` : ''}`,
+          meta: venv?.path,
+          tone: deps === undefined ? 'muted' : 'ok',
+          status: deps === undefined ? pick('等待', 'Waiting') : pick('已安装', 'Installed'),
+          onCopy: venv?.path === undefined ? undefined : () => void copy(venv.path),
+        }),
+        h(RuntimeRow, {
+          key: 'service', label: pick('运行服务', 'Service'),
+          value: service?.address ?? (phase === 'ready' ? pick('运行中', 'Running') : pick('等待依赖', 'Waiting for dependencies')),
+          meta: service?.checkedAt === undefined ? undefined : pick('最近检查：', 'Checked: ') + new Date(service.checkedAt).toLocaleString(),
+          tone: phase === 'ready' ? 'ok' : phase === 'failed' ? 'warn' : 'muted',
+          status: phase === 'ready' ? pick('运行中', 'Running') : phase === 'failed' ? pick('需要处理', 'Needs attention') : pick('等待', 'Waiting'),
+        }),
+      ]
+      return h('section', { className: 'ftshare-settings ftr', 'data-ft-runtime-card': '', 'aria-busy': state.busy || phase === 'installing' },
+        h('style', null, RUNTIME_CSS),
+        h('header', { className: 'ftr-head' },
+          h('h2', null, pick('运行环境', 'Runtime')),
+          h('span', { className: `ftr-state ftr-${tone}` }, (tone === 'ok' ? '✓ ' : tone === 'warn' ? '! ' : '') + (RUNTIME_TEXT[phase] ?? phase)),
+        ),
+        h('div', { className: 'ftr-summary' },
+          h('span', { className: `ftr-dot ftr-dot-${tone}`, 'aria-hidden': 'true' }),
+          h('span', { className: 'ftr-name' }, pick('Python 环境', 'Python environment')),
+          h('span', { className: `ftr-value ftr-${tone}` }, phase === 'ready' ? `${pick('已就绪', 'Ready')} · ${python?.version ?? ''}` : RUNTIME_TEXT[phase] ?? phase),
+        ),
+        phase === 'missing' || phase === 'failed' ? h('p', { className: 'ftr-notice' },
+          pick('K 线助手需要 Python 3.11 或更新版本。数据工具、模拟交易和画廊仍可用。准备好后会自动重新检测，不需要重新安装插件；若运行连接已停止，重开 DSH 即可。',
+            'The K-line assistant needs Python 3.11+. Data tools, paper trading and the gallery remain available. It rechecks automatically; reinstall is not required. If the runtime connection stopped, reopen DSH.'),
+        ) : null,
+        phase === 'installing' ? h('div', { className: 'ftr-progress' },
+          h('div', { className: 'ftr-status-line' },
+            h('span', { className: 'ftr-spinner', 'aria-hidden': 'true' }),
+            h('span', null, status.message),
+            h('span', { className: 'ftr-step' }, `${pick('第', 'Step')} ${Math.max(1, status.step + 1)} / ${status.totalSteps}`),
+          ),
+          h('div', { className: 'ftr-bar' }, h('span', { style: { width: `${Math.min(100, ((status.step + 1) / status.totalSteps) * 100)}%` } })),
+          h('div', { className: 'ftr-hint' }, pick('可以离开此页面，完成后会自动更新。', 'You can leave this page; it updates automatically.')),
+        ) : phase === 'starting' ? h('div', { className: 'ftr-status-line ftr-starting' },
+          h('span', { className: 'ftr-spinner', 'aria-hidden': 'true' }),
+          h('span', null, status.message),
+        ) : null,
+        phase === 'failed' && status.errorCode ? h('p', { className: 'ftr-error', role: 'alert' }, `${status.errorCode} · ${status.message}`) : null,
+        phase === 'ready'
+          ? h('details', { className: 'ftr-details' },
+            h('summary', null, pick('运行详情', 'Runtime details')),
+            h('div', { className: 'ftr-rows' }, detailRows),
+          )
+          : h('div', { className: 'ftr-rows' }, detailRows),
+        h('div', { className: 'ftr-actions' },
+          phase === 'missing' || phase === 'failed'
+            ? h('button', { type: 'button', className: 'ftr-btn ftr-primary', onClick: () => void install(), disabled: state.busy }, state.busy ? pick('正在启动…', 'Starting…') : pick('自动配置', 'Configure automatically'))
+            : null,
+          phase !== 'installing'
+            ? h('button', { type: 'button', className: 'ftr-btn', onClick: () => void guide() }, pick('发送指引给 Agent', 'Send guidance to Agent'))
+            : null,
+          h('span', { className: 'ftr-spacer' }),
+          phase !== 'installing'
+            ? h('button', { type: 'button', className: 'ftr-link', onClick: () => void load(), disabled: state.busy }, pick('重新检测', 'Check again'))
+            : null,
+        ),
+        message === undefined ? null : h('p', { className: 'ftr-message', role: 'status' }, message),
+      )
+    }
+
+    const RUNTIME_CSS = `
+.ftr { margin:0 0 24px; padding:0 0 24px; border-bottom:1px solid var(--ftshare-border,#44464f); }
+.ftr .ftr-head { display:flex; align-items:center; gap:10px; margin:0 0 14px; }
+.ftr h2 { font-size:18px; line-height:1.3; margin:0; }
+.ftr .ftr-state { margin-left:auto; font-size:12px; color:var(--ftshare-muted,#aeb2bd); }
+.ftr .ftr-ok { color:var(--dsw-alias-state-success-primary,#4ea86b); }
+.ftr .ftr-warn { color:var(--dsw-alias-state-warn-primary,#d9a441); }
+.ftr .ftr-busy { color:var(--ftshare-accent-on-surface,#b09a4f); }
+.ftr .ftr-muted { color:var(--ftshare-muted,#aeb2bd); }
+.ftr .ftr-dot { flex:none; width:7px; height:7px; border-radius:999px; background:var(--ftshare-muted,#aeb2bd); }
+.ftr .ftr-dot-ok { background:var(--dsw-alias-state-success-primary,#4ea86b); }
+.ftr .ftr-dot-warn { background:var(--dsw-alias-state-warn-primary,#d9a441); }
+.ftr .ftr-dot-busy { background:var(--ftshare-accent-on-surface,#b09a4f); }
+.ftr .ftr-summary { display:flex; align-items:center; gap:9px; padding:11px 13px; border:1px solid var(--ftshare-border,#44464f); border-radius:9px; background:var(--ftshare-panel,#292a30); }
+.ftr .ftr-name { font-size:13px; color:var(--ftshare-text,#f4f4f5); }
+.ftr .ftr-value { margin-left:auto; font-size:12px; color:var(--ftshare-muted,#aeb2bd); }
+.ftr .ftr-notice { margin:10px 0 0; padding:10px 12px; border:1px solid color-mix(in srgb,var(--dsw-alias-state-warn-primary,#d9a441) 26%,var(--ftshare-border,#44464f)); border-radius:8px; background:color-mix(in srgb,var(--dsw-alias-state-warn-primary,#d9a441) 10%,transparent); font-size:12px; line-height:1.65; }
+.ftr .ftr-progress { margin-top:12px; padding:12px 13px; border:1px solid var(--ftshare-border,#44464f); border-radius:9px; background:var(--ftshare-panel,#292a30); }
+.ftr .ftr-status-line { display:flex; align-items:center; gap:8px; min-height:20px; font-size:12px; color:var(--ftshare-text,#f4f4f5); }
+.ftr .ftr-step { margin-left:auto; color:var(--ftshare-muted,#aeb2bd); font-size:11px; }
+.ftr .ftr-spinner { flex:none; width:13px; height:13px; border:1.6px solid color-mix(in srgb,var(--ftshare-accent-on-surface,#b09a4f) 30%,transparent); border-top-color:var(--ftshare-accent-on-surface,#b09a4f); border-radius:999px; animation:ftr-spin .8s linear infinite; }
+.ftr .ftr-bar { height:4px; margin-top:10px; border-radius:999px; background:var(--ftshare-border,#44464f); overflow:hidden; }
+.ftr .ftr-bar span { display:block; height:100%; border-radius:999px; background:linear-gradient(90deg,var(--ftshare-accent,#f0c433),var(--ftshare-accent-on-surface,#b09a4f)); transition:width .35s ease; }
+.ftr .ftr-hint { margin-top:6px; color:var(--ftshare-muted,#aeb2bd); font-size:11px; }
+.ftr .ftr-rows { margin-top:12px; border:1px solid var(--ftshare-border,#44464f); border-radius:9px; overflow:hidden; background:var(--ftshare-panel,#292a30); }
+.ftr .ftr-row { display:grid; grid-template-columns:10px minmax(0,1fr); gap:9px; padding:10px 12px; }
+.ftr .ftr-row + .ftr-row { border-top:1px solid var(--ftshare-border,#44464f); }
+.ftr .ftr-row .ftr-dot { margin-top:6px; }
+.ftr .ftr-row-main { min-width:0; }
+.ftr .ftr-row-value { display:flex; align-items:baseline; gap:8px; font-size:12px; color:var(--ftshare-text,#f4f4f5); }
+.ftr .ftr-row-status { margin-left:auto; flex:none; font-size:10.5px; }
+.ftr .ftr-row-meta { display:flex; align-items:flex-start; gap:5px; margin-top:2px; color:var(--ftshare-muted,#aeb2bd); font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:10.5px; line-height:1.55; overflow-wrap:anywhere; }
+.ftr .ftr-copy { flex:none; border:0; background:transparent; color:var(--ftshare-muted,#aeb2bd); cursor:pointer; padding:0 1px; }
+.ftr .ftr-copy:hover { color:var(--ftshare-text,#f4f4f5); }
+.ftr .ftr-details { margin-top:12px; border-top:1px dashed var(--ftshare-border,#44464f); padding-top:9px; }
+.ftr .ftr-details summary { cursor:pointer; list-style:none; color:var(--ftshare-muted,#aeb2bd); font-size:11px; }
+.ftr .ftr-details summary::-webkit-details-marker { display:none; }
+.ftr .ftr-details summary::before { content:'›'; display:inline-block; margin-right:4px; transition:transform .15s ease; }
+.ftr .ftr-details[open] summary::before { transform:rotate(90deg); }
+.ftr .ftr-details .ftr-rows { margin-top:9px; }
+.ftr .ftr-actions { display:flex; align-items:center; gap:8px; margin-top:12px; flex-wrap:wrap; }
+.ftr .ftr-btn { height:32px; padding:0 12px; border:1px solid var(--ftshare-control,#696c77); border-radius:8px; background:var(--ftshare-panel,#292a30); color:var(--ftshare-text,#f4f4f5); font-size:12px; cursor:pointer; }
+.ftr .ftr-btn:hover { border-color:var(--ftshare-accent-on-surface,#b09a4f); }
+.ftr .ftr-primary { background:var(--ftshare-accent,#f0c433); border-color:var(--ftshare-accent,#f0c433); color:var(--ftshare-accent-ink,#171717); font-weight:600; }
+.ftr .ftr-btn:disabled { opacity:.5; cursor:default; }
+.ftr .ftr-link { border:0; background:transparent; color:var(--ftshare-muted,#aeb2bd); font-size:11.5px; cursor:pointer; padding:4px 2px; }
+.ftr .ftr-spacer { flex:1; }
+.ftr .ftr-error { margin:10px 0 0; color:var(--ftshare-error,#ffb5ad); font-size:12px; }
+.ftr .ftr-message { margin:9px 0 0; color:var(--ftshare-muted,#aeb2bd); font-size:11.5px; }
+.ftr .ftr-starting { margin-top:10px; padding:10px 12px; border:1px solid var(--ftshare-border,#44464f); border-radius:8px; }
+@keyframes ftr-spin { to { transform:rotate(360deg); } }
+@media(prefers-reduced-motion:reduce) { .ftr .ftr-spinner { animation:none; } }
+`
 
     const CSS = `
 .ftw { --ftw-ok:var(--dsw-alias-state-success-primary,#4ea86b); --ftw-warn:var(--dsw-alias-state-warn-primary,#d9a441); --ftw-bad:var(--dsw-alias-state-error-primary,#ffb5ad); }
@@ -779,6 +1028,12 @@ window.__ModuleLoader__.load({
 
     /** Browser context this card requires: the slots service plus the page's fetch. */
     function apply(ctx) {
+      const workspace = typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : undefined
+      ctx.slots.inject(CARD_SLOT, () => ctx.slots.register({
+        name: CARD_SLOT,
+        id: 'runtime',
+        order: 0,
+      }, () => h(RuntimeCard, { workspace })))
       ctx.slots.inject(CARD_SLOT, () => ctx.slots.register({
         name: CARD_SLOT,
         id: CARD_ID,

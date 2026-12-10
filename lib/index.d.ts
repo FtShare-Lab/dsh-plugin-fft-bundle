@@ -14,7 +14,9 @@
  * @module @dsh-ft/finance-all-in-one
  */
 import { type PackageLookupLike, type WorkbenchHostLike, type WorkbenchStatus } from './status.js';
+import { type RuntimeContext } from './runtime.js';
 export * from './status.js';
+export { RUNTIME_ROUTE } from './runtime.js';
 /** Package name the Loader and the plugin manager show. */
 export declare const name = "@dsh-ft/finance-all-in-one";
 /** Scope of one exact Fetch route: the fields the host registry reads. */
@@ -41,6 +43,13 @@ export interface WorkbenchContext extends WorkbenchHostLike {
  * @returns the route the host connection registry accepts.
  */
 export declare function createWorkbenchRoute(collect: () => Promise<WorkbenchStatus>): FetchRouteLike;
+/**
+ * Build the runtime status/install route the settings card reads.
+ * @param ctx - host context with the named logger.
+ * @param baseUrl - the bundle module URL, used to resolve the chart package.
+ * @returns the exact Fetch route.
+ */
+export declare function createRuntimeRoute(ctx: RuntimeContext, baseUrl: string): FetchRouteLike;
 /**
  * Attach the workbench status route.
  *

@@ -53,6 +53,8 @@
     "lib/status.d.ts",
     "lib/manifest.js",
     "lib/manifest.d.ts",
+    "lib/runtime.js",
+    "lib/runtime.d.ts",
     "lib/client.js",
     "cordis.patch.yml",
     "scripts/kline-mcp.mjs"
@@ -69,11 +71,11 @@
     "upload:npm": "node scripts/upload.mjs --npm"
   },
   "dependencies": {
-    "@dsh-ft/dsh-fft-settings": ">=0.7.3",
     "@dsh-ft/dsh-fft-ftshare": ">=0.4.7",
     "@dsh-ft/dsh-fft-gallery": ">=0.1.5",
-    "@dsh-ft/dsh-fft-plot": ">=0.2.0",
     "@dsh-ft/dsh-fft-paper-trading": ">=0.12.0",
+    "@dsh-ft/dsh-fft-plot": ">=0.2.0",
+    "@dsh-ft/dsh-fft-settings": ">=0.7.3",
     "@ftshare-lab/dsh-kline": ">=0.6.11"
   },
   "engines": {
@@ -94,6 +96,7 @@
     }
   },
   "devDependencies": {
+    "@types/node": "^22.20.7",
     "js-yaml": "^4.3.2",
     "typescript": "^5.9.3"
   },
