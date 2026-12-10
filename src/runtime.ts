@@ -158,7 +158,7 @@ async function download(url: string): Promise<Buffer> {
 
 /** Verify the release's sidecar checksum before executing anything. */
 async function verifiedDownload(url: string, expectedName: string): Promise<Buffer> {
-  const [, sidecar] = await Promise.all([Promise.resolve(), download(`${url}.sha256`)])
+  const sidecar = await download(`${url}.sha256`)
   const expected = sidecar.toString('utf8').trim().split(/\s+/)[0]?.toLowerCase()
   if (expected === undefined || !/^[a-f0-9]{64}$/.test(expected)) {
     throw new Error(`invalid checksum sidecar for ${expectedName}`)
@@ -476,6 +476,7 @@ export function startRuntimeInstall(ctx: RuntimeContext, baseUrl: string): Runti
       const message = error instanceof Error ? error.message : String(error)
       logger?.error('runtime.failed', { runId, errorCode: 'RUNTIME_PREPARE_FAILED', message })
       current = {
+        ...(current ?? {}),
         phase: 'failed', step: current?.step ?? 0, totalSteps: TOTAL_STEPS,
         message: '运行环境准备失败。', errorCode: 'RUNTIME_PREPARE_FAILED',
         runId, updatedAt: new Date().toISOString(),
