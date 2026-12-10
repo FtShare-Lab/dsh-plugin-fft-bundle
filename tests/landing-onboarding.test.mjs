@@ -84,7 +84,9 @@ describe('landing composition', () => {
     assert.match(text, /免费注册 \/ 登录/u)
     assert.match(text, /已有 Key，去配置/u)
     assert.match(text, /先使用基础行情/u)
-    assert.match(text, /运行需要 Python 3\.11\+/u)
+    assert.match(text, /有智能的金融数据/u)
+    assert.match(text, /运行环境：Python 3\.11\+/u)
+    assert.doesNotMatch(text, /金融研究 · 模拟交易/u)
     assert.doesNotMatch(text, /开始使用/u)
   })
 })
@@ -105,23 +107,14 @@ describe('landing persistence', () => {
   })
 })
 
-describe('landing environment classification', () => {
-  it('distinguishes ready, K-line limited, and unknown', () => {
+describe('landing runtime classification', () => {
+  it('maps the settings runtime phases to landing states', () => {
     const client = loadClient()
-    assert.equal(client.landingEnvironment({ ok: true }), 'ready')
-    assert.equal(client.landingEnvironment({
-      ok: false,
-      runtime: { stage: 'blocked', failure_code: 'PYTHON_VERSION_TOO_OLD', python: { status: 'too_old', version: '3.9' } },
-    }), 'limited')
-    assert.equal(client.landingEnvironment({ ok: false, runtime: { stage: 'blocked', python: { status: 'missing' } } }), 'limited')
-    assert.equal(client.landingEnvironment({ ok: false, runtime: { stage: 'blocked' } }), 'limited')
-    assert.equal(client.landingEnvironment({ ok: false }), 'unknown')
-    assert.equal(client.landingEnvironment(undefined), 'unknown')
-  })
-
-  it('does not claim a missing runtime when the health route is unauthorized or absent', () => {
-    const client = loadClient()
-    assert.equal(client.landingEnvironment({ ok: false, error: 'host_authentication_required' }), 'unknown')
-    assert.equal(client.landingEnvironment({ ok: false, error: 'not_found' }), 'unknown')
+    assert.equal(client.landingRuntimePhase({ phase: 'ready' }), 'ready')
+    assert.equal(client.landingRuntimePhase({ phase: 'missing' }), 'limited')
+    assert.equal(client.landingRuntimePhase({ phase: 'failed' }), 'limited')
+    assert.equal(client.landingRuntimePhase({ phase: 'installing' }), 'unknown')
+    assert.equal(client.landingRuntimePhase({ phase: 'starting' }), 'unknown')
+    assert.equal(client.landingRuntimePhase(undefined), 'unknown')
   })
 })

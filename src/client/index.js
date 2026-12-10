@@ -216,8 +216,8 @@ window.__ModuleLoader__.load({
 
 
     /** Read the host runtime status; a failure is shown, never hidden. */
-    async function readRuntime() {
-      const response = await fetch(RUNTIME_ROUTE, { headers: { accept: 'application/json' } })
+    async function readRuntime(signal) {
+      const response = await fetch(RUNTIME_ROUTE, { headers: { accept: 'application/json' }, signal })
       const body = await response.json().catch(() => undefined)
       if (!response.ok || body?.ok !== true) throw new Error(body?.error?.message ?? `HTTP ${response.status}`)
       return body.status
@@ -496,7 +496,6 @@ window.__ModuleLoader__.load({
     const FREE_KEY_NOTICE_STORAGE_KEY = 'dsh-fft.free-key-notice.v1'
     const LANDING_INTERVAL_MS = 6000
     const LANDING_START_DELAY_MS = 600
-    const LANDING_PYTHON_URL = 'https://www.python.org/downloads/'
     const LANDING_ACCOUNT_URL = 'https://ftai.chat/login?utm_source=dsh-fft&utm_medium=AI&utm_campaign=dsh&utm_content=welcome'
 
     /**
@@ -507,7 +506,6 @@ window.__ModuleLoader__.load({
     const LANDING_COPY = {
       zh: {
         product: 'FT 金融工作台',
-        badge: '金融研究 · 模拟交易',
         close: '关闭',
         slides: [
           {
@@ -543,13 +541,15 @@ window.__ModuleLoader__.load({
         connectBody: '注册后获取 API Key，即可在插件中连接。',
         connectNote: '免费数据覆盖依公开源、接口及账号权限而定。',
         register: '免费注册 / 登录',
+        registerHover: '有智能的金融数据',
         configure: '已有 Key，去配置',
         skip: '先使用基础行情',
         skipHint: '无需填写 Key，也可先体验',
-        ready: '运行需要 Python 3.11+，已有 3.12 / 3.13 无需重装',
-        limited: 'K 线功能受限 · 需要 Python 3.11+',
-        limitedDetail: '当前 Python 版本低于 K 线要求；数据、模拟交易、画廊不受影响。',
-        install: '安装指引',
+        runtimeReady: '运行环境已就绪',
+        runtimeUnknown: '运行环境：Python 3.11+',
+        runtimeLimited: 'K 线功能受限 · 需要 Python 3.11+',
+        runtimeAction: '配置',
+        runtimeActionReady: '查看',
         previous: '上一张',
         next: '下一张',
         pause: '暂停轮播',
@@ -565,7 +565,6 @@ window.__ModuleLoader__.load({
       },
       en: {
         product: 'FT Finance Workbench',
-        badge: 'Research · Paper trading',
         close: 'Close',
         slides: [
           {
@@ -601,13 +600,15 @@ window.__ModuleLoader__.load({
         connectBody: 'Get an API key after registration, then connect it in the plugin.',
         connectNote: 'Free coverage depends on public sources, endpoints and account access.',
         register: 'Register / sign in',
+        registerHover: 'Smart financial data',
         configure: 'I have a key',
         skip: 'Use basic market data',
         skipHint: 'Try it without a key',
-        ready: 'Requires Python 3.11+. Existing 3.12 / 3.13 works.',
-        limited: 'K-line limited · needs Python 3.11+',
-        limitedDetail: 'The current Python version is below the K-line requirement; data, paper trading and the gallery are unaffected.',
-        install: 'Install guide',
+        runtimeReady: 'Runtime ready',
+        runtimeUnknown: 'Runtime: Python 3.11+',
+        runtimeLimited: 'K-line limited · needs Python 3.11+',
+        runtimeAction: 'Configure',
+        runtimeActionReady: 'View',
         previous: 'Previous',
         next: 'Next',
         pause: 'Pause carousel',
@@ -640,14 +641,9 @@ window.__ModuleLoader__.load({
     function suppressFreeKeyNotice(storage = landingStorage()) {
       try { storage?.setItem(FREE_KEY_NOTICE_STORAGE_KEY, '1') } catch {}
     }
-    function landingEnvironment(data) {
-      if (data?.ok === true) return 'ready'
-      const runtime = data?.runtime
-      const code = runtime?.failure_code
-      const status = runtime?.python?.status
-      if (typeof code === 'string' && code.startsWith('PYTHON_')) return 'limited'
-      if (['missing', 'too_old', 'venv_unavailable', 'store_alias', 'unusable'].includes(status)) return 'limited'
-      if (runtime?.stage === 'blocked' || runtime?.stage === 'error') return 'limited'
+    function landingRuntimePhase(status) {
+      if (status?.phase === 'ready') return 'ready'
+      if (status?.phase === 'missing' || status?.phase === 'failed') return 'limited'
       return 'unknown'
     }
     function landingReducedMotion() {
@@ -757,6 +753,7 @@ window.__ModuleLoader__.load({
       return h(LandingKlineArt)
     }
 
+
     function LandingOnboarding({ complete, openSection, explicit = false }) {
       const [index, setIndex] = useState(0)
       const [auto, setAuto] = useState(() => !landingReducedMotion())
@@ -780,13 +777,8 @@ window.__ModuleLoader__.load({
         const controller = new AbortController()
         const timer = setTimeout(() => controller.abort(), 2000)
         let alive = true
-        fetch('/dsh-kline/healthz', { cache: 'no-store', signal: controller.signal })
-          .then(async response => ({ response, data: await response.json().catch(() => undefined) }))
-          .then(({ response, data }) => {
-            if (!alive) return
-            if (!response.ok && !data) return setEnvironment('unknown')
-            setEnvironment(landingEnvironment(data))
-          })
+        readRuntime(controller.signal)
+          .then(status => { if (alive) setEnvironment(landingRuntimePhase(status)) })
           .catch(() => { if (alive) setEnvironment('unknown') })
           .finally(() => clearTimeout(timer))
         return () => { alive = false; clearTimeout(timer); controller.abort() }
@@ -794,8 +786,9 @@ window.__ModuleLoader__.load({
 
       useEffect(() => {
         if (done) return
-        const node = dialogRef.current?.querySelector('[data-landing-autofocus]')
-        node?.focus?.()
+        // Focus the dialog itself: a button would paint a focus ring on open,
+        // while the title/close still remain reachable by Tab.
+        dialogRef.current?.focus?.()
       }, [done])
 
       useEffect(() => {
@@ -886,13 +879,11 @@ window.__ModuleLoader__.load({
             type: 'button',
             className: 'ftl-close',
             'aria-label': LANDING.close,
-            'data-landing-autofocus': '',
             onClick: () => finish(),
           }, '×'),
           h('div', { className: 'ftl-identity' },
             h('span', { className: 'ftl-logo', 'aria-hidden': 'true' }, 'FT'),
             h('span', { className: 'ftl-product' }, LANDING.product),
-            h('span', { className: 'ftl-badge' }, LANDING.badge),
           ),
           h('div', { className: 'ftl-slide', 'aria-live': 'polite' },
             h('h2', { id: 'ftlTitle', className: 'ftl-title' }, slide.title),
@@ -906,25 +897,27 @@ window.__ModuleLoader__.load({
             ),
           ),
           h('div', { className: 'ftl-controls' },
-            h('button', { type: 'button', className: 'ftl-arrow', 'aria-label': LANDING.previous, onClick: () => go(index - 1) }, '‹'),
-            h('div', { className: 'ftl-dots', role: 'tablist', 'aria-label': LANDING.product },
-              LANDING_SLIDES.map((item, i) => h('button', {
-                key: i,
+            h('div', { className: 'ftl-controls-row' },
+              h('button', { type: 'button', className: 'ftl-arrow', 'aria-label': LANDING.previous, onClick: () => go(index - 1) }, '‹'),
+              h('div', { className: 'ftl-dots', role: 'tablist', 'aria-label': LANDING.product },
+                LANDING_SLIDES.map((item, i) => h('button', {
+                  key: i,
+                  type: 'button',
+                  role: 'tab',
+                  className: i === index ? 'ftl-dot active' : 'ftl-dot',
+                  'aria-selected': i === index,
+                  'aria-label': LANDING.slideLabel.replace('{n}', String(i + 1)).replace('{total}', String(LANDING_SLIDES.length)),
+                  onClick: () => go(i),
+                })),
+              ),
+              h('button', { type: 'button', className: 'ftl-arrow', 'aria-label': LANDING.next, onClick: () => go(index + 1) }, '›'),
+              auto ? h('button', {
                 type: 'button',
-                role: 'tab',
-                className: i === index ? 'ftl-dot active' : 'ftl-dot',
-                'aria-selected': i === index,
-                'aria-label': LANDING.slideLabel.replace('{n}', String(i + 1)).replace('{total}', String(LANDING_SLIDES.length)),
-                onClick: () => go(i),
-              })),
+                className: 'ftl-pause',
+                'aria-label': paused ? LANDING.play : LANDING.pause,
+                onClick: () => setPaused(value => !value),
+              }, paused ? '▶' : '⏸') : null,
             ),
-            h('button', { type: 'button', className: 'ftl-arrow', 'aria-label': LANDING.next, onClick: () => go(index + 1) }, '›'),
-            auto ? h('button', {
-              type: 'button',
-              className: 'ftl-pause',
-              'aria-label': paused ? LANDING.play : LANDING.pause,
-              onClick: () => setPaused(value => !value),
-            }, paused ? '▶' : '⏸') : null,
             auto && !paused ? h('span', { key: index, className: 'ftl-progress' }, h('i', null)) : null,
           ),
           h('div', { className: 'ftl-connect' },
@@ -932,9 +925,18 @@ window.__ModuleLoader__.load({
             h('p', null, LANDING.connectBody),
             h('p', null, LANDING.connectNote),
             h('div', { className: 'ftl-actions' },
-              h('a', { className: 'ftl-btn primary', href: LANDING_ACCOUNT_URL, target: '_blank', rel: 'noopener noreferrer' },
-                LANDING.register,
-                h('svg', { viewBox: '0 0 16 16', 'aria-hidden': 'true' }, h('path', { d: 'M8 3h5v5M13 3 6 10M6 4H3v9h9v-3' })),
+              h('a', {
+                className: 'ftl-btn primary ftl-cta',
+                href: LANDING_ACCOUNT_URL,
+                target: '_blank',
+                rel: 'noopener noreferrer',
+                'aria-label': LANDING.register,
+              },
+                h('span', { className: 'ftl-cta-swap', 'aria-hidden': 'true' },
+                  h('span', { className: 'ftl-cta-idle' }, LANDING.register),
+                  h('span', { className: 'ftl-cta-hover' }, LANDING.registerHover),
+                ),
+                h('svg', { className: 'ftl-cta-arrow', viewBox: '0 0 16 16', 'aria-hidden': 'true' }, h('path', { d: 'M8 3h5v5M13 3 6 10M6 4H3v9h9v-3' })),
               ),
               h('button', { type: 'button', className: 'ftl-btn', onClick: () => finish(true) }, LANDING.configure),
             ),
@@ -943,9 +945,13 @@ window.__ModuleLoader__.load({
               h('span', null, LANDING.skipHint),
             ),
           ),
-          h('div', { className: limited ? 'ftl-env limited' : 'ftl-env', title: limited ? LANDING.limitedDetail : undefined },
-            h('span', null, limited ? LANDING.limited : LANDING.ready),
-            h('a', { href: LANDING_PYTHON_URL, target: '_blank', rel: 'noopener noreferrer' }, LANDING.install),
+          h('div', { className: limited ? 'ftl-env limited' : 'ftl-env' },
+            h('span', null, limited ? LANDING.runtimeLimited : environment === 'ready' ? LANDING.runtimeReady : LANDING.runtimeUnknown),
+            h('button', {
+              type: 'button',
+              className: 'ftl-env-action',
+              onClick: () => finish(true),
+            }, environment === 'ready' ? LANDING.runtimeActionReady : LANDING.runtimeAction),
           ),
         ),
       )
@@ -961,7 +967,6 @@ window.__ModuleLoader__.load({
 .ftl-identity { display:flex; align-items:center; gap:10px; margin-bottom:27px; padding-right:24px; }
 .ftl-logo { display:grid; place-items:center; width:30px; height:30px; border-radius:7px; background:var(--ftl-accent); color:#fff; font-size:11px; font-weight:800; letter-spacing:-.3px; }
 .ftl-product { font-size:15px; font-weight:650; letter-spacing:.1px; }
-.ftl-badge { padding:4px 8px; border-radius:5px; background:color-mix(in srgb,var(--ftl-accent) 11%,var(--ftl-bg)); color:var(--ftl-text); font-size:11px; font-weight:600; white-space:nowrap; }
 .ftl-slide { min-height:318px; }
 .ftl-title { min-height:41px; margin:0 0 10px; color:var(--ftl-text); font-size:30px; font-weight:650; line-height:1.35; letter-spacing:-.7px; }
 .ftl-lead { min-height:48px; max-width:39em; margin:0; color:var(--ftl-muted); font-size:14px; line-height:1.7; }
@@ -996,22 +1001,35 @@ window.__ModuleLoader__.load({
 .ftl-tile-icon { grid-row:1 / span 2; display:grid; place-items:center; width:20px; height:20px; border-radius:5px; background:color-mix(in srgb,var(--ftl-accent) 12%,var(--ftl-bg)); color:var(--ftl-accent); font-size:12px; }
 .ftl-tile strong { font-size:10px; font-weight:600; }
 .ftl-tile small { color:var(--ftl-muted); font-size:9px; }
-.ftl-controls { display:flex; align-items:center; gap:6px; min-height:30px; margin-top:2px; }
+.ftl-controls { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; min-height:42px; margin-top:2px; }
+.ftl-controls-row { display:flex; align-items:center; justify-content:center; gap:8px; }
 .ftl-arrow,.ftl-pause { width:28px; height:28px; padding:0; border:1px solid var(--ftl-border); border-radius:5px; background:var(--ftl-soft); color:var(--ftl-text); cursor:pointer; line-height:1; opacity:.9; }
 .ftl-arrow:hover,.ftl-pause:hover { opacity:1; border-color:color-mix(in srgb,var(--ftl-accent) 40%,var(--ftl-border)); }
 .ftl-dots { display:flex; align-items:center; gap:0; margin:0 4px; }
 .ftl-dot { position:relative; width:24px; height:24px; padding:0; border:0; background:transparent; cursor:pointer; }
 .ftl-dot::before { content:""; position:absolute; left:9px; right:9px; top:9px; bottom:9px; border-radius:50%; background:color-mix(in srgb,var(--ftl-muted) 45%,var(--ftl-bg)); }
 .ftl-dot.active::before { left:4px; right:4px; top:11px; bottom:11px; border-radius:2px; background:var(--ftl-accent); }
-.ftl-progress { position:relative; flex:1 1 auto; height:2px; margin-left:8px; overflow:hidden; border-radius:2px; background:var(--ftl-border); }
+.ftl-progress { position:relative; width:100%; height:2px; overflow:hidden; border-radius:2px; background:var(--ftl-border); }
 .ftl-progress i { display:block; width:100%; height:100%; background:var(--ftl-accent); transform-origin:left; animation:ftl-progress 6000ms linear forwards; }
 .ftl-connect { padding-top:24px; border-top:1px solid var(--ftl-border); }
 .ftl-connect h3 { margin:0 0 7px; color:var(--ftl-text); font-size:17px; font-weight:650; letter-spacing:-.25px; }
 .ftl-connect p { margin:0; color:var(--ftl-muted); font-size:12px; line-height:1.8; }
 .ftl-actions { display:flex; gap:10px; margin-top:18px; }
-.ftl-btn { display:inline-flex; align-items:center; justify-content:center; min-height:36px; padding:7px 17px; border:1px solid var(--ftl-border); border-radius:7px; background:var(--ftl-soft); color:var(--ftl-text); cursor:pointer; font:inherit; font-size:12px; font-weight:550; line-height:1.5; text-decoration:none; }
+.ftl-btn { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:36px; padding:7px 17px; border:1px solid var(--ftl-border); border-radius:7px; background:var(--ftl-soft); color:var(--ftl-text); cursor:pointer; font:inherit; font-size:12px; font-weight:550; line-height:1.5; text-decoration:none; }
 .ftl-btn:hover { border-color:color-mix(in srgb,var(--ftl-accent) 40%,var(--ftl-border)); }
 .ftl-btn.primary { border-color:var(--ftl-accent); background:var(--ftl-accent); color:#fff; }
+.ftl-cta { position:relative; overflow:hidden; isolation:isolate; transition:box-shadow .24s ease, border-color .24s ease; }
+.ftl-cta::before { content:""; position:absolute; inset:0; z-index:0; opacity:0; background:linear-gradient(120deg,#ff6b00 0%,#ff8a3d 50%,#ff6b00 100%); transition:opacity .24s ease; }
+.ftl-cta:hover, .ftl-cta:focus-visible { border-color:transparent; box-shadow:0 2px 16px -4px rgba(255,107,0,.62); }
+.ftl-cta:hover::before, .ftl-cta:focus-visible::before { opacity:1; }
+.ftl-cta-swap { display:inline-grid; position:relative; z-index:1; overflow:hidden; height:18px; align-items:center; }
+.ftl-cta-swap > span { grid-area:1/1; white-space:nowrap; transition:transform .34s cubic-bezier(.22,.61,.36,1), opacity .18s ease; }
+.ftl-cta-idle { transform:translateY(0); }
+.ftl-cta-hover { transform:translateY(100%); }
+.ftl-cta:hover .ftl-cta-idle, .ftl-cta:focus-visible .ftl-cta-idle { transform:translateY(-100%); opacity:0; }
+.ftl-cta:hover .ftl-cta-hover, .ftl-cta:focus-visible .ftl-cta-hover { transform:translateY(0); }
+.ftl-cta-arrow { position:relative; z-index:1; transition:transform .24s ease; }
+.ftl-cta:hover .ftl-cta-arrow, .ftl-cta:focus-visible .ftl-cta-arrow { transform:translate(1px,-1px); }
 .ftl-btn svg { width:13px; height:13px; fill:none; stroke:currentColor; stroke-width:1.5; }
 .ftl-skip { display:flex; align-items:center; gap:12px; margin:17px 0 24px; }
 .ftl-skip-btn { padding:2px 0; border:0; background:transparent; color:var(--ftl-muted); cursor:pointer; font:inherit; font-size:12px; }
@@ -1019,13 +1037,15 @@ window.__ModuleLoader__.load({
 .ftl-skip span { padding-left:12px; border-left:1px solid var(--ftl-border); color:var(--ftl-muted); font-size:11px; }
 .ftl-env { display:flex; align-items:center; gap:8px; margin:0 -36px; padding:15px 36px; border-top:1px solid var(--ftl-border); background:var(--ftl-soft); color:var(--ftl-muted); font-size:11px; line-height:1.6; border-radius:0 0 20px 20px; }
 .ftl-env.limited { color:var(--ftl-text); }
-.ftl-env a { flex-shrink:0; margin-left:auto; color:var(--ftl-muted); text-decoration:underline; text-underline-offset:3px; }
-.ftl-env a:hover { color:var(--ftl-accent); }
+.ftl-env > span { min-width:0; }
+.ftl-env-action { flex-shrink:0; margin-left:auto; padding:0; border:0; background:none; color:inherit; cursor:pointer; font:inherit; text-decoration:underline; text-underline-offset:3px; }
+.ftl-env-action:hover { color:var(--ftl-accent); }
 .ftl-dialog :is(button,a):focus-visible { outline:2px solid var(--ftl-info); outline-offset:3px; }
 @keyframes ftl-progress { from { transform:scaleX(0) } to { transform:scaleX(1) } }
-@media (prefers-reduced-motion: reduce) { .ftl-progress i { animation:none; } }
+@media (prefers-reduced-motion: reduce) { .ftl-progress i { animation:none; } .ftl-cta-swap > span { transform:none !important; transition:opacity .01ms linear; } .ftl-cta-idle { opacity:1; } .ftl-cta-hover { opacity:0; } .ftl-cta:hover .ftl-cta-idle, .ftl-cta:focus-visible .ftl-cta-idle { opacity:0; } .ftl-cta:hover .ftl-cta-hover, .ftl-cta:focus-visible .ftl-cta-hover { opacity:1; } .ftl-cta-arrow { transition-duration:.01ms; } }
 @media (max-width:560px) { .ftl-dialog { padding:26px 24px 0; border-radius:16px; } .ftl-title { font-size:26px; } .ftl-lead { font-size:13px; } .ftl-tags { gap:12px; font-size:11px; } .ftl-visual { height:111px; margin-left:-24px; margin-right:-24px; } .ftl-art-svg { height:111px; } .ftl-caption { right:24px; } .ftl-env { margin-left:-24px; margin-right:-24px; padding:14px 24px; font-size:10px; border-radius:0 0 16px 16px; } .ftl-actions { display:grid; grid-template-columns:1fr 1fr; } .ftl-skip span { display:none; } }
 `
+
 
     /** Browser context this card requires: the slots service plus the page's fetch. */
     function apply(ctx) {
@@ -1056,7 +1076,7 @@ window.__ModuleLoader__.load({
     exports.LANDING_STORAGE_KEY = LANDING_STORAGE_KEY
     exports.landingSeen = landingSeen
     exports.markLandingSeen = markLandingSeen
-    exports.landingEnvironment = landingEnvironment
+    exports.landingRuntimePhase = landingRuntimePhase
     return module.exports
   },
 })
