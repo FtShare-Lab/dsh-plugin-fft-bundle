@@ -53,8 +53,8 @@ export declare function createRuntimeRoute(ctx: RuntimeContext, baseUrl: string)
 /**
  * Attach the workbench status route.
  *
- * The route is the bundle's only runtime contribution: it registers with the
- * connection service, so a profile without that service simply has no route.
+ * Both routes register with the connection service, so a profile without that
+ * service simply has no route.
  * @param ctx - the plugin context.
  */
 export declare function apply(ctx: WorkbenchContext): void;
