@@ -222,7 +222,7 @@ describe('validateEntry', () => {
 
   it('refuses the banned asset shapes', () => {
     assert.throws(() => validateEntry(webEntry({ cover: 'data:image/png;base64,AAAA' })), /must use https/)
-    assert.throws(() => validateEntry(webEntry({ cover: 'https://demo.example.com/cover.svg' })), /svg is not allowed/)
+    assert.doesNotThrow(() => validateEntry(webEntry({ cover: 'https://demo.example.com/cover.svg' })))
     assert.throws(
       () => validateEntry(webEntry({ screenshots: Array.from({ length: 5 }, () => ({ src: 'https://demo.example.com/a.png', alt: { zh: '图', en: 'Shot' } })) })),
       /at most 4 images/,
@@ -268,10 +268,13 @@ describe('resolveAsset', () => {
     assert.equal(resolveAsset(MANIFEST_URL, 'https://cdn.example.com/a.jpg'), 'https://cdn.example.com/a.jpg')
   })
 
-  it('refuses http, data: and svg assets', () => {
+  it('refuses http and data assets but keeps svg', () => {
     assert.throws(() => resolveAsset(MANIFEST_URL, 'http://cdn.example.com/a.png'), /asset must use https/)
     assert.throws(() => resolveAsset(MANIFEST_URL, 'data:image/png;base64,AAAA'), /data: URL/)
-    assert.throws(() => resolveAsset(MANIFEST_URL, './assets/a.svg'), /svg is not allowed/)
+    assert.equal(
+      resolveAsset(MANIFEST_URL, './assets/a.svg'),
+      'https://raw.githubusercontent.com/Example-Lab/dsh-ft-demo/main/assets/a.svg',
+    )
   })
 
   it('refuses a relative asset without an HTTPS base', () => {
@@ -294,10 +297,38 @@ describe('probeImage', () => {
     }
   })
 
+  it('accepts a small script-free svg and scans it once', async () => {
+    const calls = []
+    const observation = await probeImage('https://cdn.example.com/a.svg', async (url, init) => {
+      calls.push({ url, init })
+      if (init?.method === 'HEAD') {
+        return reply(null, { headers: { 'content-type': 'image/svg+xml', 'content-length': '2048' } })
+      }
+      return reply('<svg xmlns="http://www.w3.org/2000/svg"><rect width="8" height="8"/></svg>', {
+        headers: { 'content-type': 'image/svg+xml' },
+      })
+    })
+    assert.equal(observation.ok, true)
+    assert.equal(calls.length, 2)
+    assert.match(String(calls[1].init.headers.range), /^bytes=0-/)
+  })
+
+  it('refuses an oversized svg and one that carries script', async () => {
+    const oversized = await probeImage('https://cdn.example.com/big.svg', async () => reply(null, {
+      headers: { 'content-type': 'image/svg+xml', 'content-length': String(300 * 1024) },
+    }))
+    assert.equal(oversized.ok, false)
+    assert.match(oversized.error, /over the \d+-byte cap/)
+
+    const scripted = await probeImage('https://cdn.example.com/bad.svg', async (url, init) => {
+      if (init?.method === 'HEAD') return reply(null, { headers: { 'content-type': 'image/svg+xml', 'content-length': '64' } })
+      return reply('<svg onload="alert(1)"/>', { headers: { 'content-type': 'image/svg+xml' } })
+    })
+    assert.equal(scripted.ok, false)
+    assert.match(scripted.error, /script or an event handler/)
+  })
+
   it('refuses other content types and unreachable images', async () => {
-    const svg = await probeImage('https://cdn.example.com/a.png', async () => reply(null, { headers: { 'content-type': 'image/svg+xml' } }))
-    assert.equal(svg.ok, false)
-    assert.match(svg.error, /image\/svg\+xml/)
     const page = await probeImage('https://cdn.example.com/a.png', async () => reply('<html>', { headers: { 'content-type': 'text/html' } }))
     assert.equal(page.ok, false)
     const missing = await probeImage('https://cdn.example.com/a.png', async () => reply(null, { status: 404 }))

@@ -43,7 +43,7 @@ dsh plugin --profile desktop add @dsh-ft/dsh-fft-gallery
 2. 给仓库打 topic `dsh-ft-gallery`。
 
 字段：`id` / `kind`（`web` 或 `plugin`）/ `title` / `summary` 必填；`details`、`cover`、`screenshots`
-（≤4 张，png/jpeg/webp）、`url`（web 必填）、`spec`（plugin 必填，npm 或 git）、`open`
+（≤4 张，png/jpeg/webp，或用 `<img>` 安全渲染的 ≤256KB svg）、`url`（web 必填）、`spec`（plugin 必填，npm 或 git）、`open`
 （plugin 可选：`{ "kind": "侧栏 tab kind" }` 或 `{ "panel": "主栏面板 id" }`）、`category`
 （可选：`market` / `research` / `chart` / `tool` / `panel`）、`homepage`、`author`、`engines.dsh` 可选。
 

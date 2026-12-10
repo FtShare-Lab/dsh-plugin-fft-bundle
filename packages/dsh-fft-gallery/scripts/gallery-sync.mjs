@@ -49,9 +49,19 @@ export const DEFAULT_ORDER = 100
 /** One image larger than this only warns; the entry stays. */
 export const IMAGE_SIZE_HINT = 1024 * 1024
 
+/**
+ * SVG is allowed because the shelf renders every image through `<img>`, where
+ * scripts and event handlers never run. A cover still has to stay small and
+ * script-free: the cap bounds parsing and the scan keeps obvious payloads out.
+ */
+const SVG_TYPE = 'image/svg+xml'
+const SVG_MAX_BYTES = 256 * 1024
+const SVG_SNIPPET_BYTES = 16 * 1024
+const SVG_SCRIPT = /<script|on[a-z]+\s*=|javascript:/i
+
 const KINDS = new Set(['web', 'plugin'])
 const CATEGORY_IDS = new Set(Object.keys(CATEGORIES))
-const IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp'])
+const IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'])
 /**
  * Content limits only stop oversized payloads reaching the catalog; they are not
  * a prose review. The shelf clamps the card and the detail page scrolls, so a
@@ -64,7 +74,6 @@ const NPM_NAME = /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/
 const SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/
 const RANGE = /^[0-9A-Za-z.*+<>=~^|\s-]+$/
 const COMMIT = /^[0-9a-f]{40}$/
-const SVG = /\.svg$/i
 
 /** Every field an entry may carry after sync; nothing else survives validation. */
 const ENTRY_FIELDS = new Set([
@@ -116,13 +125,11 @@ function httpsUrl(fail, value, label) {
 }
 
 /**
- * An HTTPS image URL. SVG is refused: the shelf renders `<img>` only, and the
- * spec bans it outright (an SVG can carry script).
+ * An HTTPS image URL: png, jpeg, webp or svg. SVG is safe here only because the
+ * shelf renders it as `<img>`; the probe still caps its size and scans it.
  */
 function imageUrl(fail, value, label) {
-  const href = httpsUrl(fail, value, label)
-  if (SVG.test(new URL(href).pathname)) fail(`${label} must be png, jpeg or webp (svg is not allowed)`)
-  return href
+  return httpsUrl(fail, value, label)
 }
 
 /** A localized `{ zh, en }` field, both languages required. */
@@ -220,7 +227,6 @@ export function resolveAsset(baseManifestUrl, src) {
   }
   if (parsed.protocol !== 'https:') throw new GalleryError(`asset must use https: ${trimmed}`)
   if (parsed.username !== '' || parsed.password !== '') throw new GalleryError(`asset must not embed credentials: ${trimmed}`)
-  if (SVG.test(parsed.pathname)) throw new GalleryError(`asset must be png, jpeg or webp (svg is not allowed): ${trimmed}`)
   return parsed.href
 }
 
@@ -457,25 +463,49 @@ async function discard(response) {
 }
 
 /**
- * Probe one image: it must answer and it must be png, jpeg or webp.
+ * Probe one image: it must answer and it must be png, jpeg, webp or svg. An
+ * SVG also has to fit the byte cap and carry no script.
  *
  * @returns the observation, never a failure: the caller decides what a bad
  *   image costs the entry.
  */
+/** First bytes of an SVG, bounded so a hostile file cannot stream forever. */
+async function svgSnippet(url, fetchImpl) {
+  try {
+    const response = await fetchImpl(url, {
+      headers: { range: `bytes=0-${SVG_SNIPPET_BYTES - 1}`, 'user-agent': 'dsh-ft-gallery-sync' },
+    })
+    const text = await response.text()
+    return text.slice(0, SVG_SNIPPET_BYTES)
+  } catch {
+    return ''
+  }
+}
+
 export async function probeImage(url, fetchImpl = globalThis.fetch) {
   try {
     const response = await head(url, fetchImpl)
     const contentType = (response.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase()
     const size = Number(response.headers.get('content-length') ?? '') || undefined
     await discard(response)
-    const ok = response.ok && IMAGE_TYPES.has(contentType)
+    let ok = response.ok && IMAGE_TYPES.has(contentType)
+    let error
+    if (!ok) {
+      error = response.ok
+        ? `content-type ${contentType === '' ? '(none)' : contentType} is not png, jpeg, webp or svg`
+        : `HTTP ${response.status}`
+    } else if (contentType === SVG_TYPE) {
+      if (size !== undefined && size > SVG_MAX_BYTES) {
+        ok = false
+        error = `svg is ${size} bytes, over the ${SVG_MAX_BYTES}-byte cap`
+      } else if (SVG_SCRIPT.test(await svgSnippet(url, fetchImpl))) {
+        ok = false
+        error = 'svg carries a script or an event handler'
+      }
+    }
     const observation = { url, ok, status: response.status, contentType }
     if (size !== undefined) observation.size = size
-    if (!ok) {
-      observation.error = response.ok
-        ? `content-type ${contentType === '' ? '(none)' : contentType} is not png, jpeg or webp`
-        : `HTTP ${response.status}`
-    }
+    if (error !== undefined) observation.error = error
     return observation
   } catch (error) {
     return { url, ok: false, status: 0, contentType: '', error: error instanceof Error ? error.message : String(error) }
