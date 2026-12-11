@@ -287,6 +287,10 @@ window.__ModuleLoader__.load({
         if (phase === undefined) return
         if (phase !== 'ready') wasNotReady.current = true
         else if (wasNotReady.current) setDetailsOpen(true)
+        try {
+          if (phase === 'ready') globalThis.sessionStorage?.setItem('dsh-fft:runtime-ready', '1')
+          else globalThis.sessionStorage?.removeItem('dsh-fft:runtime-ready')
+        } catch { /* storage is optional */ }
         if (phase === 'ready' && typeof window !== 'undefined') {
           window.dispatchEvent(new CustomEvent('dsh-fft:runtime-ready'))
         }
