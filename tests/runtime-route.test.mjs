@@ -6,10 +6,11 @@
  */
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createRuntimeRoute, RUNTIME_ROUTE } from '../lib/index.js'
+import { DEFAULT_PYTHON_SOURCE, OFFICIAL_PYTHON_SOURCE } from '../lib/runtime.js'
 
 function isolated() {
   const root = mkdtempSync(join(tmpdir(), 'dsh-runtime-route-'))
@@ -47,5 +48,69 @@ describe('runtime route', () => {
     assert.equal(response.status, 405)
     const body = await response.json()
     assert.equal(body.ok, false)
+  })
+
+  it('reports the effective download source with the status', async () => {
+    isolated()
+    const route = createRuntimeRoute({}, new URL('../lib/index.js', import.meta.url).href)
+    const body = await (await route.fetch(new Request(`http://local${RUNTIME_ROUTE}`))).json()
+    assert.equal(body.config.pythonBaseUrl, DEFAULT_PYTHON_SOURCE)
+    assert.equal(body.config.source, 'default')
+    assert.equal(body.sources.default, DEFAULT_PYTHON_SOURCE)
+    assert.equal(body.sources.official, OFFICIAL_PYTHON_SOURCE)
+    // The guidance prompt names these paths, so they must come from the host,
+    // not from the card guessing where a venv might live.
+    assert.ok(body.paths.cacheDir.length > 0)
+    assert.ok(body.paths.venv.length > 0)
+  })
+
+  it('saves a download source without starting a job', async () => {
+    const root = isolated()
+    const route = createRuntimeRoute({}, new URL('../lib/index.js', import.meta.url).href)
+    const response = await route.fetch(new Request(`http://local${RUNTIME_ROUTE}`, {
+      method: 'POST',
+      body: JSON.stringify({ action: 'config', config: { pythonBaseUrl: 'https://example.test/pbs', timeoutMs: 180000 } }),
+    }))
+    assert.equal(response.status, 200)
+    const body = await response.json()
+    assert.equal(body.ok, true)
+    assert.equal(body.config.pythonBaseUrl, 'https://example.test/pbs')
+    assert.equal(body.config.source, 'settings')
+    assert.equal(readFileSync(join(root, 'home', 'ft-runtime.json'), 'utf8').includes('example.test'), true)
+  })
+
+  it('reports a rejected value instead of saving it', async () => {
+    isolated()
+    const route = createRuntimeRoute({}, new URL('../lib/index.js', import.meta.url).href)
+    const body = await (await route.fetch(new Request(`http://local${RUNTIME_ROUTE}`, {
+      method: 'POST',
+      body: JSON.stringify({ action: 'config', config: { pythonBaseUrl: 'not-a-url' } }),
+    }))).json()
+    assert.equal(body.ok, false)
+    assert.equal(body.error.code, 'INVALID_CONFIG')
+  })
+
+  it('answers a cancel with a state the card can render', async () => {
+    isolated()
+    const route = createRuntimeRoute({}, new URL('../lib/index.js', import.meta.url).href)
+    const response = await route.fetch(new Request(`http://local${RUNTIME_ROUTE}`, {
+      method: 'POST',
+      body: JSON.stringify({ action: 'cancel' }),
+    }))
+    assert.equal(response.status, 200)
+    const body = await response.json()
+    assert.equal(body.ok, true)
+    assert.ok(['missing', 'cancelled'].includes(body.status.phase))
+  })
+
+  it('refuses an unknown action without touching the runtime', async () => {
+    isolated()
+    const route = createRuntimeRoute({}, new URL('../lib/index.js', import.meta.url).href)
+    const response = await route.fetch(new Request(`http://local${RUNTIME_ROUTE}`, {
+      method: 'POST',
+      body: JSON.stringify({ action: 'delete-everything' }),
+    }))
+    assert.equal(response.status, 400)
+    assert.equal((await response.json()).error.code, 'INVALID_ACTION')
   })
 })

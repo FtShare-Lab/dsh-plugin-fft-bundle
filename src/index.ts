@@ -22,9 +22,18 @@ import {
   type WorkbenchStatus,
 } from './status.js'
 import {
+  cancelRuntimeInstall,
   collectRuntimeStatus,
+  DEFAULT_PYTHON_SOURCE,
+  OFFICIAL_PYTHON_SOURCE,
+  readRuntimeConfig,
   RUNTIME_ROUTE,
+  runtimePaths,
+  runtimeRequirements,
+  RuntimeFailure,
   startRuntimeInstall,
+  writeRuntimeConfig,
+  type RuntimeConfigView,
   type RuntimeContext,
 } from './runtime.js'
 
@@ -99,7 +108,11 @@ export function createWorkbenchRoute(collect: () => Promise<WorkbenchStatus>): F
 
 
 /**
- * Build the runtime status/install route the settings card reads.
+ * Build the runtime status/preparation route the settings card reads.
+ *
+ * `GET` returns the observed status plus the effective download configuration;
+ * `POST` starts preparation, cancels it, or saves the configuration. Reading is
+ * side-effect free, so a card that only polls never starts or changes a job.
  * @param ctx - host context with the named logger.
  * @param baseUrl - the bundle module URL, used to resolve the chart package.
  * @returns the exact Fetch route.
@@ -112,15 +125,49 @@ export function createRuntimeRoute(ctx: RuntimeContext, baseUrl: string): FetchR
     async fetch(request: Request): Promise<Response> {
       try {
         if (request.method === 'GET') {
-          return json(200, { ok: true, status: await collectRuntimeStatus() })
+          // "Check again" asks for a read that replaces a retained failure; the
+          // automatic poll must not erase the error code the user is reading.
+          const fresh = new URL(request.url, 'http://localhost').searchParams.get('refresh') === '1'
+          const status = await collectRuntimeStatus({ fresh })
+          let config: RuntimeConfigView | undefined
+          let configError: string | undefined
+          try {
+            config = readRuntimeConfig()
+          } catch (error) {
+            configError = error instanceof Error ? error.message : String(error)
+          }
+          return json(200, {
+            ok: true,
+            status,
+            ...(config === undefined ? {} : { config }),
+            ...(configError === undefined ? {} : { configError }),
+            sources: { default: DEFAULT_PYTHON_SOURCE, official: OFFICIAL_PYTHON_SOURCE },
+            // The guidance prompt must name the paths the check reads, so an
+            // agent cannot install somewhere the card will never look.
+            paths: runtimePaths(baseUrl),
+            // Direct GitHub requirements cannot be served by any mirror; the
+            // card names them so the user is not told to "fix the network".
+            requirements: runtimeRequirements(baseUrl),
+          })
         }
         if (request.method === 'POST') {
-          return json(202, { ok: true, status: startRuntimeInstall(ctx, baseUrl) })
+          const body = await request.json().catch(() => undefined) as
+            | { action?: unknown; config?: { pythonBaseUrl?: unknown; timeoutMs?: unknown } }
+            | undefined
+          const action = typeof body?.action === 'string' ? body.action : 'start'
+          if (action === 'start') return json(202, { ok: true, status: startRuntimeInstall(ctx, baseUrl) })
+          if (action === 'cancel') return json(200, { ok: true, status: cancelRuntimeInstall() })
+          if (action === 'config') {
+            const config = writeRuntimeConfig({ pythonBaseUrl: body?.config?.pythonBaseUrl, timeoutMs: body?.config?.timeoutMs })
+            return json(200, { ok: true, config })
+          }
+          return json(400, { ok: false, error: { code: 'INVALID_ACTION', message: '未知操作' } })
         }
         return json(405, { ok: false, error: { code: 'METHOD_NOT_ALLOWED', message: '只支持 GET 或 POST' } })
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error)
-        return json(200, { ok: false, error: { code: 'RUNTIME_FAILED', message } })
+        const code = error instanceof RuntimeFailure ? error.code : 'RUNTIME_FAILED'
+        return json(200, { ok: false, error: { code, message } })
       }
     },
   }

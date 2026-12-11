@@ -44,7 +44,11 @@ export interface WorkbenchContext extends WorkbenchHostLike {
  */
 export declare function createWorkbenchRoute(collect: () => Promise<WorkbenchStatus>): FetchRouteLike;
 /**
- * Build the runtime status/install route the settings card reads.
+ * Build the runtime status/preparation route the settings card reads.
+ *
+ * `GET` returns the observed status plus the effective download configuration;
+ * `POST` starts preparation, cancels it, or saves the configuration. Reading is
+ * side-effect free, so a card that only polls never starts or changes a job.
  * @param ctx - host context with the named logger.
  * @param baseUrl - the bundle module URL, used to resolve the chart package.
  * @returns the exact Fetch route.
