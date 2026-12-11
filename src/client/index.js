@@ -517,7 +517,7 @@ window.__ModuleLoader__.load({
     const FREE_KEY_NOTICE_STORAGE_KEY = 'dsh-fft.free-key-notice.v1'
     const LANDING_INTERVAL_MS = 6000
     const LANDING_START_DELAY_MS = 600
-    const LANDING_ACCOUNT_URL = 'https://ftai.chat/login?utm_source=dsh-fft&utm_medium=AI&utm_campaign=dsh&utm_content=welcome'
+    const LANDING_ACCOUNT_URL = 'https://ftai.chat/?utm_source=dsh-fft&utm_medium=AI&utm_campaign=dsh'
 
     /**
      * First-run copy. The K-line slide is the upstream 0.7.1 welcome copy
@@ -535,6 +535,7 @@ window.__ModuleLoader__.load({
             tags: ['多市场行情', '技术指标', '自然语言绘图'],
             visual: 'kline',
             caption: '绘图功能示意',
+            entry: '右侧栏「非凸 K 线助手」',
           },
           {
             title: '模拟盘里，大展身手。',
@@ -542,33 +543,35 @@ window.__ModuleLoader__.load({
             tags: ['A 股与 ETF', '期货', '复盘'],
             visual: 'paper',
             caption: '账户与下单卡示意',
+            entry: '左侧栏「模拟交易」',
           },
           {
             title: '聊天，就是研究。',
             lead: 'FTShare 数据取回来，在对话里直接生成折线、柱状和对比图。',
-            tags: ['FTShare 数据', '内联 SVG', '一键生成'],
+            tags: ['自然语言', '数据分析', '直接出图'],
             visual: 'plot',
             caption: '研究出图示意',
+            entry: '当前对话，直接提出画图需求',
           },
           {
-            title: '看看大家怎么用数据。',
-            lead: '从画廊里挑一个现成工作流，打开就能用。',
-            tags: ['真实用例', '组件目录', '一键打开'],
+            title: '常用看板，收进画廊。',
+            lead: '浏览金融组件，收藏常用看板，让研究工具随时在手边。',
+            tags: ['常用看板', '组件目录', '随时收藏'],
             visual: 'gallery',
-            caption: '画廊用例示意',
+            caption: '画廊看板示意',
+            entry: '右侧栏「金融组件画廊」',
           },
         ],
-        connectTitle: '免费注册 FTShare，连接行情数据',
-        connectBody: '注册后获取 API Key，即可在插件中连接。',
-        connectNote: '免费数据覆盖依公开源、接口及账号权限而定。',
-        register: '免费注册 / 登录',
-        registerHover: '有智能的金融数据',
-        configure: '已有 Key，去配置',
-        skip: '先使用基础行情',
-        skipHint: '无需填写 Key，也可先体验',
-        runtimeReady: '运行环境已就绪',
-        runtimeUnknown: '运行环境：Python 3.11+',
-        runtimeLimited: 'K 线功能受限 · 需要 Python 3.11+',
+        connectTitle: '准备完整体验',
+        connectBody: '在设置中连接 FTShare Key、准备 K 线运行环境。',
+        connectNote: '现在也可以先使用出图和画廊；具体状态与配置请在设置中查看。',
+        register: '免费获取 Key',
+        configure: '去设置',
+        skip: '先使用基础功能',
+        skipHint: '无需立即配置，也可先体验',
+        runtimeReady: 'K 线运行环境已就绪',
+        runtimeUnknown: 'K 线运行环境 · 状态未知',
+        runtimeLimited: 'K 线暂不可用 · 去设置配置',
         runtimeAction: '配置',
         runtimeActionReady: '查看',
         previous: '上一张',
@@ -594,6 +597,7 @@ window.__ModuleLoader__.load({
             tags: ['Multi-market', 'Indicators', 'Natural-language drawing'],
             visual: 'kline',
             caption: 'Drawing illustration',
+            entry: 'Right sidebar · Non-convex K-line Assistant',
           },
           {
             title: 'Take the paper account for a spin.',
@@ -601,6 +605,7 @@ window.__ModuleLoader__.load({
             tags: ['A-shares & ETFs', 'Futures', 'Reviews'],
             visual: 'paper',
             caption: 'Account and order ticket illustration',
+            entry: 'Left sidebar · Paper trading',
           },
           {
             title: 'Chat is research.',
@@ -608,26 +613,27 @@ window.__ModuleLoader__.load({
             tags: ['FTShare data', 'Inline SVG', 'One-click chart'],
             visual: 'plot',
             caption: 'Research chart illustration',
+            entry: 'Current conversation · Ask for a chart',
           },
           {
-            title: 'See how people use data.',
-            lead: 'Pick a ready-made workflow from the gallery and open it.',
-            tags: ['Real examples', 'Catalog', 'One-click open'],
+            title: 'Bring your favorite boards to the gallery.',
+            lead: 'Browse and save common boards from the Finance Component Gallery.',
+            tags: ['Common boards', 'Component catalog', 'Save for later'],
             visual: 'gallery',
-            caption: 'Gallery example illustration',
+            caption: 'Gallery board illustration',
+            entry: 'Right sidebar · Finance Component Gallery',
           },
         ],
-        connectTitle: 'Register for free and connect FTShare',
-        connectBody: 'Get an API key after registration, then connect it in the plugin.',
-        connectNote: 'Free coverage depends on public sources, endpoints and account access.',
-        register: 'Register / sign in',
-        registerHover: 'Smart financial data',
-        configure: 'I have a key',
-        skip: 'Use basic market data',
-        skipHint: 'Try it without a key',
-        runtimeReady: 'Runtime ready',
-        runtimeUnknown: 'Runtime: Python 3.11+',
-        runtimeLimited: 'K-line limited · needs Python 3.11+',
+        connectTitle: 'Prepare the full experience',
+        connectBody: 'Your FTShare key and K-line runtime together unlock the full workbench.',
+        connectNote: 'You can start with plotting and the gallery; check both statuses in Settings.',
+        register: 'Get a free key',
+        configure: 'I have a key · Settings',
+        skip: 'Start with basic features',
+        skipHint: 'You can configure later',
+        runtimeReady: 'K-line runtime ready',
+        runtimeUnknown: 'K-line runtime · status unknown',
+        runtimeLimited: 'K-line unavailable · configure in Settings',
         runtimeAction: 'Configure',
         runtimeActionReady: 'View',
         previous: 'Previous',
@@ -914,7 +920,11 @@ window.__ModuleLoader__.load({
             )),
             h('div', { className: 'ftl-visual' },
               h(LandingVisual, { visual: slide.visual }),
-              slide.visual === 'kline' ? h('span', { className: 'ftl-caption' }, slide.caption) : null,
+              h('span', { className: 'ftl-caption' }, slide.caption),
+            ),
+            h('div', { className: 'ftl-entry' },
+              h('span', { className: 'ftl-entry-label' }, pick('入口位置', 'Open from')),
+              h('span', { className: 'ftl-entry-text' }, slide.entry),
             ),
           ),
           h('div', { className: 'ftl-controls' },
@@ -944,19 +954,16 @@ window.__ModuleLoader__.load({
           h('div', { className: 'ftl-connect' },
             h('h3', null, LANDING.connectTitle),
             h('p', null, LANDING.connectBody),
-            h('p', null, LANDING.connectNote),
+            h('p', { className: 'ftl-readiness-state', role: 'status' }, limited ? LANDING.runtimeLimited : environment === 'ready' ? LANDING.runtimeReady : LANDING.runtimeUnknown),
             h('div', { className: 'ftl-actions' },
               h('a', {
                 className: 'ftl-btn primary ftl-cta',
                 href: LANDING_ACCOUNT_URL,
                 target: '_blank',
                 rel: 'noopener noreferrer',
-                'aria-label': LANDING.register,
+                'aria-label': LANDING.register + pick('，在新页面打开', ', opens in a new tab'),
               },
-                h('span', { className: 'ftl-cta-swap', 'aria-hidden': 'true' },
-                  h('span', { className: 'ftl-cta-idle' }, LANDING.register),
-                  h('span', { className: 'ftl-cta-hover' }, LANDING.registerHover),
-                ),
+                h('span', { className: 'ftl-cta-label' }, LANDING.register),
                 h('svg', { className: 'ftl-cta-arrow', viewBox: '0 0 16 16', 'aria-hidden': 'true' }, h('path', { d: 'M8 3h5v5M13 3 6 10M6 4H3v9h9v-3' })),
               ),
               h('button', { type: 'button', className: 'ftl-btn', onClick: () => finish(true) }, LANDING.configure),
@@ -966,14 +973,7 @@ window.__ModuleLoader__.load({
               h('span', null, LANDING.skipHint),
             ),
           ),
-          h('div', { className: limited ? 'ftl-env limited' : 'ftl-env' },
-            h('span', null, limited ? LANDING.runtimeLimited : environment === 'ready' ? LANDING.runtimeReady : LANDING.runtimeUnknown),
-            h('button', {
-              type: 'button',
-              className: 'ftl-env-action',
-              onClick: () => finish(true),
-            }, environment === 'ready' ? LANDING.runtimeActionReady : LANDING.runtimeAction),
-          ),
+
         ),
       )
       return createPortal === undefined ? content : createPortal(content, document.body)
@@ -982,13 +982,13 @@ window.__ModuleLoader__.load({
     const LANDING_CSS = `
 .ftl-backdrop, .ftl-backdrop * { box-sizing:border-box; }
 .ftl-backdrop { --ftl-bg:var(--dsw-alias-bg-base,#15191f); --ftl-soft:var(--dsw-alias-bg-layer-2,#20262e); --ftl-border:var(--dsw-alias-border-l2,#303842); --ftl-text:var(--dsw-alias-label-primary,#f5f7fa); --ftl-muted:var(--dsw-alias-label-secondary,#aeb7c2); --ftl-accent:#ff6b00; --ftl-info:#60a5fa; --ftl-up:#ff6179; position:fixed; z-index:80; inset:0; display:grid; place-items:center; padding:16px; background:rgba(12,17,25,.35); color:var(--ftl-text); font-family:-apple-system,"Segoe UI",system-ui,"PingFang SC","Microsoft YaHei",sans-serif; font-size:12px; line-height:1.65; }
-.ftl-dialog { position:relative; width:min(640px,100%); max-height:calc(100dvh - 32px); overflow:auto; padding:32px 36px 0; border:1px solid var(--ftl-border); border-radius:20px; background:var(--ftl-bg); box-shadow:0 28px 70px rgba(15,25,40,.28); color:var(--ftl-text); outline:none; }
+.ftl-dialog { position:relative; width:min(640px,100%); max-height:calc(100dvh - 32px); overflow:auto; padding:28px 36px 22px; border:1px solid var(--ftl-border); border-radius:20px; background:var(--ftl-bg); box-shadow:0 28px 70px rgba(15,25,40,.28); color:var(--ftl-text); outline:none; }
 .ftl-close { position:absolute; top:22px; right:20px; width:30px; height:30px; padding:0; border:0; border-radius:7px; background:transparent; color:var(--ftl-muted); cursor:pointer; font-size:20px; line-height:1; }
 .ftl-close:hover { background:var(--ftl-soft); color:var(--ftl-text); }
-.ftl-identity { display:flex; align-items:center; gap:10px; margin-bottom:27px; padding-right:24px; }
+.ftl-identity { display:flex; align-items:center; gap:10px; margin-bottom:22px; padding-right:24px; }
 .ftl-logo { display:grid; place-items:center; width:30px; height:30px; border-radius:7px; background:var(--ftl-accent); color:#fff; font-size:11px; font-weight:800; letter-spacing:-.3px; }
 .ftl-product { font-size:15px; font-weight:650; letter-spacing:.1px; }
-.ftl-slide { min-height:318px; }
+.ftl-slide { min-height:332px; }
 .ftl-title { min-height:41px; margin:0 0 10px; color:var(--ftl-text); font-size:30px; font-weight:650; line-height:1.35; letter-spacing:-.7px; }
 .ftl-lead { min-height:48px; max-width:39em; margin:0; color:var(--ftl-muted); font-size:14px; line-height:1.7; }
 .ftl-tags { display:flex; flex-wrap:wrap; align-items:center; gap:6px 22px; min-height:22px; margin-top:18px; color:var(--ftl-muted); font-size:12px; }
@@ -996,6 +996,9 @@ window.__ModuleLoader__.load({
 .ftl-tags svg { width:14px; height:14px; fill:none; stroke:var(--ftl-muted); stroke-width:1.2; stroke-linecap:round; stroke-linejoin:round; flex:none; }
 .ftl-tags .ftl-icon-fill { fill:var(--ftl-muted); stroke:none; }
 .ftl-visual { position:relative; height:126px; margin:20px -36px 0; overflow:hidden; background:linear-gradient(180deg,var(--ftl-bg),var(--ftl-soft)); }
+.ftl-entry { display:flex; align-items:center; gap:8px; min-height:30px; margin-top:10px; color:var(--ftl-muted); font-size:11px; }
+.ftl-entry-label { flex:none; color:var(--ftl-muted); opacity:.72; }
+.ftl-entry-text { min-width:0; color:var(--ftl-text); font-weight:550; overflow-wrap:anywhere; }
 .ftl-art-svg { display:block; width:100%; height:126px; }
 .ftl-grid { stroke:var(--ftl-border); stroke-width:1; stroke-dasharray:3 4; fill:none; }
 .ftl-wick { stroke-width:1.2; }
@@ -1032,10 +1035,11 @@ window.__ModuleLoader__.load({
 .ftl-dot.active::before { left:4px; right:4px; top:11px; bottom:11px; border-radius:2px; background:var(--ftl-accent); }
 .ftl-progress { position:relative; width:100%; height:2px; overflow:hidden; border-radius:2px; background:var(--ftl-border); }
 .ftl-progress i { display:block; width:100%; height:100%; background:var(--ftl-accent); transform-origin:left; animation:ftl-progress 6000ms linear forwards; }
-.ftl-connect { padding-top:24px; border-top:1px solid var(--ftl-border); }
+.ftl-connect { margin-top:12px; padding:18px 20px 0; border:1px solid var(--ftl-border); border-radius:12px; background:var(--ftl-soft); }
+.ftl-connect .ftl-readiness-state { margin-top:5px; font-size:11px; }
 .ftl-connect h3 { margin:0 0 7px; color:var(--ftl-text); font-size:17px; font-weight:650; letter-spacing:-.25px; }
 .ftl-connect p { margin:0; color:var(--ftl-muted); font-size:12px; line-height:1.8; }
-.ftl-actions { display:flex; gap:10px; margin-top:18px; }
+.ftl-actions { display:flex; gap:10px; margin-top:12px; }
 .ftl-btn { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:36px; padding:7px 17px; border:1px solid var(--ftl-border); border-radius:7px; background:var(--ftl-soft); color:var(--ftl-text); cursor:pointer; font:inherit; font-size:12px; font-weight:550; line-height:1.5; text-decoration:none; }
 .ftl-btn:hover { border-color:color-mix(in srgb,var(--ftl-accent) 40%,var(--ftl-border)); }
 .ftl-btn.primary { border-color:var(--ftl-accent); background:var(--ftl-accent); color:#fff; }
@@ -1043,28 +1047,18 @@ window.__ModuleLoader__.load({
 .ftl-cta::before { content:""; position:absolute; inset:0; z-index:0; opacity:0; background:linear-gradient(120deg,#ff6b00 0%,#ff8a3d 50%,#ff6b00 100%); transition:opacity .24s ease; }
 .ftl-cta:hover, .ftl-cta:focus-visible { border-color:transparent; box-shadow:0 2px 16px -4px rgba(255,107,0,.62); }
 .ftl-cta:hover::before, .ftl-cta:focus-visible::before { opacity:1; }
-.ftl-cta-swap { display:inline-grid; position:relative; z-index:1; overflow:hidden; height:18px; align-items:center; }
-.ftl-cta-swap > span { grid-area:1/1; white-space:nowrap; transition:transform .34s cubic-bezier(.22,.61,.36,1), opacity .18s ease; }
-.ftl-cta-idle { transform:translateY(0); }
-.ftl-cta-hover { transform:translateY(100%); }
-.ftl-cta:hover .ftl-cta-idle, .ftl-cta:focus-visible .ftl-cta-idle { transform:translateY(-100%); opacity:0; }
-.ftl-cta:hover .ftl-cta-hover, .ftl-cta:focus-visible .ftl-cta-hover { transform:translateY(0); }
+.ftl-cta-label { position:relative; z-index:1; white-space:nowrap; }
 .ftl-cta-arrow { position:relative; z-index:1; transition:transform .24s ease; }
 .ftl-cta:hover .ftl-cta-arrow, .ftl-cta:focus-visible .ftl-cta-arrow { transform:translate(1px,-1px); }
 .ftl-btn svg { width:13px; height:13px; fill:none; stroke:currentColor; stroke-width:1.5; }
-.ftl-skip { display:flex; align-items:center; gap:12px; margin:17px 0 24px; }
+.ftl-skip { display:flex; align-items:center; gap:12px; margin:12px 0 16px; }
 .ftl-skip-btn { padding:2px 0; border:0; background:transparent; color:var(--ftl-muted); cursor:pointer; font:inherit; font-size:12px; }
 .ftl-skip-btn:hover { color:var(--ftl-accent); text-decoration:underline; text-underline-offset:4px; }
 .ftl-skip span { padding-left:12px; border-left:1px solid var(--ftl-border); color:var(--ftl-muted); font-size:11px; }
-.ftl-env { display:flex; align-items:center; gap:8px; margin:0 -36px; padding:15px 36px; border-top:1px solid var(--ftl-border); background:var(--ftl-soft); color:var(--ftl-muted); font-size:11px; line-height:1.6; border-radius:0 0 20px 20px; }
-.ftl-env.limited { color:var(--ftl-text); }
-.ftl-env > span { min-width:0; }
-.ftl-env-action { flex-shrink:0; margin-left:auto; padding:0; border:0; background:none; color:inherit; cursor:pointer; font:inherit; text-decoration:underline; text-underline-offset:3px; }
-.ftl-env-action:hover { color:var(--ftl-accent); }
 .ftl-dialog :is(button,a):focus-visible { outline:2px solid var(--ftl-info); outline-offset:3px; }
 @keyframes ftl-progress { from { transform:scaleX(0) } to { transform:scaleX(1) } }
-@media (prefers-reduced-motion: reduce) { .ftl-progress i { animation:none; } .ftl-cta-swap > span { transform:none !important; transition:opacity .01ms linear; } .ftl-cta-idle { opacity:1; } .ftl-cta-hover { opacity:0; } .ftl-cta:hover .ftl-cta-idle, .ftl-cta:focus-visible .ftl-cta-idle { opacity:0; } .ftl-cta:hover .ftl-cta-hover, .ftl-cta:focus-visible .ftl-cta-hover { opacity:1; } .ftl-cta-arrow { transition-duration:.01ms; } }
-@media (max-width:560px) { .ftl-dialog { padding:26px 24px 0; border-radius:16px; } .ftl-title { font-size:26px; } .ftl-lead { font-size:13px; } .ftl-tags { gap:12px; font-size:11px; } .ftl-visual { height:111px; margin-left:-24px; margin-right:-24px; } .ftl-art-svg { height:111px; } .ftl-caption { right:24px; } .ftl-env { margin-left:-24px; margin-right:-24px; padding:14px 24px; font-size:10px; border-radius:0 0 16px 16px; } .ftl-actions { display:grid; grid-template-columns:1fr 1fr; } .ftl-skip span { display:none; } }
+@media (prefers-reduced-motion: reduce) { .ftl-progress i { animation:none; } .ftl-cta-arrow { transition:none; } }
+@media (max-width:560px) { .ftl-dialog { padding:24px; border-radius:16px; } .ftl-title { font-size:26px; } .ftl-lead { font-size:13px; } .ftl-tags { gap:12px; font-size:11px; } .ftl-visual { height:111px; margin-left:-24px; margin-right:-24px; } .ftl-art-svg { height:111px; } .ftl-caption { right:24px; } .ftl-actions { display:grid; grid-template-columns:1fr 1fr; } .ftl-skip span { display:none; } }
 `
 
 
