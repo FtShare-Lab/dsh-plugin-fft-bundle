@@ -38,6 +38,10 @@ export interface RuntimeStatus {
         address?: string;
         checkedAt?: string;
     };
+    /** Short current sub-operation shown under the single status line. */
+    detail?: string;
+    /** Optional 0..1 progress when the current download reports a total. */
+    progress?: number;
 }
 /** Host logger surface; cordis supplies the named logger. */
 interface LoggerLike {

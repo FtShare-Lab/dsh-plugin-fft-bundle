@@ -43,6 +43,10 @@ export interface RuntimeStatus {
   venv?: { path: string }
   deps?: { count?: number; talib?: string }
   service?: { status: string; address?: string; checkedAt?: string }
+  /** Short current sub-operation shown under the single status line. */
+  detail?: string
+  /** Optional 0..1 progress when the current download reports a total. */
+  progress?: number
 }
 
 /** Host logger surface; cordis supplies the named logger. */
@@ -110,11 +114,19 @@ function parseJson<T>(text: string): T | undefined {
   try { return JSON.parse(text) as T } catch { return undefined }
 }
 
+/** Reduce a noisy child chunk to one readable status detail. */
+function lastLine(chunk: string): string | undefined {
+  const line = chunk.replace(/\x1b\[[0-9;]*m/g, '').split(/\r?\n/).map(value => value.trim()).filter(Boolean).at(-1)
+  return line === undefined ? undefined : line.slice(0, 160)
+}
+
 /** Run one child process, capture bounded output, and never use a shell. */
 function run(command: string, args: readonly string[], options: {
   cwd?: string
   env?: NodeJS.ProcessEnv
   timeoutMs?: number
+  onStdout?: (chunk: string) => void
+  onStderr?: (chunk: string) => void
 } = {}): Promise<CommandResult> {
   return new Promise((resolvePromise, reject) => {
     const child = spawn(command, [...args], {
@@ -132,8 +144,16 @@ function run(command: string, args: readonly string[], options: {
       child.kill('SIGKILL')
       reject(new Error(`${command} timed out after ${options.timeoutMs ?? 120_000}ms`))
     }, options.timeoutMs ?? 120_000)
-    child.stdout.on('data', (chunk: Buffer) => { stdout = (stdout + chunk.toString()).slice(-16_384) })
-    child.stderr.on('data', (chunk: Buffer) => { stderr = (stderr + chunk.toString()).slice(-16_384) })
+    child.stdout.on('data', (chunk: Buffer) => {
+      const text = chunk.toString()
+      stdout = (stdout + text).slice(-16_384)
+      options.onStdout?.(text)
+    })
+    child.stderr.on('data', (chunk: Buffer) => {
+      const text = chunk.toString()
+      stderr = (stderr + text).slice(-16_384)
+      options.onStderr?.(text)
+    })
     child.once('error', error => {
       if (settled) return
       settled = true
@@ -150,20 +170,34 @@ function run(command: string, args: readonly string[], options: {
 }
 
 /** Fetch a URL, fail on a non-2xx status, and return its bytes. */
-async function download(url: string): Promise<Buffer> {
+async function download(url: string, onProgress?: (received: number, total?: number) => void): Promise<Buffer> {
   const response = await fetch(url, { redirect: 'follow', headers: { 'user-agent': 'dsh-ft-runtime' } })
   if (!response.ok) throw new Error(`download failed (${response.status}): ${url}`)
-  return Buffer.from(await response.arrayBuffer())
+  const totalHeader = Number(response.headers.get('content-length'))
+  const total = Number.isFinite(totalHeader) && totalHeader > 0 ? totalHeader : undefined
+  if (response.body === null) return Buffer.from(await response.arrayBuffer())
+  const reader = response.body.getReader()
+  const chunks: Buffer[] = []
+  let received = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    const chunk = Buffer.from(value)
+    chunks.push(chunk)
+    received += chunk.length
+    onProgress?.(received, total)
+  }
+  return Buffer.concat(chunks)
 }
 
 /** Verify the release's sidecar checksum before executing anything. */
-async function verifiedDownload(url: string, expectedName: string): Promise<Buffer> {
+async function verifiedDownload(url: string, expectedName: string, onProgress?: (received: number, total?: number) => void): Promise<Buffer> {
   const sidecar = await download(`${url}.sha256`)
   const expected = sidecar.toString('utf8').trim().split(/\s+/)[0]?.toLowerCase()
   if (expected === undefined || !/^[a-f0-9]{64}$/.test(expected)) {
     throw new Error(`invalid checksum sidecar for ${expectedName}`)
   }
-  const bytes = await download(url)
+  const bytes = await download(url, onProgress)
   const actual = createHash('sha256').update(bytes).digest('hex')
   if (actual !== expected) throw new Error(`checksum mismatch for ${expectedName}`)
   return bytes
@@ -183,7 +217,7 @@ function findFile(directory: string, name: string): string | undefined {
 }
 
 /** Download and unpack uv once; the binary is private to this installation. */
-async function ensureUv(): Promise<string> {
+async function ensureUv(onProgress?: (received: number, total?: number) => void): Promise<string> {
   const target = uvTarget()
   const destination = join(uvDirectory(), target.name)
   const binary = join(destination, process.platform === 'win32' ? 'uv.exe' : 'uv')
@@ -192,7 +226,7 @@ async function ensureUv(): Promise<string> {
   const temporary = await mkdtemp(join(tmpdir(), 'dsh-ft-uv-'))
   try {
     const name = `uv-${target.name}${target.archive}`
-    const bytes = await verifiedDownload(`${UV_BASE}/${name}`, name)
+    const bytes = await verifiedDownload(`${UV_BASE}/${name}`, name, onProgress)
     const archive = join(temporary, name)
     writeFileSync(archive, bytes)
     const extracted = join(temporary, 'extracted')
@@ -210,7 +244,7 @@ async function ensureUv(): Promise<string> {
 }
 
 /** Install the pinned private Python with uv and return its executable. */
-async function ensurePython(uv: string): Promise<string> {
+async function ensurePython(uv: string, onData?: (chunk: string) => void): Promise<string> {
   mkdirSync(pythonDirectory(), { recursive: true })
   const env = {
     ...process.env,
@@ -221,6 +255,8 @@ async function ensurePython(uv: string): Promise<string> {
   const install = await run(uv, ['python', 'install', PYTHON_SERIES, '--install-dir', pythonDirectory(), '--no-bin'], {
     env,
     timeoutMs: 10 * 60_000,
+    onStdout: onData,
+    onStderr: onData,
   })
   if (install.code !== 0) throw new Error(`uv python install failed: ${install.stderr.trim()}`)
   const find = await run(uv, ['python', 'find', PYTHON_SERIES], { env, timeoutMs: 30_000 })
@@ -261,7 +297,7 @@ function venvPython(venv: string): string {
 }
 
 /** Prepare the chart's own venv through its launcher, not a copied requirements list. */
-async function bootstrapKline(baseUrl: string, python: string, runId: string, logger?: LoggerLike): Promise<void> {
+async function bootstrapKline(baseUrl: string, python: string, runId: string, logger?: LoggerLike, onData?: (chunk: string) => void): Promise<void> {
   const root = klineRoot(baseUrl)
   const launcher = join(root, 'scripts', 'run-dsh-kline.mjs')
   if (!existsSync(launcher)) throw new Error(`chart launcher is missing: ${launcher}`)
@@ -285,8 +321,16 @@ async function bootstrapKline(baseUrl: string, python: string, runId: string, lo
       child.kill('SIGKILL')
       reject(new Error('chart runtime preparation timed out'))
     }, 20 * 60_000)
-    child.stdout.on('data', (chunk: Buffer) => { stdout = (stdout + chunk.toString()).slice(-16_384) })
-    child.stderr.on('data', (chunk: Buffer) => { stderr = (stderr + chunk.toString()).slice(-16_384) })
+    child.stdout.on('data', (chunk: Buffer) => {
+      const text = chunk.toString()
+      stdout = (stdout + text).slice(-16_384)
+      onData?.(text)
+    })
+    child.stderr.on('data', (chunk: Buffer) => {
+      const text = chunk.toString()
+      stderr = (stderr + text).slice(-16_384)
+      onData?.(text)
+    })
     child.once('error', error => { clearTimeout(timer); reject(error) })
     child.once('exit', code => {
       clearTimeout(timer)
@@ -458,14 +502,27 @@ export function startRuntimeInstall(ctx: RuntimeContext, baseUrl: string): Runti
   logger?.info('runtime.install.start', { runId })
   const promise = (async () => {
     try {
-      setStatus({ step: 0, message: '正在准备 Python。' })
+      setStatus({ step: 0, message: '正在下载运行组件。', detail: undefined, progress: 0 })
       logger?.info('runtime.python.prepare.start', { runId, uvVersion: UV_VERSION })
-      const uv = await ensureUv()
-      const python = await ensurePython(uv)
+      const uv = await ensureUv((received, total) => {
+        setStatus({
+          message: '正在下载运行组件。',
+          progress: total === undefined ? undefined : Math.min(1, received / total),
+          detail: total === undefined ? '正在下载…' : `${Math.round(received / total * 100)}%`,
+        })
+      })
+      setStatus({ message: '正在准备 Python 3.12。', detail: '正在下载 Python…', progress: undefined })
+      const python = await ensurePython(uv, chunk => {
+        const line = lastLine(chunk)
+        if (line !== undefined) setStatus({ message: '正在准备 Python 3.12。', detail: line, progress: undefined })
+      })
       logger?.info('runtime.python.prepare.result', { runId, python })
-      setStatus({ step: 1, message: '正在安装运行依赖。', python: { version: '', path: python } })
+      setStatus({ step: 1, message: '正在安装运行依赖。', detail: '依赖安装可能需要几分钟。', python: { version: '', path: python }, progress: undefined })
       logger?.info('runtime.venv.prepare.start', { runId })
-      await bootstrapKline(baseUrl, python, runId, logger)
+      await bootstrapKline(baseUrl, python, runId, logger, chunk => {
+        const line = lastLine(chunk)
+        if (line !== undefined) setStatus({ message: '正在安装运行依赖。', detail: line, progress: undefined })
+      })
       setStatus({ step: 2, message: '正在校验运行环境。', venv: { path: klineVenvDirectory() } })
       logger?.info('runtime.verify.start', { runId })
       const observed = await observe()
