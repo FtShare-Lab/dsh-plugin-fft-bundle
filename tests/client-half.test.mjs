@@ -126,3 +126,59 @@ describe('browser half', () => {
     assert.match(source, new RegExp(host.RUNTIME_ROUTE.replaceAll('/', '\\/'), 'u'))
   })
 })
+
+describe('agent guidance', () => {
+  const paths = { packageRoot: '/pkg/dsh-kline', cacheDir: '/cache/dsh_kline', venv: '/cache/dsh_kline/venv' }
+  const github = ['ftshare @ https://github.com/FTShare-Lab/sdk/archive/refs/tags/v1.0.7.tar.gz']
+
+  function build(state) {
+    const spec = loadClient()
+    const exportsObject = spec.factory(id => {
+      if (id === 'react') return fakeReact()
+      throw new Error(`unexpected require: ${id}`)
+    })
+    return exportsObject.buildGuidance({ zh: true, ...paths, github, ...state })
+  }
+
+  it('starts from what the product is, not from our internal vocabulary', () => {
+    const text = build({ phase: 'missing', code: '未记录', message: '' })
+    assert.match(text, /【背景】/u)
+    assert.match(text, /DSH/u)
+    // The three paths are the only thing an agent cannot discover by itself.
+    assert.match(text, /\/pkg\/dsh-kline\/scripts\/run-dsh-kline\.mjs/u)
+    assert.match(text, /\/cache\/dsh_kline\/venv\/bin\/python/u)
+  })
+
+  it('describes the state it is actually in', () => {
+    const missing = build({ phase: 'missing', code: '未记录', message: '' })
+    const failed = build({ phase: 'failed', code: 'NET_TIMEOUT', message: '连接下载源超时' })
+    const cancelled = build({ phase: 'cancelled', code: 'CANCELLED', message: '已取消准备' })
+    assert.match(missing, /还没准备过/u)
+    assert.doesNotMatch(missing, /失败/u)
+    assert.match(failed, /NET_TIMEOUT/u)
+    assert.match(cancelled, /取消/u)
+  })
+
+  it('states facts and suggestions, without prohibitions or environment lectures', () => {
+    for (const text of [
+      build({ phase: 'missing', code: '未记录', message: '' }),
+      build({ phase: 'failed', code: 'CHECKSUM_MISMATCH', message: '校验失败' }),
+    ]) {
+      assert.doesNotMatch(text, /代理|proxy|sudo|不要/u)
+      assert.match(text, /【我建议】/u)
+      assert.match(text, /【算成功】/u)
+      assert.match(text, /【完成后】/u)
+    }
+  })
+
+  it('speaks English when the interface does', () => {
+    const spec = loadClient('en-US')
+    const exportsObject = spec.factory(id => {
+      if (id === 'react') return fakeReact()
+      throw new Error(`unexpected require: ${id}`)
+    })
+    const text = exportsObject.buildGuidance({ zh: false, phase: 'missing', code: 'x', message: '', ...paths, github })
+    assert.match(text, /\[Background\]/u)
+    assert.match(text, /\[What I suggest\]/u)
+  })
+})

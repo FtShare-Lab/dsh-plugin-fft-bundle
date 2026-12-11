@@ -350,6 +350,39 @@ window.__ModuleLoader__.load({
       )
     }
 
+    /**
+     * Build the guidance an agent receives.
+     *
+     * The agent has never seen this plugin, so the text starts from what the
+     * product is and what the environment is for, then says which situation the
+     * card is in, then what we suggest and what counts as done.
+     * @param input - the observed state and the paths the host read.
+     * @returns the guidance text in the interface language.
+     */
+    function buildGuidance({ zh, phase, code, message, packageRoot, cacheDir, venv, github = [] }) {
+      const t = (zhText, enText) => (zh ? zhText : enText)
+      const where = {
+        packageRoot: packageRoot ?? t('（宿主没能定位，请自行找到包含 scripts/run-dsh-kline.mjs 的目录）', '(the host could not locate it; find the directory containing scripts/run-dsh-kline.mjs)'),
+        cacheDir: cacheDir ?? t('（未知）', '(unknown)'),
+        venv: venv ?? t('（未知）', '(unknown)'),
+      }
+      const situation = phase === 'failed'
+        ? t(`上次自动配置失败：${code}${message === '' ? '' : `（${message}）`}。`, `The last automatic attempt failed: ${code}${message === '' ? '' : ` (${message})`}.`)
+        : phase === 'cancelled'
+          ? t('上次自动配置被取消，已经下载的部分留在磁盘上，重新开始会从断点继续。', 'The last automatic attempt was cancelled; finished downloads stay on disk and a new attempt resumes them.')
+          : t('还没准备过：设置页的自动配置一次都没跑完。', 'Nothing has been prepared yet: the automatic path has never finished.')
+      const direct = github.length === 0
+        ? t('依赖清单里没有 GitHub 直链。', 'No dependency is fetched straight from GitHub.')
+        : t(
+          `依赖清单里有 GitHub 直链，任何包镜像都服务不了它们：\n${github.map(line => `   - ${line}`).join('\n')}`,
+          `Some dependencies are fetched straight from GitHub, and no package mirror can serve them:\n${github.map(line => `   - ${line}`).join('\n')}`,
+        )
+      return t(
+        `【背景】FT 金融工作台是 DSH 里的一个插件，其中 K 线图表的后端是 Python。它需要一套只属于自己的 Python 3.11+ 环境：venv 里装着图表后端用到的第三方包（TA-Lib、ftshare 等）。DSH 本体是 Node 应用，不带这些包，所以每台机器要单独准备一次；准备好以后，设置页的「运行环境」会显示就绪，K 线助手才能用。\n\n【现在的情况】${situation}\n\n【宿主已经确认的位置】\n- 图表后端包目录：${where.packageRoot}\n- K 线缓存目录：${where.cacheDir}\n- 环境位置（venv）：${where.venv}\n\n【我建议】用你选的 Python 3.11+ 执行\n   DSH_KLINE_PYTHON=<python 路径> \\\n   DSH_KLINE_CACHE_DIR=${where.cacheDir} \\\n   node ${where.packageRoot}/scripts/run-dsh-kline.mjs --bootstrap-runtime\n这条命令会创建上面的 venv 并安装依赖。\n\n${direct}\n\n【算成功】命令退出码 0，并且 ${where.venv}/bin/python -c "import talib, ftshare; print(talib.__version__)" 成功。\n\n【完成后】提示用户完成状态，并在 DSH 设置页的「运行环境」点「重新检测」；显示就绪就能直接打开 K 线助手，不需要重装插件。\n\n回复里请带上解释器路径与版本、命令退出码，以及你为此改过的任何配置。`,
+        `[Background] FT Finance Workbench is a plugin for DSH. Its K-line chart feature has a Python backend, so it needs a Python 3.11+ environment of its own: a venv holding the third-party packages that backend imports (TA-Lib, ftshare, and others). DSH itself is a Node application and does not ship those packages, so each machine prepares this once. When it is ready, the "Runtime" section in Settings turns ready and the K-line assistant can run.\n\n[Current situation] ${situation}\n\n[Paths the host confirmed]\n- chart backend package directory: ${where.packageRoot}\n- K-line cache directory: ${where.cacheDir}\n- environment (venv): ${where.venv}\n\n[What I suggest] Run it with a Python 3.11+ of your choice:\n   DSH_KLINE_PYTHON=<python path> \\\n   DSH_KLINE_CACHE_DIR=${where.cacheDir} \\\n   node ${where.packageRoot}/scripts/run-dsh-kline.mjs --bootstrap-runtime\nThis creates the venv above and installs its dependencies.\n\n${direct}\n\n[What counts as done] The command exits 0, and ${where.venv}/bin/python -c "import talib, ftshare; print(talib.__version__)" succeeds.\n\n[After that] Tell the user the outcome, then press "Check again" in the DSH Settings "Runtime" section; once it reads ready the K-line assistant can be opened directly — no reinstall is needed.\n\nIn your reply include the interpreter path and version, the command exit code, and any configuration you changed for this.`,
+      )
+    }
+
     function RuntimeCard() {
       const [state, setState] = useState({ phase: 'loading', busy: false })
       const [message, setMessage] = useState(undefined)
@@ -436,30 +469,26 @@ window.__ModuleLoader__.load({
           setMessage(pick('复制失败：浏览器不允许写入剪贴板。', 'Copy failed: the browser denied clipboard access.'))
         }
       }, [])
-      const guide = useCallback(async () => {
-        const code = state.status?.errorCode ?? pick('未记录', 'not recorded')
-        const paths = state.paths ?? {}
-        const packageRoot = paths.packageRoot ?? pick(
-          '（未能定位，请自行找到包含 scripts/run-dsh-kline.mjs 的目录）',
-          '(not located; find the directory containing scripts/run-dsh-kline.mjs)')
-        const cacheDir = paths.cacheDir ?? pick('（未知）', '(unknown)')
-        const venv = paths.venv ?? pick('（未知）', '(unknown)')
-        const github = state.requirements?.github ?? []
-        const dependencyNote = github.length === 0
-          ? pick('依赖安装由图表启动器以 pip --isolated 执行，PIP_INDEX_URL 等环境变量不生效。', 'Dependencies install with pip --isolated, so PIP_INDEX_URL and other variables have no effect.')
-          : pick(
-            `依赖安装由图表启动器以 pip --isolated 执行，环境变量与 pip 配置都不生效。下面这些依赖是 GitHub 直链，任何镜像都服务不了：\n${github.map(line => `   - ${line}`).join('\n')}\n需要能访问 GitHub 或配好代理，否则这一步会卡住。`,
-            `Dependencies install with pip --isolated, so no environment variable or pip config is read. These requirements come straight from GitHub and no mirror can serve them:\n${github.map(line => `   - ${line}`).join('\n')}\nThat step needs reachable GitHub or a working proxy.`,
-          )
-        const prompt = pick(
-          `请为 DSH 的 FT 运行环境准备 Python 3.11+。设置页的自动配置失败了（${code}）。\n\n宿主已读出下面这些路径，直接使用，不要自己猜：\n- K 线包目录：${packageRoot}\n- 缓存目录（venv 只会建在这里）：${cacheDir}\n- 期望的 venv：${venv}\n\n1. 先试网络：把 $DSH_HOME/ft-runtime.json 的 pythonBaseUrl 改成可达的镜像或代理地址，代理也可写进 ~/.dsh/.env 的 HTTPS_PROXY；改完回设置页点「自动配置」。\n2. 仍然失败再自己准备解释器：禁止使用 DSH 应用自带的 Python（macOS 上它加载不了第三方原生扩展）；用系统或 brew 的 3.11+，不要 sudo，不要改系统 Python。\n3. 执行：\n   DSH_KLINE_PYTHON=<python 路径> \\\n   DSH_KLINE_CACHE_DIR=${cacheDir} \\\n   node ${packageRoot}/scripts/run-dsh-kline.mjs --bootstrap-runtime\n4. ${dependencyNote}\n5. 完成标准（必须贴出输出）：\n   ${venv}/bin/python -c "import talib, ftshare; print(talib.__version__)"\n   并且第 3 步退出码为 0。\n6. 不要写 K 线的运行时指针文件；DSH_KLINE_PYTHON 是启动期变量，写进 .env 也要重启 DSH 才生效。\n7. 报告：解释器路径与版本、第 3 步退出码、第 5 步输出，以及对 $DSH_HOME/ft-runtime.json 的改动。`,
-          `Prepare Python 3.11+ for the DSH FT runtime. The automatic setup in Settings failed (${code}).\n\nThe host read these paths; use them verbatim, do not guess:\n- chart package root: ${packageRoot}\n- cache directory (the venv is only created here): ${cacheDir}\n- expected venv: ${venv}\n\n1. First rule out the network: point pythonBaseUrl in $DSH_HOME/ft-runtime.json at a reachable mirror or proxy address, or put HTTPS_PROXY in ~/.dsh/.env, then press "Configure automatically" again.\n2. If that still fails, prepare an interpreter yourself: never use the Python bundled with the DSH app (on macOS it cannot load third-party native extensions); use a system or Homebrew 3.11+, no sudo, and do not change the system Python.\n3. Run:\n   DSH_KLINE_PYTHON=<python path> \\\n   DSH_KLINE_CACHE_DIR=${cacheDir} \\\n   node ${packageRoot}/scripts/run-dsh-kline.mjs --bootstrap-runtime\n4. ${dependencyNote}\n5. Done means (paste the output):\n   ${venv}/bin/python -c "import talib, ftshare; print(talib.__version__)"\n   and step 3 exited 0.\n6. Do not write a chart runtime pointer; DSH_KLINE_PYTHON is a launch-time variable, so writing it to .env still needs a DSH restart.\n7. Report: interpreter path and version, step 3 exit code, step 5 output, and any change to $DSH_HOME/ft-runtime.json.`,
-        )
-        // Copy first: it is the safe path when a draft is waiting, and the
-        // new-session API gives no draft snapshot to inspect from this card.
-        await copy(prompt)
-        setMessage(pick('指引已复制，请粘贴到 Agent 对话。', 'Guidance copied; paste it into an Agent conversation.'))
-      }, [copy, state.paths, state.requirements, state.status?.errorCode])
+
+
+    const guide = useCallback(async () => {
+      const status = state.status
+      const paths = state.paths ?? {}
+      const prompt = buildGuidance({
+        zh: ZH,
+        phase: status?.phase ?? 'missing',
+        code: status?.errorCode ?? pick('未记录', 'not recorded'),
+        message: (status?.message ?? '').replace(/[。.]$/, ''),
+        packageRoot: paths.packageRoot,
+        cacheDir: paths.cacheDir,
+        venv: paths.venv,
+        github: state.requirements?.github ?? [],
+      })
+      // Copy first: it is the safe path when a draft is waiting, and the
+      // new-session API gives no draft snapshot to inspect from this card.
+      await copy(prompt)
+      setMessage(pick('指引已复制，请粘贴到 Agent 对话。', 'Guidance copied; paste it into an Agent conversation.'))
+    }, [copy, state.paths, state.requirements, state.status])
       if (state.phase === 'loading') {
         return h('section', { className: 'ftshare-settings ftr', 'data-ft-runtime-card': '', 'aria-busy': 'true' },
           h('style', null, RUNTIME_CSS),
@@ -1249,6 +1278,7 @@ window.__ModuleLoader__.load({
     exports.LANDING_STORAGE_KEY = LANDING_STORAGE_KEY
     exports.landingSeen = landingSeen
     exports.markLandingSeen = markLandingSeen
+    exports.buildGuidance = buildGuidance
     exports.landingRuntimePhase = landingRuntimePhase
     return module.exports
   },
