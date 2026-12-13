@@ -4,6 +4,37 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循
 [SemVer](https://semver.org/lang/zh-CN/)。
 
+## [1.4.0] - 2026-12-13
+
+首次安装的欢迎页改版，新增各功能入口提示；设置页新增「运行环境」卡片，自动准备 K 线所需的 Python 环境并显示进度与失败详情，失败时可复制一份给 Agent 的安装指引。运行环境不再依赖 uv，改用固定的 Python 安装包。
+
+### Added
+
+- 首次安装新增 FT 金融工作台欢迎页，带各功能入口提示。
+- 设置页新增「运行环境」卡片：自动准备 Python 与依赖，显示下载/安装进度，完成后可查看解释器、依赖与服务详情。
+- 运行环境失败时可复制一份自包含的安装指引给 Agent。
+- 画廊条目可用 SVG 封面，带 256KB 体积上限与脚本扫描。
+
+### Changed
+
+- 运行环境改用固定的 python-build-standalone 安装包，不再依赖 uv；默认使用国内镜像，可切换官方源或自定义地址。
+- 运行环境安装完成后自动刷新，不需要手动点「重新检测」。
+- 别的进程正在安装依赖时，卡片跟随进度，不再误报依赖损坏。
+- 运行环境卡片文案与进度更清晰，完成后不再显示多余按钮；配置完成后详情保持展开。
+- 运行环境失败时保留安装详情与错误码，失败提示不再建议设置环境变量。
+- 运行环境就绪后，访问凭据仍会高亮提醒。
+- 首屏产品名去掉 FT 前缀；工作台卡删掉英文眉题与只读检查说明。
+- 欢迎页视觉与入口提示细化，配置入口与运行环境状态一致。
+- 安装提示说明可以离开本页使用其他功能，并按是否已配 Key 区分说明。
+
+### Components
+
+- `@dsh-ft/dsh-fft-settings`：0.7.4 → 0.8.0
+- `@dsh-ft/dsh-fft-paper-trading`：0.12.0 → 0.12.2
+- `@dsh-ft/dsh-fft-gallery`：0.1.5（不变）
+- `@dsh-ft/dsh-fft-plot`：0.2.0（不变）
+- `@ftshare-lab/dsh-kline`：0.6.11（不变）
+
 ## [1.3.2] - 2026-12-09
 
 文档与申请入口的 FtShare 链接改到新官网首页；画廊的收录规则改为逐条判定，一条条目不合格不再连累整个仓库。模拟盘与底座的对应 patch（0.12.1 / 0.4.8 / 0.7.4）随依赖下界解析安装。
@@ -485,3 +516,4 @@ K 线改由上游 `0.6.11` 提供，FT 定制构建退场；本次只更新装�
 [1.3.1]: https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/compare/v1.2.1...v1.3.0
 [1.3.2]: https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/compare/v1.3.1...v1.3.2
+[1.4.0]: https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/compare/v1.3.2...v1.4.0
