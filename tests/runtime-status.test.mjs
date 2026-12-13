@@ -125,6 +125,28 @@ describe('runtime status', () => {
     assert.match(status.message, /talib/)
   })
 
+  it('reports progress, not breakage, while the chart bootstrap owns the venv', async () => {
+    const fake = fakeEnvironment({ importFails: true })
+    writeLocator(fake.services, 'http://127.0.0.1:1')
+    writeFileSync(join(fake.venv, '.dsh-kline-bootstrap-running'), JSON.stringify({
+      pid: process.pid, started_at: new Date().toISOString(),
+    }))
+    const status = await collectRuntimeStatus()
+    assert.equal(status.phase, 'installing')
+    assert.equal(status.errorCode, undefined)
+  })
+
+  it('still reports a broken stack when the bootstrap marker is stale', async () => {
+    const fake = fakeEnvironment({ importFails: true })
+    writeLocator(fake.services, 'http://127.0.0.1:1')
+    writeFileSync(join(fake.venv, '.dsh-kline-bootstrap-running'), JSON.stringify({
+      pid: process.pid, started_at: new Date(Date.now() - 11 * 60_000).toISOString(),
+    }))
+    const status = await collectRuntimeStatus()
+    assert.equal(status.phase, 'failed')
+    assert.equal(status.errorCode, 'DEPS_BROKEN')
+  })
+
   it('ignores a backend status written by another host process', async () => {
     const fake = fakeEnvironment({ backendPid: process.pid + 1 })
     writeLocator(fake.services, 'http://127.0.0.1:1')

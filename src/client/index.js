@@ -396,11 +396,26 @@ window.__ModuleLoader__.load({
         }
       }, [])
       useEffect(() => { void load() }, [load])
+      /**
+       * Follow the runtime while it can still change on its own.
+       *
+       * Our own job polls every second. A missing or failed state must follow
+       * too: the chart backend prepares the same venv in its own process, so
+       * the install can finish without this card having started it. The failed
+       * cadence stays at the import-check cache's lifetime (8s) so a retry does
+       * not spawn a probe on every tick.
+       */
       useEffect(() => {
         if (state.phase !== 'ready') return undefined
         const phase = state.status?.phase
-        if (phase !== 'installing' && phase !== 'starting') return undefined
-        const timer = setInterval(() => { void load() }, 1000)
+        const interval = phase === 'installing' || phase === 'starting'
+          ? 1000
+          : phase === 'missing' ? 3000 : phase === 'failed' ? 8000 : 0
+        if (interval === 0) return undefined
+        const timer = setInterval(() => {
+          if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+          void load()
+        }, interval)
         return () => clearInterval(timer)
       }, [load, state.phase, state.status?.phase])
       useEffect(() => {
@@ -552,7 +567,9 @@ window.__ModuleLoader__.load({
             status.rate ? ` · ${formatBytes(status.rate)}/s` : '',
           ),
           h('div', { className: 'ftr-bar' }, h('span', { style: { width: `${progressPercent}%` } })),
-          h('div', { className: 'ftr-hint' }, pick('安装期间可以离开此页面，使用 K 线助手之外的其他功能', 'You can leave this page during installation and use everything except the K-line assistant.')),
+          h('div', { className: 'ftr-hint' }, status?.apiKeyConfigured === false
+            ? pick('安装期间可以离开此页面。可继续配置 API Key 使用 K 线助手之外的其他功能', 'You can leave this page during installation; you can also configure an API key while everything except the K-line assistant keeps working.')
+            : pick('安装期间可以离开此页面，使用 K 线助手之外的其他功能', 'You can leave this page during installation and use everything except the K-line assistant.')),
         ) : phase === 'starting' ? h('div', { className: 'ftr-status-line ftr-starting' },
           h('span', { className: 'ftr-spinner', 'aria-hidden': 'true' }),
           h('span', null, status.message),
@@ -689,7 +706,6 @@ window.__ModuleLoader__.load({
     const LANDING_ID = 'ft-landing'
     const LANDING_ORDER = 10
     const LANDING_STORAGE_KEY = 'dsh-fft.landing.v1'
-    const FREE_KEY_NOTICE_STORAGE_KEY = 'dsh-fft.free-key-notice.v1'
     const LANDING_INTERVAL_MS = 3500
     const LANDING_ACCOUNT_URL = 'https://ftai.chat/?utm_source=dsh-fft&utm_medium=AI&utm_campaign=dsh'
 
@@ -826,13 +842,7 @@ window.__ModuleLoader__.load({
       try { return storage?.getItem(LANDING_STORAGE_KEY) === '1' } catch { return false }
     }
     function markLandingSeen(storage = landingStorage()) {
-      try {
-        storage?.setItem(LANDING_STORAGE_KEY, '1')
-        storage?.setItem(FREE_KEY_NOTICE_STORAGE_KEY, '1')
-      } catch {}
-    }
-    function suppressFreeKeyNotice(storage = landingStorage()) {
-      try { storage?.setItem(FREE_KEY_NOTICE_STORAGE_KEY, '1') } catch {}
+      try { storage?.setItem(LANDING_STORAGE_KEY, '1') } catch {}
     }
     function landingRuntimePhase(status) {
       if (status?.phase === 'ready') return 'ready'
@@ -973,7 +983,6 @@ window.__ModuleLoader__.load({
 
       useEffect(() => {
         if (done) return
-        suppressFreeKeyNotice()
         const controller = new AbortController()
         const timer = setTimeout(() => controller.abort(), 2000)
         let alive = true
