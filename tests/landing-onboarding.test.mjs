@@ -43,12 +43,15 @@ describe('landing copy', () => {
       lead: '从一张 K 线开始，用自然语言分析走势、绘制图形，再继续选中、修改和撤销。',
       tags: ['多市场行情', '技术指标', '自然语言绘图'],
       visual: 'kline',
-      caption: '绘图功能示意',
+      entry: '右侧栏「非凸 K 线助手」',
     })
     assert.equal(client.LANDING_SLIDES[1].title, '模拟盘里，大展身手。')
     assert.equal(client.LANDING_SLIDES[2].title, '聊天，就是研究。')
-    assert.equal(client.LANDING_SLIDES[3].title, '看看大家怎么用数据。')
-    for (const slide of client.LANDING_SLIDES) assert.equal(slide.tags.length, 3)
+    assert.equal(client.LANDING_SLIDES[3].title, '常用看板，收进画廊。')
+    for (const slide of client.LANDING_SLIDES) {
+      assert.equal(slide.tags.length, 3)
+      assert.match(slide.entry, /侧栏|对话/u)
+    }
   })
 
   it('uses the English copy when the page language is not Chinese', () => {
@@ -81,13 +84,14 @@ describe('landing composition', () => {
     assert.ok(landing, 'landing step was not registered')
     const text = textOf(landing.component({ complete: () => {}, openSection: () => {} })).join(' ')
     assert.match(text, /看行情，也能直接画出来/u)
-    assert.match(text, /免费注册 \/ 登录/u)
-    assert.match(text, /已有 Key，去配置/u)
-    assert.match(text, /先使用基础行情/u)
-    assert.match(text, /有智能的金融数据/u)
-    assert.match(text, /运行环境：Python 3\.11\+/u)
+    assert.match(text, /入口位置/u)
+    assert.match(text, /右侧栏「非凸 K 线助手」/u)
+    assert.match(text, /准备完整体验/u)
+    assert.match(text, /免费获取 Key/u)
+    assert.match(text, /去设置/u)
+    assert.match(text, /先使用基础功能/u)
+    assert.match(text, /K 线运行环境 · 状态未知/u)
     assert.doesNotMatch(text, /金融研究 · 模拟交易/u)
-    assert.doesNotMatch(text, /开始使用/u)
   })
 })
 
