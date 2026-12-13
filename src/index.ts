@@ -83,6 +83,27 @@ function json(status: number, payload: unknown): Response {
 }
 
 /**
+ * Ask the FTShare settings service whether a key is saved.
+ *
+ * The runtime card changes one sentence by it, so every failure mode — the
+ * settings plugin absent, no `apiKey` namespace, a throwing read — reports
+ * `undefined` and leaves the default copy.
+ * @param ctx - host context; `get` is optional so a bare context still reads.
+ * @returns whether a key is configured, or undefined when nobody can say.
+ */
+async function readApiKeyConfigured(ctx: { get?(name: string): unknown }): Promise<boolean | undefined> {
+  try {
+    const settings = ctx.get?.('ftshareSettings') as
+      | { readonly apiKey?: { describe?: () => Promise<{ configured?: boolean }> } }
+      | undefined
+    const status = await settings?.apiKey?.describe?.()
+    return typeof status?.configured === 'boolean' ? status.configured : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
  * Build the exact route the card reads.
  * @param collect - produces one status read; it never rejects.
  * @returns the route the host connection registry accepts.
@@ -117,7 +138,7 @@ export function createWorkbenchRoute(collect: () => Promise<WorkbenchStatus>): F
  * @param baseUrl - the bundle module URL, used to resolve the chart package.
  * @returns the exact Fetch route.
  */
-export function createRuntimeRoute(ctx: RuntimeContext, baseUrl: string): FetchRouteLike {
+export function createRuntimeRoute(ctx: RuntimeContext & { get?(name: string): unknown }, baseUrl: string): FetchRouteLike {
   return {
     path: RUNTIME_ROUTE,
     methods: ['GET', 'POST'],
@@ -128,7 +149,10 @@ export function createRuntimeRoute(ctx: RuntimeContext, baseUrl: string): FetchR
           // "Check again" asks for a read that replaces a retained failure; the
           // automatic poll must not erase the error code the user is reading.
           const fresh = new URL(request.url, 'http://localhost').searchParams.get('refresh') === '1'
-          const status = await collectRuntimeStatus({ fresh })
+          const [status, apiKeyConfigured] = await Promise.all([
+            collectRuntimeStatus({ fresh }),
+            readApiKeyConfigured(ctx),
+          ])
           let config: RuntimeConfigView | undefined
           let configError: string | undefined
           try {
@@ -138,7 +162,7 @@ export function createRuntimeRoute(ctx: RuntimeContext, baseUrl: string): FetchR
           }
           return json(200, {
             ok: true,
-            status,
+            status: apiKeyConfigured === undefined ? status : { ...status, apiKeyConfigured },
             ...(config === undefined ? {} : { config }),
             ...(configError === undefined ? {} : { configError }),
             sources: { default: DEFAULT_PYTHON_SOURCE, official: OFFICIAL_PYTHON_SOURCE },

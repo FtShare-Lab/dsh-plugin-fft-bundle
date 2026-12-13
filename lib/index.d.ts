@@ -53,7 +53,9 @@ export declare function createWorkbenchRoute(collect: () => Promise<WorkbenchSta
  * @param baseUrl - the bundle module URL, used to resolve the chart package.
  * @returns the exact Fetch route.
  */
-export declare function createRuntimeRoute(ctx: RuntimeContext, baseUrl: string): FetchRouteLike;
+export declare function createRuntimeRoute(ctx: RuntimeContext & {
+    get?(name: string): unknown;
+}, baseUrl: string): FetchRouteLike;
 /**
  * Attach the workbench status route.
  *

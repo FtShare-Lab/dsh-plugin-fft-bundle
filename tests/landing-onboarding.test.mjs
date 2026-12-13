@@ -96,7 +96,7 @@ describe('landing composition', () => {
 })
 
 describe('landing persistence', () => {
-  it('writes both the landing and free-key notice flags', () => {
+  it('writes the landing flag', () => {
     const client = loadClient()
     const values = new Map()
     const storage = {
@@ -107,7 +107,7 @@ describe('landing persistence', () => {
     client.markLandingSeen(storage)
     assert.equal(client.landingSeen(storage), true)
     assert.equal(values.get('dsh-fft.landing.v1'), '1')
-    assert.equal(values.get('dsh-fft.free-key-notice.v1'), '1')
+    assert.equal(values.size, 1)
   })
 })
 

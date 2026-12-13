@@ -41,6 +41,25 @@ describe('runtime route', () => {
     assert.equal(body.status.step, 0)
   })
 
+  it('reports whether a key is saved, and stays silent when nobody can say', async () => {
+    isolated()
+    const base = new URL('../lib/index.js', import.meta.url).href
+    const status = async route => (await (await route.fetch(new Request(`http://local${RUNTIME_ROUTE}`))).json()).status
+
+    const withKey = createRuntimeRoute({
+      get: name => name === 'ftshareSettings' ? { apiKey: { describe: async () => ({ configured: true }) } } : undefined,
+    }, base)
+    assert.equal((await status(withKey)).apiKeyConfigured, true)
+
+    // No settings plugin, no apiKey namespace, or a throwing read: the field is
+    // simply absent, and the card keeps its default sentence.
+    assert.equal('apiKeyConfigured' in await status(createRuntimeRoute({}, base)), false)
+    const broken = createRuntimeRoute({
+      get: () => ({ apiKey: { describe: async () => { throw new Error('nope') } } }),
+    }, base)
+    assert.equal('apiKeyConfigured' in await status(broken), false)
+  })
+
   it('rejects unsupported methods without starting a job', async () => {
     isolated()
     const route = createRuntimeRoute({}, new URL('../lib/index.js', import.meta.url).href)
