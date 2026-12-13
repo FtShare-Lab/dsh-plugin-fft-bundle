@@ -670,7 +670,7 @@ async function bootstrapKline(
     let stderr = ''
     const timer = setTimeout(() => {
       child.kill('SIGKILL')
-      reject(new RuntimeFailure('DEPS_TIMEOUT', '依赖安装超时。', '可以自己装好依赖后用 DSH_KLINE_PYTHON 指向解释器。'))
+      reject(new RuntimeFailure('DEPS_TIMEOUT', '依赖安装超时。'))
     }, readRuntimeConfig().timeoutMs)
     child.stdout.on('data', (chunk: Buffer) => {
       const text = chunk.toString()
@@ -695,7 +695,6 @@ async function bootstrapKline(
     throw new RuntimeFailure(
       'DEPS_FAILED',
       `依赖安装失败：${tail || `退出码 ${result.code}`}`,
-      '不是 Key 的问题；可以自己装好依赖后用 DSH_KLINE_PYTHON 指向解释器。',
     )
   }
   logger?.info('runtime.deps.install.result', { runId, venv: klineVenvDirectory() })
