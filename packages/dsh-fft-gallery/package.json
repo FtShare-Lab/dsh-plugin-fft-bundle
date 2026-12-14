@@ -40,7 +40,8 @@
     "gallery:check": "node scripts/gallery-sync.mjs --check"
   },
   "engines": {
-    "node": ">=22.19.0"
+    "node": ">=22.19.0",
+    "dsh": ">=0.2.1-rc.2"
   },
   "dsh": {
     "bundle": {
@@ -53,9 +54,6 @@
         "@deepseek-ai/dsh-client-ui-slots",
         "@deepseek-ai/dsh-client-ui-sidebar-right"
       ]
-    },
-    "engines": {
-      "dsh": ">=0.2.1-rc.2"
     }
   }
 }

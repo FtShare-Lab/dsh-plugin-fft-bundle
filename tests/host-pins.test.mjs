@@ -11,7 +11,7 @@
  * 2. catalog 里的每个宿主版本在 overrides 里也有同一份；
  * 3. lock 里每个 `@deepseek-ai/*` 包都只有一个版本，且版本等于 overrides 的钉值。
  *
- * 宿主升级只有一处动作：改 workspace 的 catalog/overrides（外加 `dsh.engines.dsh`
+ * 宿主升级只有一处动作：改 workspace 的 catalog/overrides（外加顶层 `engines.dsh`
  * 下限与 ami 的 PROVENANCE 基线宿主），然后重装；本测试会指出漏钉的包。
  */
 import assert from 'node:assert/strict'

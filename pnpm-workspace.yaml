@@ -8,7 +8,7 @@ packages:
 # 为什么钉 overrides：宿主包大量用开放下界（>=0.2.x）声明 peer，不钉的话任何
 # peer 变更（例如 ami 0.4.2 新增 0.2.1 的 compaction/jobs 依赖）都会让 pnpm 把
 # 闭包重解析到 npm 最新版，dev 树整体漂移、出现同名包两份与非移植类型。
-# 宿主升级 = 改 catalog + overrides、改 `dsh.engines.dsh` 下限、改 ami 的
+# 宿主升级 = 改 catalog + overrides、改顶层 `engines.dsh` 下限、改 ami 的
 # PROVENANCE 基线宿主，然后全量重装；`tests/host-pins.test.mjs` 守一致性。
 autoInstallPeers: true
 catalog:
