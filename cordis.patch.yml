@@ -200,12 +200,28 @@
             config:
               fetch: true
               searchTimeoutMs: 60000
+          # 0.3.0 新增的运行时工具。旧宿主没有这个包：disabled 行不会被 import，
+          # 所以缺包本身是安全的；危险的是 `!!js` 表达式自己抛错会拖垮整个 preset
+          # 挂载，因此探测全部包在 try 里，任何一步失败都按「不存在」处理。
+          - id: tool-cordis
+            name: '@deepseek-ai/dsh-tool-cordis'
+            disabled: !!js "(() => { try { const s = '@deepseek-ai/dsh-tool-cordis'; const fs = process.getBuiltinModule('node:fs'); const path = process.getBuiltinModule('node:path'); if (process.resourcesPath && fs.existsSync(path.join(process.resourcesPath, 'app.asar', 'dsh', 'node_modules', ...s.split('/')))) return false; return !ctx.get('pluginPackages')?.packageOf(s, baseUrl) } catch { return true } })()"
           - id: present
             name: '@deepseek-ai/dsh-tool-present'
+          # 0.3.0 把 tool-office 改名为 tool-document；两条都留，谁在就挂谁。
+          - id: tool-document
+            name: '@deepseek-ai/dsh-tool-document'
+            disabled: !!js "(() => { try { const s = '@deepseek-ai/dsh-tool-document'; const fs = process.getBuiltinModule('node:fs'); const path = process.getBuiltinModule('node:path'); if (process.resourcesPath && fs.existsSync(path.join(process.resourcesPath, 'app.asar', 'dsh', 'node_modules', ...s.split('/')))) return false; return !ctx.get('pluginPackages')?.packageOf(s, baseUrl) } catch { return true } })()"
+          - id: tool-office
+            name: '@deepseek-ai/dsh-tool-office'
+            disabled: !!js "(() => { try { const s = '@deepseek-ai/dsh-tool-office'; const fs = process.getBuiltinModule('node:fs'); const path = process.getBuiltinModule('node:path'); if (process.resourcesPath && fs.existsSync(path.join(process.resourcesPath, 'app.asar', 'dsh', 'node_modules', ...s.split('/')))) return false; return !ctx.get('pluginPackages')?.packageOf(s, baseUrl) } catch { return true } })()"
+          # 官方 0.2.2 起把 manager 的开关交给 profile 上下文：非 profile 宿主不挂。
           - id: tool-plugin-manager
             name: '@deepseek-ai/dsh-plugin-manager/tools'
-            # Declared for parity with the host composition; inert here because
-            # this package cannot resolve its row from the preset's base URL.
+            disabled: !!js "!ctx.get('profileContext')"
+          # 官方 0.2.1 起就有，本预设此前一直漏了这一行（金融模式里没有插件市场工具）。
+          - id: tool-plugin-market
+            name: '@deepseek-ai/dsh-plugin-market/tools'
             disabled: true
           - id: ft-guidance
             name: '@dsh-ft/dsh-fft-settings/agent'

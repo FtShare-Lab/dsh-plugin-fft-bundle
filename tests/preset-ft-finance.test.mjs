@@ -31,7 +31,7 @@ import { dirname, resolve } from 'node:path'
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { load } from 'js-yaml'
-import { schema } from './lib/patch-yaml.mjs'
+import { JsExpression, schema } from './lib/patch-yaml.mjs'
 import { diffRows } from './lib/patch-compare.mjs'
 
 /** The preset row this bundle owns. */
@@ -70,7 +70,7 @@ const GLOBAL_ROWS = ['dsh-fft-settings', 'dsh-fft-ftshare', 'dsh-kline-sidebar',
  */
 const PRESET_ONLY_ROWS = ['mcp-dsh-kline', 'ft-ftshare-tools', 'ft-ftshare-mask', 'ft-ftshare-project', 'dsh-fft-plot']
 /** The host tag whose composition is the compatibility floor. */
-const FLOOR_TAG = 'dsh-v0.2.2-rc.1'
+const FLOOR_TAG = 'dsh-v0.2.1-rc.2'
 /** The floor composition size at that tag; growing requires a re-sync. */
 const FLOOR_PLUGIN_COUNT = 22
 /** Floor rows this preset deliberately omits; none: it carries the whole floor surface. */
@@ -78,7 +78,13 @@ const FLOOR_OMITTED_ROWS = []
 /** Floor rows this bundle deliberately no longer carries. */
 const RETIRED_FLOOR_ROWS = []
 /** Rows the reachable host's standard carries and this preset omits. */
-const CURRENT_ADDED_ROWS = ['tool-plugin-market']
+const CURRENT_ADDED_ROWS = []
+/**
+ * Rows only some host versions ship: the official preset gains and renames these
+ * across the supported range, so the finance preset mounts each one only where
+ * its package exists (see the `!!js` guard on those rows).
+ */
+const VERSION_GATED_ROWS = ['tool-cordis', 'tool-document', 'tool-office', 'tool-subagent-list-agents']
 /**
  * Rows inside a group the reachable host dropped while this preset keeps them.
  *
@@ -87,7 +93,7 @@ const CURRENT_ADDED_ROWS = ['tool-plugin-market']
  * longer declares the group at all. They stay disabled so the 0.2.0-era
  * delegation surface keeps them addressable without activating them.
  */
-const CURRENT_DROPPED_ROWS = ['tool-subagent-codex', 'tool-subagent-claude-code']
+const CURRENT_DROPPED_ROWS = ['tool-subagent-codex', 'tool-subagent-claude-code', 'tool-subagent-list-agents']
 
 /** Path of the preset file, relative to the upstream `web-app` package. */
 const PRESET_FILE = 'presets/standard.patch.yml'
@@ -521,27 +527,29 @@ describe('the finance preset in this bundle', () => {
         FLOOR_PLUGIN_COUNT,
         `the ${FLOOR_TAG} standard preset changed size (${FLOOR_PLUGIN_COUNT} → ${official.length}); re-sync "${PRESET_ID}" and update this count`,
       )
-      assert.equal(
-        bundlePlugins.length,
-        official.length - floorDropped().size + ADDED_PLUGINS.length,
-        `"${PRESET_ID}" must hold the ${official.length} floor rows minus the ${floorDropped().size} not mirrored, plus the ${ADDED_PLUGINS.length} finance rows`,
-      )
     })
 
-    it('mirrors the floor composition, field for field', { skip: skipFloor }, () => {
+    it('carries every floor row as a superset', { skip: skipFloor }, () => {
+      // Coverage, not equality: fields track the newer host (the target composition
+      // is checked below), while the floor only has to be fully present.
       const official = floorRows
-      const drift = diffRowLists(official, bundlePlugins, 'config.plugins', {
-        dropped: floorDropped(),
-        added: new Set(ADDED_PLUGINS),
-        // A group the floor does not declare is compared by its rows alone.
-        except: (id, path, difference) => personaException(id, path, difference)
-          || toolFilterException(id, path, difference)
-          || (!floorCarriesDelegation && id === 'delegation' && difference.includes('.config:') && difference.includes('missing row')),
-      })
+      const ours = new Set(bundlePlugins.map(row => row.id))
+      const missing = official
+        .map(row => row.id)
+        .filter(id => !floorDropped().has(id) && !ours.has(id))
       assert.deepEqual(
-        drift,
+        missing,
         [],
-        `"${PRESET_ID}" drifted from ${floor.label} ("${UPSTREAM_PRESET_ID}"); only the persona prefix and suffix may differ${absentRows().length > 0 ? `, and only ${absentRows().join(', ')} may be absent` : ', and no row may be absent'}`,
+        `"${PRESET_ID}" must carry every ${floor.label} row; missing: ${missing.join(', ')}`,
+      )
+      const allowedExtras = new Set([...ADDED_PLUGINS, ...VERSION_GATED_ROWS])
+      const extras = bundlePlugins
+        .map(row => row.id)
+        .filter(id => !official.some(row => row.id === id) && !allowedExtras.has(id))
+      assert.deepEqual(
+        extras,
+        [],
+        `"${PRESET_ID}" carries rows that are neither finance rows nor version-gated host rows`,
       )
     })
 
@@ -555,10 +563,17 @@ describe('the finance preset in this bundle', () => {
 
       const path = `config.plugins[${index}]`
       const differences = diffRows(upstreamPersona, bundlePersona, path).map(difference => difference.split(':')[0])
+      // The floor's official persona predates the suffix, the target's carries it:
+      // the finance row states its own prefix and never restates an upstream suffix,
+      // so only these two keys may ever differ.
       assert.deepEqual(
-        differences.sort(),
-        [`${path}.config.prefix`, `${path}.config.suffix`].sort(),
-        `the "${PERSONA_ID}" row may differ from the official one only in config.prefix and the dropped config.suffix`,
+        differences.filter(key => key !== `${path}.config.prefix` && key !== `${path}.config.suffix`),
+        [],
+        `the "${PERSONA_ID}" row may differ from the official one only in config.prefix and config.suffix`,
+      )
+      assert.ok(
+        differences.includes(`${path}.config.prefix`),
+        `the "${PERSONA_ID}" row must state the FT prefix, not the official wording`,
       )
       assert.equal(
         bundlePersona.config.suffix,
@@ -603,7 +618,7 @@ describe('the finance preset in this bundle', () => {
         `the host standard preset added rows this bundle does not carry; decide per row whether ${FLOOR_TAG} can load it, then record it in CURRENT_ADDED_ROWS`,
       )
       assert.deepEqual(
-        bundleIds.filter(id => !officialIds.includes(id) && !ADDED_PLUGINS.includes(id)),
+        bundleIds.filter(id => !officialIds.includes(id) && !ADDED_PLUGINS.includes(id) && !VERSION_GATED_ROWS.includes(id)),
         [],
         `"${PRESET_ID}" carries a top-level row the reachable host no longer ships`,
       )
@@ -633,10 +648,9 @@ describe('the finance preset in this bundle', () => {
       )
       for (const id of nestedExtra) {
         const row = bundleDelegation.config.find(entry => entry.id === id)
-        assert.equal(
-          row.disabled,
-          true,
-          `"${id}" is absent from the reachable host, so it must stay disabled`,
+        assert.ok(
+          row.disabled === true || row.disabled instanceof JsExpression,
+          `"${id}" is absent from the reachable host, so it must stay disabled (true or a !!js guard)`,
         )
       }
     })
@@ -644,7 +658,7 @@ describe('the finance preset in this bundle', () => {
     it('restates every key the official registry row declares', { skip: skipUnreachable }, t => {
       const upstreamPatch = upstream.read(WEB_APP_PATCH_FILE)
       if (!upstreamPatch) return t.skip(`${upstream.label} carries no ${WEB_APP_PATCH_FILE}`)
-      const registry = parsed => parsed.flatMap(entry => entry.insert ?? []).find(entry => entry.id === REGISTRY_ID)
+      const registry = parsed => parsed.flatMap(entry => entry.insert ?? [entry]).find(entry => entry.id === REGISTRY_ID)
       const upstreamRegistry = registry(load(upstreamPatch, { schema }))
       assert.ok(upstreamRegistry, `${upstream.label} must insert a "${REGISTRY_ID}" row`)
       const keys = Object.keys(upstreamRegistry.config ?? {})
