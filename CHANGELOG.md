@@ -4,6 +4,14 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循
 [SemVer](https://semver.org/lang/zh-CN/)。
 
+## [1.4.1] - 2026-12-14
+
+共享底座的网关迁到新域名后，聚合包跟上：安装时拉到的是已改为请求 `ftai.chat/ftshare-gateway` 的设置页与 FTShare 底座，不再被模拟交易原先的 `^0.7.3` 钉在请求旧网关的旧版设置页上。
+
+### Changed
+
+- 依赖下界抬到含新网关的版本：`@dsh-ft/dsh-fft-settings` `>=0.8.1`、`@dsh-ft/dsh-fft-ftshare` `>=0.4.9`、`@dsh-ft/dsh-fft-paper-trading` `>=0.12.3`。
+
 ## [1.4.0] - 2026-12-13
 
 首次安装的欢迎页改版，新增各功能入口提示；设置页新增「运行环境」卡片，自动准备 K 线所需的 Python 环境并显示进度与失败详情，失败时可复制一份给 Agent 的安装指引。运行环境不再依赖 uv，改用固定的 Python 安装包。
