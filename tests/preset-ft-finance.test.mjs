@@ -107,6 +107,46 @@ const manifest = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'))
 const patchPath = resolve(root, manifest.dsh.bundle.patch)
 const parsedPatch = load(readFileSync(patchPath, 'utf8'), { schema })
 
+/** Vendored copies of the official files, refreshed by `scripts/sync-upstream-preset.mjs`. */
+const FIXTURE_DIR = resolve(root, 'tests/fixtures/upstream')
+/** The newest host whose composition this preset targets. */
+const TARGET_TAG = 'dsh-v0.3.0-rc.1'
+
+/**
+ * Read a vendored fixture and prove it is upstream's exact blob.
+ *
+ * Each fixture starts with a six-line header naming the repo, tag, path and git
+ * blob sha, then the file byte for byte. Recomputing the blob sha is what keeps
+ * a hand edit from silently changing the comparison baseline.
+ * @param tag - the host tag the fixture was read at.
+ * @returns a source whose `read` yields text or `null`.
+ */
+function fixtureSource(tag) {
+  const files = {
+    [PRESET_FILE]: resolve(FIXTURE_DIR, `standard-${tag}.yml`),
+    [WEB_APP_PATCH_FILE]: resolve(FIXTURE_DIR, `web-app-patch-${tag}.yml`),
+  }
+  return {
+    label: `fixture ${tag}`,
+    read(relative) {
+      const file = files[relative]
+      if (!file || !existsSync(file)) return null
+      const lines = readFileSync(file, 'utf8').split('\n')
+      const end = lines.indexOf('# --- end of header ---')
+      assert.equal(end, 5, `${file}: first six lines must be the generated header`)
+      const header = lines.slice(0, end).join('\n')
+      const body = lines.slice(end + 1).join('\n')
+      const recorded = /^# blob-sha: ([0-9a-f]{40})$/m.exec(header)?.[1]
+      const computed = createHash('sha1')
+        .update(`blob ${Buffer.byteLength(body)}\0`)
+        .update(body)
+        .digest('hex')
+      assert.equal(computed, recorded, `${file}: body changed without re-running scripts/sync-upstream-preset.mjs`)
+      return body
+    },
+  }
+}
+
 /**
  * Read a file under an upstream `web-app` directory, or `null` when absent.
  * @param webAppDir - directory holding the web app's patch files.
@@ -199,6 +239,7 @@ function upstreamSources() {
       resolve(process.env.DSH_HARNESS_ROOT, 'packages/bundle/web-app'),
     ))
   }
+  sources.push(fixtureSource(TARGET_TAG))
   sources.push(
     directorySource(
       'thirdparty/deepseek-harness',
@@ -300,6 +341,8 @@ function gitShow(webAppDir, relative, ref) {
  * @returns `{ label, preset }`, or `null` when no checkout carries the tag.
  */
 function findFloor() {
+  const fixture = fixtureSource(FLOOR_TAG).read(PRESET_FILE)
+  if (fixture) return { label: `fixture @ ${FLOOR_TAG}`, preset: fixture }
   for (const source of upstreamSources()) {
     if (!source.dir) continue
     const preset = gitShow(source.dir, PRESET_FILE, FLOOR_TAG)
@@ -393,8 +436,8 @@ function diffRow(expected, actual, path, options = {}) {
 
 const upstream = findUpstream()
 const floor = findFloor()
-const SKIP_REASON = `cannot reach the official ${PRESET_FILE}: set DSH_UPSTREAM_PRESET to that file, or DSH_HARNESS_ROOT to a harness checkout, to run the drift guard`
-const FLOOR_SKIP_REASON = `cannot read ${FLOOR_TAG}:${PRESET_FILE} from a git checkout; run "git fetch --tags" in thirdparty/deepseek-harness, or set DSH_HARNESS_ROOT to one that has the tag`
+const SKIP_REASON = `cannot reach the official ${PRESET_FILE}: run "node scripts/sync-upstream-preset.mjs --tag ${TARGET_TAG}", or set DSH_HARNESS_ROOT to a harness checkout`
+const FLOOR_SKIP_REASON = `cannot read ${FLOOR_TAG}:${PRESET_FILE}; run "node scripts/sync-upstream-preset.mjs --tag ${FLOOR_TAG}", or set DSH_HARNESS_ROOT to a harness checkout that carries the tag`
 /** Passed to every test that needs the official file, so an unreachable copy skips with the recipe. */
 const skipUnreachable = upstream === null && SKIP_REASON
 /** The floor guard needs a checkout that still carries the tag. */
