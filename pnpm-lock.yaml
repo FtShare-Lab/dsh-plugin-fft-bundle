@@ -106,7 +106,11 @@ importers:
 
   packages/dsh-fft-gallery: {}
 
-  packages/dsh-fft-watchlist: {}
+  packages/dsh-fft-watchlist:
+    devDependencies:
+      '@deepseek-ai/dsh-tools':
+        specifier: 0.2.1-rc.2
+        version: 0.2.1-rc.2(484a077a99424b8596be40b14db4948d)
 
 packages:
 

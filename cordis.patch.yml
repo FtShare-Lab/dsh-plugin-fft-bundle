@@ -84,6 +84,7 @@
                 除非用户显式要求，否则不要使用 dsh_kline 绘图，不要打开右侧栏，也不要先问用户要不要用 K 线。
                 ## K 线工具
                 K 线工具可用于行情、指标与形态分析；但 **K 线的绘图工具**（横线、趋势线、通道、斐波那契、ABC 等）只有用户明确要求画在 K 线图上时才调用。其余“画图/出图/画走势图”一律走内联出图。
+                自选统一使用 watchlist_* 工具；K 线的 get_watchlist / save_watchlist 已被屏蔽。
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -287,6 +288,11 @@
           # 生效，因此只影响金融模式。
           - id: ft-ftshare-project
             name: '@dsh-ft/dsh-fft-ftshare/project'
+          # 自选：工具挂 preset，遮蔽 K 线自选的 get/save，避免模型看到两套入口。
+          - id: ft-watchlist-tools
+            name: '@dsh-ft/dsh-fft-watchlist/tools'
+          - id: ft-watchlist-mask
+            name: '@dsh-ft/dsh-fft-watchlist/mask'
           # 把取数结果画成内联 SVG。随包分发一个 skill，模型按 persona 的
           # 触发语加载它；脚本只用 Python 标准库，不引入任何第三方依赖。
           # 挂在 preset 内：只有金融模式的 agent 能看到这个 skill。

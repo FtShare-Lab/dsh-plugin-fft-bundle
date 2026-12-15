@@ -248,6 +248,13 @@ window.__ModuleLoader__.load({
       }, '✦')
     }
 
+    function BarIcon({ active }) {
+      return h('svg', { width: 14, height: 14, viewBox: '0 0 16 16', 'aria-hidden': 'true', fill: 'none', stroke: 'currentColor', strokeWidth: 1.3 },
+        h('rect', { x: 2, y: 2.5, width: 12, height: 11, rx: 1.5 }),
+        h('path', { d: 'M2 10.5h12', opacity: active ? 1 : 0.55 }),
+        h('path', { d: 'M5 12.5h6', opacity: active ? 1 : 0.35, strokeWidth: 2 }))
+    }
+
     function BottomBar() {
       const { watchlist: state, loadError: error, prefs: currentPrefs } = useStore()
       if (state === null) {
@@ -273,7 +280,7 @@ window.__ModuleLoader__.load({
         onClick: openWatchlistTab,
         onKeyDown: event => { if (event.key === 'Enter' || event.key === ' ') openWatchlistTab() },
       },
-        h('span', { className: 'ftw-bar-label' }, h('span', null, '★'), '自选'),
+        h('span', { className: 'ftw-bar-label', title: '打开自选', 'aria-label': '打开自选' }, '★'),
         items.length === 0
           ? h('button', { type: 'button', className: 'ftw-btn', onClick: event => { event.stopPropagation(); openWatchlistTab() } }, '去添加')
           : h('span', { className: 'ftw-bar-items' }, selected.map(item => h('span', { key: item.symbol, className: 'ftw-bar-item' },
@@ -284,7 +291,7 @@ window.__ModuleLoader__.load({
     }
 
     function WatchlistTab() {
-      const { watchlist: state, loadError: error, prefs: currentPrefs } = useStore()
+      const { watchlist: state, loadError: error } = useStore()
       const [symbol, setSymbol] = useState('')
       const [name, setName] = useState('')
       const [groupInput, setGroupInput] = useState('')
@@ -366,12 +373,13 @@ window.__ModuleLoader__.load({
                       type: 'button',
                       className: `ftw-mini${selected ? ' is-on' : ''}`,
                       title: selected ? '从底栏隐藏' : '在底栏显示',
+                      'aria-label': selected ? '从底栏隐藏' : '在底栏显示',
+                      'aria-pressed': selected,
                       onClick: () => toggleBarSymbol(groupId, item.symbol),
-                    }, '底栏'),
+                    }, h(BarIcon, { active: selected })),
                     h(Sparkle, { item }),
                     h('button', { type: 'button', className: 'ftw-mini', title: '移除', onClick: () => { void remove(item) } }, '×')))
-              })),
-        h('div', { className: 'ftw-settings-note' }, currentPrefs.bottomBar.enabled ? '底栏显示已开启' : '底栏显示已关闭'))
+              })))
     }
 
     function SettingsSection() {
