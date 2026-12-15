@@ -69,12 +69,11 @@ window.__ModuleLoader__.load({
 .ftw-settings-row label { font-size: 13px; }
 .ftw-settings-note { color: var(--dsw-alias-label-tertiary, #9ca3af); font-size: 11px; }
 .ftw-row-check { margin: 0; flex: 0 0 auto; }
-.ftw-row-edit { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 4px 4px 8px 26px; border-bottom: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,.06)); }
-.ftw-group-manager { display: flex; flex-direction: column; gap: 4px; padding: 8px; margin: 4px 0; border: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,.08)); border-radius: 8px; }
-.ftw-group-row { display: flex; align-items: center; gap: 5px; min-height: 26px; }
-.ftw-group-row .ftw-name { flex: 1 1 auto; }
-.ftw-confirm { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; color: var(--dsw-alias-state-error-primary, #e11d48); font-size: 11px; }
-.ftw-row-edit .ftw-select { max-width: 120px; }
+.ftw-drag-handle { flex: 0 0 auto; color: var(--dsw-alias-label-tertiary, #9ca3af); cursor: grab; user-select: none; font-size: 12px; line-height: 1; }
+.ftw-batchbar { display: flex; align-items: center; gap: 8px; padding: 5px 2px; }
+.ftw-batchbar .ftw-select { max-width: 140px; }
+.ftw-mini:disabled { opacity: .3; cursor: default; }
+.ftw-modal .ftw-input { width: 100%; box-sizing: border-box; }
 .ftw-modal-backdrop { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0,0,0,.38); }
 .ftw-modal { width: min(560px, 100%); max-height: min(80vh, 640px); overflow: auto; box-sizing: border-box; border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.14)); border-radius: 12px; background: var(--dsw-alias-bg-layer-2, #fff); color: var(--dsw-alias-label-primary, #1f2329); box-shadow: 0 18px 60px rgba(0,0,0,.28); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
 .ftw-modal-head { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; }
@@ -488,14 +487,13 @@ window.__ModuleLoader__.load({
       const { watchlist: state, loadError: error, quotes, quotesError } = useStore()
       const [symbol, setSymbol] = useState('')
       const [name, setName] = useState('')
-      const [groupInput, setGroupInput] = useState('')
       const [busy, setBusy] = useState(false)
       const [selected, setSelected] = useState([])
-      const [editingKey, setEditingKey] = useState(null)
-      const [groupManaging, setGroupManaging] = useState(false)
-      const [renamingGroupId, setRenamingGroupId] = useState(null)
-      const [renamingGroupName, setRenamingGroupName] = useState('')
-      const [deletingGroupId, setDeletingGroupId] = useState(null)
+      const [groupDialog, setGroupDialog] = useState(null)
+      const [groupError, setGroupError] = useState('')
+      const [deleteGroupTarget, setDeleteGroupTarget] = useState(null)
+      const groupDragRef = useRef(null)
+      const itemDragRef = useRef(null)
       useEffect(() => {
         quoteTabMounts += 1
         syncQuotes()
@@ -510,7 +508,17 @@ window.__ModuleLoader__.load({
           h('div', { className: error === '' ? 'ftw-empty' : 'ftw-error' }, error === '' ? '正在读取…' : error))
       }
       const groupId = state.groups.some(group => group.id === state.activeGroupId) ? state.activeGroupId : 'default'
+      const currentGroup = state.groups.find(group => group.id === groupId)
       const items = groupItems(state, groupId)
+      const manualSort = state.sort === 'manual'
+      const openGroupDialog = (mode, group) => {
+        setGroupError('')
+        setGroupDialog({ mode, groupId: group?.id, name: group?.name ?? '' })
+      }
+      const closeGroupDialog = () => {
+        setGroupDialog(null)
+        setGroupError('')
+      }
       const add = async () => {
         const cleanSymbol = symbol.trim()
         if (cleanSymbol === '' || busy) return
@@ -532,100 +540,96 @@ window.__ModuleLoader__.load({
         next.items = next.items.filter(other => !(other.symbol === item.symbol && other.groupId === item.groupId))
         await saveState(next)
       }
-      const addGroup = async () => {
-        const clean = groupInput.trim()
-        if (clean === '' || state.groups.length >= 12) return
-        if (state.groups.some(group => group.name === clean)) return
+      const submitGroupDialog = async () => {
+        if (groupDialog === null) return
+        const clean = groupDialog.name.trim()
+        if (clean === '') {
+          setGroupError('请输入分组名称')
+          return
+        }
+        if (state.groups.some(group => group.id !== groupDialog.groupId && group.name === clean)) {
+          setGroupError('该分组已存在')
+          return
+        }
         const next = cloneState()
-        const id = `g-${Date.now().toString(36)}`
-        next.groups.push({ id, name: clean })
-        next.activeGroupId = id
+        if (groupDialog.mode === 'create') {
+          if (next.groups.length >= 12) {
+            setGroupError('最多 12 个分组')
+            return
+          }
+          const id = `g-${Date.now().toString(36)}`
+          next.groups.push({ id, name: clean })
+          next.activeGroupId = id
+        } else {
+          next.groups = next.groups.map(group => group.id === groupDialog.groupId ? { ...group, name: clean } : group)
+        }
+        closeGroupDialog()
         await saveState(next)
-        setGroupInput('')
+      }
+      const confirmDeleteGroup = async () => {
+        if (deleteGroupTarget === null || deleteGroupTarget === 'default') return
+        const next = cloneState()
+        next.groups = next.groups.filter(group => group.id !== deleteGroupTarget)
+        next.items = next.items.filter(item => item.groupId !== deleteGroupTarget)
+        if (next.activeGroupId === deleteGroupTarget) next.activeGroupId = 'default'
+        setSelected([])
+        setDeleteGroupTarget(null)
+        await saveState(next)
       }
       const selectGroup = async id => {
         if (id === groupId) return
         setSelected([])
-        setEditingKey(null)
         const next = cloneState()
         next.activeGroupId = id
         await saveState(next)
       }
-      const reorderGroup = async (group, direction) => {
-        const index = state.groups.findIndex(item => item.id === group.id)
-        const target = index + direction
-        if (target < 0 || target >= state.groups.length) return
+      const reorderGroupTo = async (sourceId, targetId) => {
+        if (sourceId === targetId) return
         const next = cloneState()
-        const groups = [...next.groups]
-        const moved = groups[index]
-        groups[index] = groups[target]
-        groups[target] = moved
-        next.groups = groups
+        const sourceIndex = next.groups.findIndex(group => group.id === sourceId)
+        const targetIndex = next.groups.findIndex(group => group.id === targetId)
+        if (sourceIndex < 0 || targetIndex < 0) return
+        const [moved] = next.groups.splice(sourceIndex, 1)
+        const insertAt = sourceIndex < targetIndex ? targetIndex - 1 : targetIndex
+        next.groups.splice(insertAt, 0, moved)
         await saveState(next)
       }
-      const renameGroup = async group => {
-        const clean = renamingGroupName.trim()
-        if (clean === '') return
-        if (state.groups.some(item => item.id !== group.id && item.name === clean)) return
+      const moveSelected = async toGroupId => {
+        if (toGroupId === groupId || selected.length === 0) return
         const next = cloneState()
-        next.groups = next.groups.map(item => item.id === group.id ? { ...item, name: clean } : item)
-        await saveState(next)
-        setRenamingGroupId(null)
-        setRenamingGroupName('')
-      }
-      const deleteGroup = async group => {
-        if (group.id === 'default') return
-        const next = cloneState()
-        next.groups = next.groups.filter(item => item.id !== group.id)
-        next.items = next.items.filter(item => item.groupId !== group.id)
-        if (next.activeGroupId === group.id) next.activeGroupId = 'default'
+        let moved = 0
+        for (const itemSymbol of selected) {
+          const index = next.items.findIndex(item => item.groupId === groupId && item.symbol === itemSymbol)
+          if (index < 0) continue
+          if (next.items.some(item => item.groupId === toGroupId && item.symbol === itemSymbol)) continue
+          const [item] = next.items.splice(index, 1)
+          next.items.push({ ...item, groupId: toGroupId })
+          moved += 1
+        }
+        if (moved === 0) return
         setSelected([])
-        setEditingKey(null)
-        setDeletingGroupId(null)
-        if (renamingGroupId === group.id) setRenamingGroupId(null)
         await saveState(next)
       }
-      const moveItem = async (item, toGroupId) => {
-        if (toGroupId === item.groupId) return
-        if (state.items.some(other => other.groupId === toGroupId && other.symbol === item.symbol)) return
+      const moveItemRelative = async (sourceSymbol, targetSymbol) => {
+        if (sourceSymbol === targetSymbol) return
         const next = cloneState()
-        const index = next.items.findIndex(other => other.groupId === item.groupId && other.symbol === item.symbol)
-        if (index < 0) return
-        const [moved] = next.items.splice(index, 1)
-        next.items.push({ ...moved, groupId: toGroupId })
-        setSelected(prev => prev.filter(symbol => symbol !== item.symbol))
-        setEditingKey(null)
+        const groupItems = next.items.filter(item => item.groupId === groupId)
+        const sourceIndex = groupItems.findIndex(item => item.symbol === sourceSymbol)
+        const targetIndex = groupItems.findIndex(item => item.symbol === targetSymbol)
+        if (sourceIndex < 0 || targetIndex < 0) return
+        const [moved] = groupItems.splice(sourceIndex, 1)
+        const insertAt = sourceIndex < targetIndex ? targetIndex - 1 : targetIndex
+        groupItems.splice(insertAt, 0, moved)
+        let cursor = 0
+        next.items = next.items.map(item => item.groupId === groupId ? groupItems[cursor++] : item)
         await saveState(next)
       }
-      const moveItemOrder = async (item, direction) => {
-        const next = cloneState()
-        const positions = []
-        next.items.forEach((other, index) => {
-          if (other.groupId === item.groupId) positions.push(index)
-        })
-        const current = positions.findIndex(position => next.items[position].symbol === item.symbol)
-        const target = current + direction
-        if (current < 0 || target < 0 || target >= positions.length) return
-        const from = positions[current]
-        const to = positions[target]
-        const moved = next.items[from]
-        next.items[from] = next.items[to]
-        next.items[to] = moved
-        await saveState(next)
-      }
+      const deletingGroup = deleteGroupTarget === null
+        ? undefined
+        : state.groups.find(group => group.id === deleteGroupTarget)
       return h('div', { className: 'ftw-tab' },
         h('div', { className: 'ftw-toolbar' },
           h('span', { className: 'ftw-title' }, '自选'),
-          h('button', {
-            type: 'button',
-            className: `ftw-btn${groupManaging ? ' is-active' : ''}`,
-            title: '管理分组',
-            onClick: () => {
-              setGroupManaging(value => !value)
-              setDeletingGroupId(null)
-              setRenamingGroupId(null)
-            },
-          }, '分组'),
           h('button', {
             type: 'button',
             className: 'ftw-btn',
@@ -642,103 +646,162 @@ window.__ModuleLoader__.load({
             key: group.id,
             type: 'button',
             className: `ftw-chip${group.id === groupId ? ' is-active' : ''}`,
+            draggable: true,
+            title: '拖动排序分组',
             onClick: () => { void selectGroup(group.id) },
-          }, group.name))),
-        groupManaging ? h('div', { className: 'ftw-group-manager' },
-          state.groups.map((group, index) => {
-            if (deletingGroupId === group.id) {
-              const count = groupItems(state, group.id).length
-              return h('div', { key: group.id, className: 'ftw-group-row' },
-                h('div', { className: 'ftw-confirm' },
-                  `删除「${group.name}」及其中 ${count} 个标的？`,
-                  h('button', { type: 'button', className: 'ftw-btn', onClick: () => { void deleteGroup(group) } }, '删除'),
-                  h('button', { type: 'button', className: 'ftw-btn', onClick: () => setDeletingGroupId(null) }, '取消')))
-            }
-            if (renamingGroupId === group.id) {
-              return h('div', { key: group.id, className: 'ftw-group-row' },
-                h('input', {
-                  className: 'ftw-input',
-                  value: renamingGroupName,
-                  'aria-label': '分组名称',
-                  onChange: event => setRenamingGroupName(event.target.value),
-                  onKeyDown: event => {
-                    if (event.key === 'Enter') void renameGroup(group)
-                    if (event.key === 'Escape') setRenamingGroupId(null)
-                  },
-                }),
-                h('button', { type: 'button', className: 'ftw-btn', onClick: () => { void renameGroup(group) } }, '保存'),
-                h('button', { type: 'button', className: 'ftw-btn', onClick: () => setRenamingGroupId(null) }, '取消'))
-            }
-            return h('div', { key: group.id, className: 'ftw-group-row' },
-              h('span', { className: 'ftw-name' }, group.name),
-              h('button', { type: 'button', className: 'ftw-mini', title: '上移', 'aria-label': `上移 ${group.name}`, disabled: index === 0, onClick: () => { void reorderGroup(group, -1) } }, '↑'),
-              h('button', { type: 'button', className: 'ftw-mini', title: '下移', 'aria-label': `下移 ${group.name}`, disabled: index === state.groups.length - 1, onClick: () => { void reorderGroup(group, 1) } }, '↓'),
-              h('button', { type: 'button', className: 'ftw-mini', title: '改名', 'aria-label': `改名 ${group.name}`, onClick: () => { setRenamingGroupId(group.id); setRenamingGroupName(group.name) } }, '✎'),
-              group.id === 'default' ? null : h('button', { type: 'button', className: 'ftw-mini', title: '删除分组', 'aria-label': `删除 ${group.name}`, onClick: () => setDeletingGroupId(group.id) }, '×'))
-          })) : null,
+            onDragStart: event => {
+              groupDragRef.current = group.id
+              event.dataTransfer.effectAllowed = 'move'
+              event.dataTransfer.setData('text/plain', group.id)
+            },
+            onDragEnd: () => { groupDragRef.current = null },
+            onDragOver: event => { event.preventDefault() },
+            onDrop: event => {
+              event.preventDefault()
+              const sourceId = event.dataTransfer.getData('text/plain') || groupDragRef.current
+              groupDragRef.current = null
+              if (sourceId) void reorderGroupTo(sourceId, group.id)
+            },
+          }, group.name)),
+          h('button', {
+            type: 'button',
+            className: 'ftw-mini',
+            title: '新建分组',
+            'aria-label': '新建分组',
+            onClick: () => openGroupDialog('create'),
+          }, '+'),
+          h('button', {
+            type: 'button',
+            className: 'ftw-mini',
+            title: '重命名当前分组',
+            'aria-label': '重命名当前分组',
+            onClick: () => openGroupDialog('rename', currentGroup),
+          }, '✎'),
+          h('button', {
+            type: 'button',
+            className: 'ftw-mini',
+            title: groupId === 'default' ? '默认分组不能删除' : '删除当前分组',
+            'aria-label': '删除当前分组',
+            disabled: groupId === 'default',
+            onClick: () => setDeleteGroupTarget(groupId),
+          }, '×')),
+        selected.length > 0 ? h('div', { className: 'ftw-batchbar' },
+          h('span', { className: 'ftw-settings-note' }, `已选 ${selected.length}`),
+          h('select', {
+            className: 'ftw-select',
+            value: '',
+            'aria-label': '将所选标的移动到分组',
+            onChange: event => { if (event.target.value !== '') void moveSelected(event.target.value) },
+          },
+            h('option', { value: '' }, '移动到分组'),
+            state.groups.filter(group => group.id !== groupId).map(group => h('option', { key: group.id, value: group.id }, group.name)))) : null,
         quotesError === '' ? null : h('div', { className: 'ftw-settings-note', title: quotesErrorDetail }, quotesError),
         h('div', { className: 'ftw-addrow' },
           h('input', { className: 'ftw-input', placeholder: '代码，如 600519.XSHG', value: symbol, onChange: event => setSymbol(event.target.value), onKeyDown: event => { if (event.key === 'Enter') void add() } }),
           h('input', { className: 'ftw-input', placeholder: '名称（可选）', value: name, onChange: event => setName(event.target.value), onKeyDown: event => { if (event.key === 'Enter') void add() } }),
           h('button', { type: 'button', className: 'ftw-btn', disabled: busy || symbol.trim() === '', onClick: () => { void add() } }, '添加')),
-        h('div', { className: 'ftw-addrow' },
-          h('input', { className: 'ftw-input', placeholder: '新分组', value: groupInput, onChange: event => setGroupInput(event.target.value), onKeyDown: event => { if (event.key === 'Enter') void addGroup() } }),
-          h('button', { type: 'button', className: 'ftw-btn', onClick: () => { void addGroup() } }, '新建分组')),
         error === '' ? null : h('div', { className: 'ftw-error' }, error),
         h('div', { className: 'ftw-list' },
           items.length === 0
             ? h('div', { className: 'ftw-empty' }, '该分组还没有标的')
-            : items.map((item, itemIndex) => {
+            : items.map(item => {
                 const inBar = barSelection(groupId, items).includes(item.symbol)
                 const key = `${item.groupId}:${item.symbol}`
-                const editing = editingKey === key
-                return h(React.Fragment, { key },
-                  h('div', { className: 'ftw-row' },
-                    h('input', {
-                      type: 'checkbox',
-                      className: 'ftw-row-check',
-                      checked: selected.includes(item.symbol),
-                      'aria-label': `选择 ${item.name} 进行批量研究`,
-                      onChange: event => setSelected(prev => event.target.checked
-                        ? [...new Set([...prev, item.symbol])]
-                        : prev.filter(symbol => symbol !== item.symbol)),
-                    }),
-                    h('div', { className: 'ftw-row-main' },
-                      h('div', { className: 'ftw-name' }, item.name,
-                        h('span', { className: `ftw-change ${changeTone(quotes[item.symbol]?.changePct)}` }, formatChange(quotes[item.symbol]?.changePct))),
-                      h('div', { className: 'ftw-code' }, item.symbol)),
-                    h('div', { className: 'ftw-row-actions' },
-                      h('button', {
-                        type: 'button',
-                        className: `ftw-mini${inBar ? ' is-on' : ''}`,
-                        title: inBar ? '从底栏隐藏' : '在底栏显示',
-                        'aria-label': inBar ? '从底栏隐藏' : '在底栏显示',
-                        'aria-pressed': inBar,
-                        onClick: () => toggleBarSymbol(groupId, item.symbol),
-                      }, h(BarIcon, { active: inBar })),
-                      h(Sparkle, { item }),
-                      h('button', {
-                        type: 'button',
-                        className: `ftw-mini${editing ? ' is-on' : ''}`,
-                        title: '移动或排序',
-                        'aria-label': `移动或排序 ${item.name}`,
-                        'aria-expanded': editing,
-                        onClick: () => setEditingKey(editing ? null : key),
-                      }, '⋯'),
-                      h('button', { type: 'button', className: 'ftw-mini', title: '移除', 'aria-label': `移除 ${item.name}`, onClick: () => { void remove(item) } }, '×'))),
-                  editing ? h('div', { className: 'ftw-row-edit' },
-                    h('button', { type: 'button', className: 'ftw-btn', disabled: itemIndex === 0, onClick: () => { void moveItemOrder(item, -1) } }, '上移'),
-                    h('button', { type: 'button', className: 'ftw-btn', disabled: itemIndex === items.length - 1, onClick: () => { void moveItemOrder(item, 1) } }, '下移'),
-                    h('span', { className: 'ftw-settings-note' }, '移动到'),
-                    h('select', {
-                      className: 'ftw-select',
-                      value: '',
-                      'aria-label': `移动 ${item.name} 到分组`,
-                      onChange: event => { if (event.target.value !== '') void moveItem(item, event.target.value) },
+                return h('div', {
+                  key,
+                  className: 'ftw-row',
+                  onDragOver: event => { if (manualSort) event.preventDefault() },
+                  onDrop: event => {
+                    if (!manualSort) return
+                    event.preventDefault()
+                    const sourceSymbol = event.dataTransfer.getData('text/plain') || itemDragRef.current
+                    itemDragRef.current = null
+                    if (sourceSymbol && sourceSymbol !== item.symbol) void moveItemRelative(sourceSymbol, item.symbol)
+                  },
+                },
+                  manualSort ? h('span', {
+                    className: 'ftw-drag-handle',
+                    draggable: true,
+                    title: '拖动排序',
+                    'aria-label': `拖动排序 ${item.name}`,
+                    onDragStart: event => {
+                      itemDragRef.current = item.symbol
+                      event.dataTransfer.effectAllowed = 'move'
+                      event.dataTransfer.setData('text/plain', item.symbol)
                     },
-                      h('option', { value: '' }, '选择分组'),
-                      state.groups.filter(group => group.id !== item.groupId).map(group => h('option', { key: group.id, value: group.id }, group.name)))) : null)
-              })))
+                    onDragEnd: () => { itemDragRef.current = null },
+                  }, '⠿') : null,
+                  h('input', {
+                    type: 'checkbox',
+                    className: 'ftw-row-check',
+                    checked: selected.includes(item.symbol),
+                    'aria-label': `选择 ${item.name} 进行批量研究`,
+                    onChange: event => setSelected(prev => event.target.checked
+                      ? [...new Set([...prev, item.symbol])]
+                      : prev.filter(symbol => symbol !== item.symbol)),
+                  }),
+                  h('div', { className: 'ftw-row-main' },
+                    h('div', { className: 'ftw-name' }, item.name,
+                      h('span', { className: `ftw-change ${changeTone(quotes[item.symbol]?.changePct)}` }, formatChange(quotes[item.symbol]?.changePct))),
+                    h('div', { className: 'ftw-code' }, item.symbol)),
+                  h('div', { className: 'ftw-row-actions' },
+                    h('button', {
+                      type: 'button',
+                      className: `ftw-mini${inBar ? ' is-on' : ''}`,
+                      title: inBar ? '从底栏隐藏' : '在底栏显示',
+                      'aria-label': inBar ? '从底栏隐藏' : '在底栏显示',
+                      'aria-pressed': inBar,
+                      onClick: () => toggleBarSymbol(groupId, item.symbol),
+                    }, h(BarIcon, { active: inBar })),
+                    h(Sparkle, { item }),
+                    h('button', { type: 'button', className: 'ftw-mini', title: '移除', 'aria-label': `移除 ${item.name}`, onClick: () => { void remove(item) } }, '×')))
+              })),
+        groupDialog === null ? null : h('div', {
+          className: 'ftw-modal-backdrop',
+          onClick: closeGroupDialog,
+        }, h('div', {
+          className: 'ftw-modal',
+          role: 'dialog',
+          'aria-modal': 'true',
+          'aria-label': groupDialog.mode === 'create' ? '新建分组' : '重命名分组',
+          onClick: event => event.stopPropagation(),
+        },
+          h('div', { className: 'ftw-modal-head' },
+            h('span', null, groupDialog.mode === 'create' ? '新建分组' : '重命名分组'),
+            h('button', { type: 'button', className: 'ftw-btn ftw-modal-close', onClick: closeGroupDialog, 'aria-label': '关闭' }, '×')),
+          h('input', {
+            className: 'ftw-input',
+            value: groupDialog.name,
+            autoFocus: true,
+            'aria-label': '分组名称',
+            placeholder: '分组名称',
+            onChange: event => setGroupDialog(prev => prev === null ? prev : { ...prev, name: event.target.value }),
+            onKeyDown: event => {
+              if (event.key === 'Enter') void submitGroupDialog()
+              if (event.key === 'Escape') closeGroupDialog()
+            },
+          }),
+          groupError === '' ? null : h('div', { className: 'ftw-modal-error' }, groupError),
+          h('div', { className: 'ftw-modal-foot' },
+            h('button', { type: 'button', className: 'ftw-btn', onClick: closeGroupDialog }, '取消'),
+            h('button', { type: 'button', className: 'ftw-btn', onClick: () => { void submitGroupDialog() } }, groupDialog.mode === 'create' ? '创建' : '保存')))),
+        deletingGroup === undefined ? null : h('div', {
+          className: 'ftw-modal-backdrop',
+          onClick: () => setDeleteGroupTarget(null),
+        }, h('div', {
+          className: 'ftw-modal',
+          role: 'dialog',
+          'aria-modal': 'true',
+          'aria-label': '删除分组',
+          onClick: event => event.stopPropagation(),
+        },
+          h('div', { className: 'ftw-modal-head' },
+            h('span', null, '删除分组'),
+            h('button', { type: 'button', className: 'ftw-btn ftw-modal-close', onClick: () => setDeleteGroupTarget(null), 'aria-label': '关闭' }, '×')),
+          h('div', null, `删除「${deletingGroup.name}」及其中 ${groupItems(state, deletingGroup.id).length} 个标的？`),
+          h('div', { className: 'ftw-modal-foot' },
+            h('button', { type: 'button', className: 'ftw-btn', onClick: () => setDeleteGroupTarget(null) }, '取消'),
+            h('button', { type: 'button', className: 'ftw-btn', onClick: () => { void confirmDeleteGroup() } }, '删除')))))
     }
 
     function AiDialog() {
