@@ -86,11 +86,12 @@ describe('landing composition', () => {
     assert.match(text, /看行情，也能直接画出来/u)
     assert.match(text, /入口位置/u)
     assert.match(text, /右侧栏「非凸 K 线助手」/u)
-    assert.match(text, /准备完整体验/u)
-    assert.match(text, /免费获取 Key/u)
+    assert.match(text, /K 线运行环境未配置/u)
+    assert.match(text, /可以先使用 K 线之外的其他功能/u)
     assert.match(text, /去设置/u)
-    assert.match(text, /先使用基础功能/u)
-    assert.match(text, /K 线运行环境 · 状态未知/u)
+    assert.doesNotMatch(text, /准备完整体验/u)
+    assert.doesNotMatch(text, /免费获取 Key/u)
+    assert.doesNotMatch(text, /先使用基础功能/u)
     assert.doesNotMatch(text, /金融研究 · 模拟交易/u)
   })
 })
@@ -120,5 +121,36 @@ describe('landing runtime classification', () => {
     assert.equal(client.landingRuntimePhase({ phase: 'installing' }), 'unknown')
     assert.equal(client.landingRuntimePhase({ phase: 'starting' }), 'unknown')
     assert.equal(client.landingRuntimePhase(undefined), 'unknown')
+  })
+})
+
+
+describe('landing call-to-action mapping', () => {
+  it('offers settings first, then the key link, for both missing prerequisites', () => {
+    const client = loadClient()
+    const prompt = client.landingPrompt('limited', false)
+    assert.equal(prompt.status, 'K 线运行环境未配置')
+    assert.equal(prompt.detail, '在设置中配置 FTShare Key 和 K 线环境')
+    assert.deepEqual(prompt.actions, ['settings', 'official'])
+  })
+
+  it('offers only settings when the runtime is not ready', () => {
+    const client = loadClient()
+    const prompt = client.landingPrompt('limited', true)
+    assert.equal(prompt.detail, '可以先使用 K 线之外的其他功能')
+    assert.deepEqual(prompt.actions, ['settings'])
+  })
+
+  it('offers only the key link when the runtime is ready and the key is missing', () => {
+    const client = loadClient()
+    const prompt = client.landingPrompt('ready', false)
+    assert.equal(prompt.status, 'FTShare Key 未配置')
+    assert.equal(prompt.detail, '解锁 170+ 免费数据接口与 K 线功能')
+    assert.deepEqual(prompt.actions, ['official'])
+  })
+
+  it('hides the footer when both are ready', () => {
+    const client = loadClient()
+    assert.equal(client.landingPrompt('ready', true), undefined)
   })
 })
