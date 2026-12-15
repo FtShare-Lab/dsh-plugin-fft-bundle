@@ -68,6 +68,17 @@ window.__ModuleLoader__.load({
 .ftw-settings-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .ftw-settings-row label { font-size: 13px; }
 .ftw-settings-note { color: var(--dsw-alias-label-tertiary, #9ca3af); font-size: 11px; }
+.ftw-row-check { margin: 0; flex: 0 0 auto; }
+.ftw-modal-backdrop { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0,0,0,.38); }
+.ftw-modal { width: min(560px, 100%); max-height: min(80vh, 640px); overflow: auto; box-sizing: border-box; border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.14)); border-radius: 12px; background: var(--dsw-alias-bg-layer-2, #fff); color: var(--dsw-alias-label-primary, #1f2329); box-shadow: 0 18px 60px rgba(0,0,0,.28); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.ftw-modal-head { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; }
+.ftw-modal-close { margin-left: auto; }
+.ftw-modal-targets { max-height: 90px; overflow: auto; color: var(--dsw-alias-label-secondary, #6b7280); font-size: 12px; line-height: 1.6; }
+.ftw-textarea { width: 100%; min-height: 150px; resize: vertical; box-sizing: border-box; border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.14)); border-radius: 8px; padding: 9px 10px; background: var(--dsw-alias-bg-layer-1, transparent); color: var(--dsw-alias-label-primary, #1f2329); font: inherit; font-size: 13px; line-height: 1.55; }
+.ftw-modal-destination { display: flex; align-items: center; gap: 12px; font-size: 12px; color: var(--dsw-alias-label-secondary, #6b7280); }
+.ftw-modal-destination label { display: inline-flex; align-items: center; gap: 4px; }
+.ftw-modal-foot { display: flex; justify-content: flex-end; gap: 8px; }
+.ftw-modal-error { color: var(--dsw-alias-state-error-primary, #e11d48); font-size: 12px; }
 `
 
     function ensureStyle() {
@@ -96,9 +107,14 @@ window.__ModuleLoader__.load({
     let quoteBackoffUntil = 0
     let quoteFailureCount = 0
     let quoteTabMounts = 0
+    let aiDialog = null
+    let aiDialogSeq = 0
     const listeners = new Set()
     let rightService
     let workspaceService
+    let uiSessionService
+    let sessionsService
+    let conversationService
     let syncBottomBar = () => {}
 
     function notify() {
@@ -112,7 +128,7 @@ window.__ModuleLoader__.load({
         listeners.add(listener)
         return () => { listeners.delete(listener) }
       }, [])
-      return { watchlist, loadError, prefs, prefsError, quotes, quotesFetchedAt, quotesError, quotesErrorDetail }
+      return { watchlist, loadError, prefs, prefsError, quotes, quotesFetchedAt, quotesError, quotesErrorDetail, aiDialog }
     }
 
     async function readJson(url, init) {
@@ -335,19 +351,69 @@ window.__ModuleLoader__.load({
       } catch {}
     }
 
-    function openDraft(prompt) {
-      if (!workspaceService) return
+    function currentSessionId() {
+      try {
+        const snapshot = uiSessionService?.adapter?.current?.getSnapshot?.()
+        return typeof snapshot?.key === 'string' && snapshot.key !== '' ? snapshot.key : undefined
+      } catch {
+        return undefined
+      }
+    }
+
+    function researchPrompt(items, groupName) {
+      const list = items.map(item => `${item.name}（${item.symbol}）`).join('、')
+      if (items.length === 1) {
+        return `请研究自选中的 ${list}：结合行情、K 线、基本面和近期信息，给出分析结论。`
+      }
+      return `请研究自选分组「${groupName}」中的以下 ${items.length} 只标的：${list}。请结合行情、K 线和基本面做对比或巡检，给出结论。`
+    }
+
+    function openAiDialog({ symbols, groupId }) {
+      const state = watchlist
+      if (state === null) return
+      const group = state.groups.find(item => item.id === groupId)
+      const wanted = new Set(symbols)
+      const items = state.items
+        .filter(item => item.groupId === groupId && wanted.has(item.symbol))
+        .map(item => ({ symbol: item.symbol, name: item.name, groupId }))
+      if (items.length === 0) return
+      aiDialog = {
+        id: ++aiDialogSeq,
+        items,
+        groupName: group?.name ?? '',
+        prompt: researchPrompt(items, group?.name ?? ''),
+        currentAvailable: currentSessionId() !== undefined,
+      }
+      notify()
+    }
+
+    function closeAiDialog() {
+      if (aiDialog === null) return
+      aiDialog = null
+      notify()
+    }
+
+    function sendToCurrent(prompt) {
+      const sessionId = currentSessionId()
+      if (sessionId === undefined) return false
+      try {
+        const binding = sessionsService?.binding?.(sessionId)
+        const input = conversationService?.input
+        if (binding === undefined || typeof input?.requestDraftInitialization !== 'function') return false
+        return input.requestDraftInitialization(binding, { prompt, clearPreviousDraft: true }) !== 'blocked'
+      } catch {
+        return false
+      }
+    }
+
+    function sendToNew(prompt) {
+      if (!workspaceService) return false
       try {
         workspaceService.startSession(undefined, { prompt, clearPreviousDraft: true })
-      } catch {}
-    }
-
-    function symbolPrompt(item) {
-      return `请分析自选中的 ${item.name}（${item.symbol}）。`
-    }
-
-    function changeClass() {
-      return ''
+        return true
+      } catch {
+        return false
+      }
     }
 
     // ---------------------------------------------------------------- UI
@@ -359,7 +425,7 @@ window.__ModuleLoader__.load({
         'aria-label': `AI 分析 ${item.name}`,
         onClick: event => {
           event.stopPropagation()
-          openDraft(symbolPrompt(item))
+          openAiDialog({ symbols: [item.symbol], groupId: item.groupId })
         },
       }, '✦')
     }
@@ -418,6 +484,7 @@ window.__ModuleLoader__.load({
       const [name, setName] = useState('')
       const [groupInput, setGroupInput] = useState('')
       const [busy, setBusy] = useState(false)
+      const [selected, setSelected] = useState([])
       useEffect(() => {
         quoteTabMounts += 1
         syncQuotes()
@@ -449,6 +516,7 @@ window.__ModuleLoader__.load({
         setSymbol(''); setName(''); setBusy(false)
       }
       const remove = async item => {
+        setSelected(prev => prev.filter(symbol => symbol !== item.symbol))
         const next = cloneState()
         next.items = next.items.filter(other => !(other.symbol === item.symbol && other.groupId === item.groupId))
         await saveState(next)
@@ -466,6 +534,7 @@ window.__ModuleLoader__.load({
       }
       const selectGroup = async id => {
         if (id === groupId) return
+        setSelected([])
         const next = cloneState()
         next.activeGroupId = id
         await saveState(next)
@@ -473,6 +542,16 @@ window.__ModuleLoader__.load({
       return h('div', { className: 'ftw-tab' },
         h('div', { className: 'ftw-toolbar' },
           h('span', { className: 'ftw-title' }, '自选'),
+          h('button', {
+            type: 'button',
+            className: 'ftw-btn',
+            disabled: items.length === 0,
+            title: 'AI 研究当前分组或勾选的标的',
+            onClick: () => {
+              const chosen = items.filter(item => selected.includes(item.symbol)).map(item => item.symbol)
+              openAiDialog({ symbols: chosen.length > 0 ? chosen : items.map(item => item.symbol), groupId })
+            },
+          }, selected.length > 0 ? `批量研究 (${selected.length})` : '批量研究'),
           h('button', { type: 'button', className: 'ftw-btn', onClick: () => { void loadState(); void refreshQuotes(true) } }, '刷新')),
         h('div', { className: 'ftw-groups' },
           state.groups.map(group => h('button', {
@@ -494,8 +573,17 @@ window.__ModuleLoader__.load({
           items.length === 0
             ? h('div', { className: 'ftw-empty' }, '该分组还没有标的')
             : items.map(item => {
-                const selected = barSelection(groupId, items).includes(item.symbol)
+                const inBar = barSelection(groupId, items).includes(item.symbol)
                 return h('div', { key: `${item.groupId}:${item.symbol}`, className: 'ftw-row' },
+                  h('input', {
+                    type: 'checkbox',
+                    className: 'ftw-row-check',
+                    checked: selected.includes(item.symbol),
+                    'aria-label': `选择 ${item.name} 进行批量研究`,
+                    onChange: event => setSelected(prev => event.target.checked
+                      ? [...new Set([...prev, item.symbol])]
+                      : prev.filter(symbol => symbol !== item.symbol)),
+                  }),
                   h('div', { className: 'ftw-row-main' },
                     h('div', { className: 'ftw-name' }, item.name,
                       h('span', { className: `ftw-change ${changeTone(quotes[item.symbol]?.changePct)}` }, formatChange(quotes[item.symbol]?.changePct))),
@@ -503,15 +591,75 @@ window.__ModuleLoader__.load({
                   h('div', { className: 'ftw-row-actions' },
                     h('button', {
                       type: 'button',
-                      className: `ftw-mini${selected ? ' is-on' : ''}`,
-                      title: selected ? '从底栏隐藏' : '在底栏显示',
-                      'aria-label': selected ? '从底栏隐藏' : '在底栏显示',
-                      'aria-pressed': selected,
+                      className: `ftw-mini${inBar ? ' is-on' : ''}`,
+                      title: inBar ? '从底栏隐藏' : '在底栏显示',
+                      'aria-label': inBar ? '从底栏隐藏' : '在底栏显示',
+                      'aria-pressed': inBar,
                       onClick: () => toggleBarSymbol(groupId, item.symbol),
-                    }, h(BarIcon, { active: selected })),
+                    }, h(BarIcon, { active: inBar })),
                     h(Sparkle, { item }),
                     h('button', { type: 'button', className: 'ftw-mini', title: '移除', onClick: () => { void remove(item) } }, '×')))
               })))
+    }
+
+    function AiDialog() {
+      const { aiDialog: dialog } = useStore()
+      const [prompt, setPrompt] = useState('')
+      const [destination, setDestination] = useState('new')
+      const [error, setError] = useState('')
+      useEffect(() => {
+        if (dialog === null) return
+        setPrompt(dialog.prompt)
+        setDestination(dialog.currentAvailable ? 'current' : 'new')
+        setError('')
+      }, [dialog?.id])
+      if (dialog === null) return null
+      const submit = () => {
+        const text = prompt.trim()
+        if (text === '') {
+          setError('请输入研究提示词')
+          return
+        }
+        const ok = destination === 'current' ? sendToCurrent(text) : sendToNew(text)
+        if (!ok) {
+          setError(destination === 'current' ? '当前对话不可用，请改为新对话' : '无法创建新对话')
+          return
+        }
+        closeAiDialog()
+      }
+      return h('div', {
+        className: 'ftw-modal-backdrop',
+        onClick: closeAiDialog,
+        onKeyDown: event => { if (event.key === 'Escape') closeAiDialog() },
+      }, h('div', {
+        className: 'ftw-modal',
+        role: 'dialog',
+        'aria-modal': 'true',
+        'aria-label': 'AI 研究',
+        onClick: event => event.stopPropagation(),
+      },
+        h('div', { className: 'ftw-modal-head' },
+          h('span', null, dialog.items.length === 1 ? 'AI 研究' : '批量 AI 研究'),
+          h('button', { type: 'button', className: 'ftw-btn ftw-modal-close', onClick: closeAiDialog, 'aria-label': '关闭' }, '×')),
+        h('div', { className: 'ftw-modal-targets' }, dialog.items.map(item => `${item.name}（${item.symbol}）`).join('、')),
+        h('textarea', {
+          className: 'ftw-textarea',
+          value: prompt,
+          'aria-label': '研究提示词',
+          onChange: event => setPrompt(event.target.value),
+        }),
+        h('div', { className: 'ftw-modal-destination' },
+          h('span', null, '发送到'),
+          h('label', null,
+            h('input', { type: 'radio', name: 'ftw-destination', checked: destination === 'current', disabled: !dialog.currentAvailable, onChange: () => setDestination('current') }),
+            '当前对话'),
+          h('label', null,
+            h('input', { type: 'radio', name: 'ftw-destination', checked: destination === 'new', onChange: () => setDestination('new') }),
+            '新对话')),
+        error === '' ? null : h('div', { className: 'ftw-modal-error' }, error),
+        h('div', { className: 'ftw-modal-foot' },
+          h('button', { type: 'button', className: 'ftw-btn', onClick: closeAiDialog }, '取消'),
+          h('button', { type: 'button', className: 'ftw-btn', onClick: submit }, '生成研究'))))
     }
 
     function SettingsSection() {
@@ -566,6 +714,13 @@ window.__ModuleLoader__.load({
       ctx.inject(['uiWorkspace'], scope => {
         workspaceService = scope.get('uiWorkspace')
       })
+      ctx.inject(['uiSession'], scope => {
+        uiSessionService = scope.get('uiSession')
+      })
+      ctx.inject(['sessions', 'conversation'], scope => {
+        sessionsService = scope.get('sessions')
+        conversationService = scope.get('conversation')
+      })
       ctx.slots.inject('settings.section', () => ctx.slots.register({
         name: 'settings.section',
         id: 'ft-watchlist',
@@ -576,6 +731,10 @@ window.__ModuleLoader__.load({
         name: 'settings.section.icon',
         id: 'ft-watchlist',
       }, StarGlyph))
+      ctx.slots.inject('shell.overlay', () => ctx.slots.register({
+        name: 'shell.overlay',
+        id: 'ft-watchlist-ai-dialog',
+      }, AiDialog))
 
       // Register the bar only while enabled; disabling releases shell.bottom so
       // the shipped inspector (if active) can render again.
