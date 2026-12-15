@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { aShareCode, createQuoteService } from '../lib/quotes.js'
+import { aShareCode, createQuoteService, hkCode, usCode } from '../lib/quotes.js'
 
 test('A-share symbols are extracted without confusing HK/US codes', () => {
   assert.equal(aShareCode('600519.XSHG'), '600519')
@@ -28,7 +28,7 @@ test('one filtered FTShare call feeds every visible A-share quote', async () => 
       },
     }),
   })
-  const result = await service.fetchQuotes(['600519.XSHG', '000001.SZ', '00700.HK', '600519.XSHG'])
+  const result = await service.fetchQuotes(['600519.XSHG', '000001.SZ', '600519.XSHG'])
   assert.equal(result.ok, true)
   assert.equal(calls.length, 1)
   assert.equal(calls[0][0], 'ft_v1_daec_stocks')
@@ -78,7 +78,43 @@ test('provider failures are reported and a stale cached quote is kept', async ()
   assert.equal(stale.ok, true)
   assert.equal(stale.stale, true)
   assert.equal(stale.quotes[0].price, 10)
-  const unavailable = await service.fetchQuotes(['00700.HK'])
-  assert.equal(unavailable.ok, true)
-  assert.deepEqual(unavailable.quotes, [])
+  const unknown = await service.fetchQuotes(['INVALID'])
+  assert.equal(unknown.ok, true)
+  assert.deepEqual(unknown.quotes, [])
+})
+
+test('HK and US draw on their daily-history interfaces and compute change', async () => {
+  assert.equal(hkCode('700.HK'), '00700.HK')
+  assert.equal(hkCode('00700.HK'), '00700.HK')
+  assert.equal(usCode('BRK.B.US'), 'BRK.B')
+  const calls = []
+  const service = createQuoteService({
+    clock: () => 1_700_000_000_000,
+    getData: () => ({
+      async call(name, args) {
+        calls.push([name, args])
+        if (name === 'ft_v2_hk_hk_candlesticks') {
+          return { ok: true, state: 'available', rows: [
+            { date: '2026-12-14', close: 100 },
+            { date: '2026-12-15', close: 101 },
+          ] }
+        }
+        return { ok: true, state: 'available', rows: [
+          { date: '2026-12-14', close: 50 },
+          { date: '2026-12-15', close: 55 },
+        ] }
+      },
+    }),
+  })
+  const result = await service.fetchQuotes(['00700.HK', 'NVDA.US'])
+  assert.equal(result.ok, true)
+  assert.equal(calls.length, 2)
+  assert.equal(calls[0][0], 'ft_v2_hk_hk_candlesticks')
+  assert.equal(calls[0][1].trade_code, '00700.HK')
+  assert.equal(calls[1][0], 'ft_v1_eastmoney_us_stock_daily_ohlc')
+  assert.equal(calls[1][1].stock_code, 'NVDA')
+  assert.deepEqual(result.quotes.map(quote => [quote.symbol, quote.price, quote.changePct, quote.daily]), [
+    ['00700.HK', 101, 1, true],
+    ['NVDA.US', 55, 10, true],
+  ])
 })

@@ -258,6 +258,7 @@ window.__ModuleLoader__.load({
 
     function formatQuoteTime(value) {
       if (typeof value !== 'string' || value === '') return '—'
+      if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value.slice(5)
       const date = new Date(value)
       if (Number.isNaN(date.getTime())) return '—'
       return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
@@ -481,7 +482,7 @@ window.__ModuleLoader__.load({
               return h('span', { key: item.symbol, className: 'ftw-bar-item' },
                 h(Sparkle, { item }),
                 h('span', null, item.name),
-                h('span', { className: `ftw-change ${changeTone(quote?.changePct)}`, title: quote?.asOf ? `行情时间 ${formatQuoteTime(quote.asOf)}` : '' }, formatChange(quote?.changePct)))
+                h('span', { className: `ftw-change ${changeTone(quote?.changePct)}`, title: quote?.daily ? `日线 ${formatQuoteTime(quote.asOf)}` : quote?.asOf ? `行情时间 ${formatQuoteTime(quote.asOf)}` : '' }, formatChange(quote?.changePct)))
             })),
         h('span', {
           className: `ftw-bar-time${quotesError === '' ? '' : ' ftw-error'}`,

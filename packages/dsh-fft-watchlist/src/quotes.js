@@ -1,15 +1,29 @@
 /**
- * Quote adapter for the watchlist. The free FTShare tier exposes the A-share
- * snapshot list as one filtered batch call; that keeps a refresh to one
- * request regardless of how many A-share symbols are visible. Other markets
- * remain explicitly unavailable until a matching batch interface is used.
+ * Quote adapter for the watchlist. A-share snapshots use the free filtered
+ * batch list; HK and US use the same dedicated daily-history interfaces the
+ * K-line component uses (with the configured key). The latter are daily bars,
+ * so their quote carries the latest close and is marked `daily`.
  */
 const A_SHARE = /^(?:SH|SZ|BJ)?(\d{6})(?:\.(?:SH|SZ|BJ|XSHG|XSHE|BJSE))?$/iu
-const QUOTE_SOURCE = 'ft_v1_daec_stocks'
+const HK_SYMBOL = /^(?:HK)?(\d{1,5})(?:\.(?:HK|HKG))?$/iu
+const US_SYMBOL = /^([A-Z][A-Z0-9._-]{0,15})\.(?:US|NASDAQ|NYSE)$/iu
+const A_SOURCE = 'ft_v1_daec_stocks'
+const HK_SOURCE = 'ft_v2_hk_hk_candlesticks'
+const US_SOURCE = 'ft_v1_eastmoney_us_stock_daily_ohlc'
 
 export function aShareCode(symbol) {
   const match = A_SHARE.exec(String(symbol).trim())
   return match === null ? undefined : match[1]
+}
+
+export function hkCode(symbol) {
+  const match = HK_SYMBOL.exec(String(symbol).trim())
+  return match === null ? undefined : `${match[1].padStart(5, '0')}.HK`
+}
+
+export function usCode(symbol) {
+  const match = US_SYMBOL.exec(String(symbol).trim())
+  return match === null ? undefined : match[1].toUpperCase()
 }
 
 function pickNumber(row, keys) {
@@ -41,6 +55,17 @@ function asOfOf(row) {
   return Number.isNaN(parsed) ? undefined : new Date(parsed).toISOString()
 }
 
+function dateOf(row) {
+  const text = pickString(row, ['date', 'trade_date', 'datetime', 'time'])
+  if (text !== undefined) {
+    const match = /^(\d{4})[-/]?(\d{2})[-/]?(\d{2})/u.exec(text)
+    if (match !== null) return `${match[1]}-${match[2]}-${match[3]}`
+  }
+  const millis = pickNumber(row, ['ts_millis', 'timestamp', 'ts'])
+  if (millis === undefined) return undefined
+  return new Date(millis > 1e12 ? millis : millis * 1000).toISOString().slice(0, 10)
+}
+
 function flatten(rows) {
   const out = []
   const visit = (value, parent) => {
@@ -69,14 +94,53 @@ export function parseQuoteRow(row, symbol) {
     if (previous !== undefined && previous !== 0) changePct = ((close - previous) / previous) * 100
   }
   if (changePct !== undefined) changePct = Math.round(changePct * 10000) / 10000
+  const asOf = asOfOf(row)
   return {
     symbol,
     name: pickString(row, ['name', 'symbol_name', 'sec_name']),
     price: close,
     ...(changePct === undefined ? {} : { changePct }),
-    ...(asOfOf(row) === undefined ? {} : { asOf: asOfOf(row) }),
-    source: QUOTE_SOURCE,
+    ...(asOf === undefined ? {} : { asOf }),
+    source: A_SOURCE,
   }
+}
+
+function parseDailyRows(rows, symbol, source) {
+  const bars = []
+  for (const row of flatten(rows)) {
+    const date = dateOf(row)
+    const close = pickNumber(row, ['close', 'close_price', '收盘'])
+    if (date === undefined || close === undefined) continue
+    bars.push({ date, close, row })
+  }
+  if (bars.length < 2) return undefined
+  bars.sort((left, right) => left.date.localeCompare(right.date))
+  const last = bars[bars.length - 1]
+  const previous = bars[bars.length - 2]
+  const changePct = previous.close === 0 ? undefined : Math.round(((last.close - previous.close) / previous.close) * 10000) / 100
+  return {
+    symbol,
+    name: pickString(last.row, ['name', 'symbol_name', 'sec_name']),
+    price: last.close,
+    ...(changePct === undefined ? {} : { changePct }),
+    asOf: last.date,
+    daily: true,
+    source,
+  }
+}
+
+function dateInZone(millis, timeZone) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date(millis))
+  return `${parts.find(part => part.type === 'year')?.value}-${parts.find(part => part.type === 'month')?.value}-${parts.find(part => part.type === 'day')?.value}`
+}
+
+function compactDate(date) {
+  return date.replaceAll('-', '')
 }
 
 function filterFor(codes) {
@@ -98,10 +162,8 @@ export function createQuoteService({ getData, ttlMs = 30_000, clock = Date.now }
       if (code !== undefined && !wanted.has(code)) wanted.set(code, symbol)
     }
     const codes = [...wanted.keys()]
-    if (codes.length === 0) {
-      return { ok: true, quotes: [], fetchedAt: new Date(clock()).toISOString(), skipped: true }
-    }
-    const key = codes.slice().sort().join(',')
+    if (codes.length === 0) return { ok: true, quotes: [], skipped: true, fetchedAt: new Date(clock()).toISOString() }
+    const key = `a:${codes.slice().sort().join(',')}`
     const cached = cache.get(key)
     if (!force && cached !== undefined && clock() - cached.at < ttlMs) {
       return { ...cached.value, cached: true }
@@ -149,7 +211,7 @@ export function createQuoteService({ getData, ttlMs = 30_000, clock = Date.now }
         ok: true,
         quotes,
         fetchedAt: new Date(clock()).toISOString(),
-        source: QUOTE_SOURCE,
+        source: A_SOURCE,
       }
       cache.set(key, { at: clock(), value })
       return value
@@ -162,6 +224,103 @@ export function createQuoteService({ getData, ttlMs = 30_000, clock = Date.now }
     }
   }
 
+  const fetchForeign = async (symbols, market, force) => {
+    if (symbols.length === 0) return { ok: true, quotes: [], skipped: true, fetchedAt: new Date(clock()).toISOString() }
+    const data = getData()
+    if (data === undefined || typeof data.call !== 'function') {
+      return { ok: false, error: 'quote_provider_unavailable', message: '行情服务未启用' }
+    }
+    const quotes = []
+    const errors = []
+    for (const symbol of symbols) {
+      const key = `${market}:${symbol}`
+      const cached = cache.get(key)
+      if (!force && cached !== undefined && clock() - cached.at < ttlMs) {
+        quotes.push({ ...cached.quote, cached: true })
+        continue
+      }
+      if (inFlight.has(key)) {
+        const quote = await inFlight.get(key)
+        if (quote !== undefined) quotes.push(quote)
+        continue
+      }
+      const request = (async () => {
+        try {
+          let result
+          if (market === 'HK') {
+            const until = dateInZone(clock(), 'Asia/Hong_Kong')
+            const since = dateInZone(clock() - 45 * 86_400_000, 'Asia/Hong_Kong')
+            result = await data.call(HK_SOURCE, {
+              trade_code: hkCode(symbol),
+              interval_unit: 'day',
+              interval_value: 1,
+              since_date: compactDate(since),
+              until_date: compactDate(until),
+              limit: 45,
+              adjust_kind: 'none',
+            })
+          } else {
+            // The US endpoint returns one page of the requested window; a
+            // latest-only request can leave us on an old page. Walk recent
+            // 3-day windows until two daily bars are available.
+            const rows = []
+            let dateCount = 0
+            for (let attempt = 0; attempt < 4; attempt += 1) {
+              const end = dateInZone(clock() - attempt * 3 * 86_400_000, 'America/New_York')
+              const start = dateInZone(clock() - (attempt * 3 + 3) * 86_400_000, 'America/New_York')
+              const page = await data.call(US_SOURCE, {
+                stock_code: usCode(symbol),
+                start_date: start,
+                end_date: end,
+                page_size: 200,
+              })
+              if (!page?.ok || page.state === 'denied' || page.state === 'failed') {
+                errors.push(page?.notice?.message ?? '行情接口不可用')
+                break
+              }
+              const dates = new Set(flatten(page.rows ?? []).map(dateOf).filter(Boolean))
+              rows.push(...(page.rows ?? []))
+              dateCount = Math.max(dateCount, new Set(flatten(rows).map(dateOf).filter(Boolean)).size)
+              if (dateCount >= 2) break
+            }
+            result = { ok: rows.length > 0, state: rows.length > 0 ? 'available' : 'failed', rows }
+          }
+          if (!result?.ok || result.state === 'denied' || result.state === 'failed') {
+            errors.push(result?.notice?.message ?? '行情接口不可用')
+            return cached?.quote
+          }
+          const quote = parseDailyRows(result.rows ?? [], symbol, market === 'HK' ? HK_SOURCE : US_SOURCE)
+          if (quote === undefined) {
+            errors.push('没有足够的历史日线')
+            return cached?.quote
+          }
+          cache.set(key, { at: clock(), quote })
+          return quote
+        } catch (error) {
+          errors.push(error instanceof Error ? error.message : String(error))
+          return cached?.quote
+        }
+      })()
+      inFlight.set(key, request)
+      try {
+        const quote = await request
+        if (quote !== undefined) quotes.push(cached !== undefined && quote === cached.quote ? { ...quote, stale: true } : quote)
+      } finally {
+        inFlight.delete(key)
+      }
+    }
+    if (quotes.length === 0 && errors.length > 0) {
+      return { ok: false, error: 'quote_fetch_failed', message: errors[0] }
+    }
+    return {
+      ok: true,
+      quotes,
+      fetchedAt: new Date(clock()).toISOString(),
+      source: market === 'HK' ? HK_SOURCE : US_SOURCE,
+      ...(errors.length > 0 ? { notice: errors[0] } : {}),
+    }
+  }
+
   return Object.freeze({
     async fetchQuotes(symbols, options = {}) {
       const unique = [...new Set((Array.isArray(symbols) ? symbols : [])
@@ -169,7 +328,27 @@ export function createQuoteService({ getData, ttlMs = 30_000, clock = Date.now }
         .map(symbol => symbol.trim())
         .filter(symbol => symbol !== ''))]
       if (unique.length === 0) return { ok: true, quotes: [], fetchedAt: new Date(clock()).toISOString() }
-      return fetchA(unique, options.force === true)
+      const a = unique.filter(symbol => aShareCode(symbol) !== undefined)
+      const hk = unique.filter(symbol => aShareCode(symbol) === undefined && hkCode(symbol) !== undefined)
+      const us = unique.filter(symbol => aShareCode(symbol) === undefined && hkCode(symbol) === undefined && usCode(symbol) !== undefined)
+      const results = await Promise.all([
+        fetchA(a, options.force === true),
+        fetchForeign(hk, 'HK', options.force === true),
+        fetchForeign(us, 'US', options.force === true),
+      ])
+      const quotes = results.flatMap(result => result.quotes ?? [])
+      const failures = results.filter(result => result.ok === false)
+      if (quotes.length === 0 && failures.length > 0 && results.every(result => result.ok === false || result.skipped === true)) {
+        return failures[0]
+      }
+      return {
+        ok: true,
+        quotes,
+        fetchedAt: new Date(clock()).toISOString(),
+        ...(results.some(result => result.cached === true) ? { cached: true } : {}),
+        ...(results.some(result => result.stale === true) ? { stale: true } : {}),
+        ...(failures.length > 0 ? { notice: failures[0].message } : {}),
+      }
     },
   })
 }
