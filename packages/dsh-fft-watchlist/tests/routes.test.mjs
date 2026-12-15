@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { createPreferencesRoute, createStateRoute } from '../lib/index.js'
+import { createPreferencesRoute, createQuotesRoute, createStateRoute } from '../lib/index.js'
 import { createWatchlistStore, defaultWatchlist } from '../lib/store.js'
 
 async function fixture() {
@@ -53,4 +53,21 @@ test('preferences route validates JSON bodies', async () => {
     assert.equal(saved.ok, true)
     assert.equal(saved.preferences.bottomBar.enabled, false)
   } finally { await cleanup() }
+})
+
+test('quotes route accepts one batch and rejects oversized requests', async () => {
+  let seen
+  const route = createQuotesRoute({
+    async fetchQuotes(symbols, options) {
+      seen = { symbols, options }
+      return { ok: true, quotes: [{ symbol: '600519.XSHG', price: 1, changePct: 2 }], fetchedAt: '2026-12-15T00:00:00.000Z' }
+    },
+  })
+  const response = await route.fetch(request('POST', route.path, { symbols: ['600519.XSHG'], force: true }))
+  assert.equal(response.status, 200)
+  const body = await response.json()
+  assert.equal(body.ok, true)
+  assert.deepEqual(seen, { symbols: ['600519.XSHG'], options: { force: true } })
+  const tooMany = await route.fetch(request('POST', route.path, { symbols: Array.from({ length: 51 }, (_, i) => String(i)) }))
+  assert.equal(tooMany.status, 400)
 })

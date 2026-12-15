@@ -19,6 +19,7 @@ window.__ModuleLoader__.load({
     const KIND = 'ft-watchlist'
     const STATE_ROUTE = '/api/ft-watchlist/state'
     const PREFS_ROUTE = '/api/ft-watchlist/preferences'
+    const QUOTES_ROUTE = '/api/ft-watchlist/quotes'
     const REFRESH_OPTIONS = [[0, '手动'], [60, '1 分钟'], [300, '5 分钟'], [900, '15 分钟'], [3600, '60 分钟']]
     const MAX_BAR_ITEMS = 12
     const DEFAULT_BAR_ITEMS = 3
@@ -58,8 +59,10 @@ window.__ModuleLoader__.load({
 .ftw-bar-item { display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto; }
 .ftw-sparkle { border: 0; background: transparent; color: var(--dsw-alias-brand-primary, #6b8cff); cursor: pointer; padding: 0 3px; font-size: 13px; line-height: 1; }
 .ftw-sparkle:hover { color: var(--dsw-alias-label-primary, #1f2329); }
+.ftw-change { font-size: 11px; margin-left: 4px; white-space: nowrap; }
 .ftw-change-up { color: var(--dsw-alias-state-error-primary, #e11d48); }
 .ftw-change-down { color: var(--dsw-alias-state-success-primary, #16a34a); }
+.ftw-change-flat { color: var(--dsw-alias-label-tertiary, #9ca3af); }
 .ftw-bar-time { flex: 0 0 auto; color: var(--dsw-alias-label-tertiary, #9ca3af); font-size: 11px; }
 .ftw-settings { display: flex; flex-direction: column; gap: 12px; padding: 4px 0; color: var(--dsw-alias-label-primary, #1f2329); font-size: 13px; }
 .ftw-settings-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
@@ -82,6 +85,17 @@ window.__ModuleLoader__.load({
     let loadError = ''
     let prefs = { version: 1, bottomBar: { enabled: true, refreshSec: 300, groups: {} } }
     let prefsError = ''
+    let quotes = {}
+    let quotesFetchedAt = ''
+    let quotesError = ''
+    let quotesErrorDetail = ''
+    let quoteInFlight = null
+    let quoteTimer = null
+    let quoteLastAt = 0
+    let quoteLastKey = ''
+    let quoteBackoffUntil = 0
+    let quoteFailureCount = 0
+    let quoteTabMounts = 0
     const listeners = new Set()
     let rightService
     let workspaceService
@@ -98,7 +112,7 @@ window.__ModuleLoader__.load({
         listeners.add(listener)
         return () => { listeners.delete(listener) }
       }, [])
-      return { watchlist, loadError, prefs, prefsError }
+      return { watchlist, loadError, prefs, prefsError, quotes, quotesFetchedAt, quotesError, quotesErrorDetail }
     }
 
     async function readJson(url, init) {
@@ -124,6 +138,7 @@ window.__ModuleLoader__.load({
         watchlist = body.watchlist
         loadError = ''
         notify()
+        syncQuotes()
       } catch (error) {
         loadError = error instanceof Error ? error.message : String(error)
         notify()
@@ -144,6 +159,7 @@ window.__ModuleLoader__.load({
       }
       notify()
       syncBottomBar()
+      syncQuotes()
     }
 
     async function saveState(next) {
@@ -164,6 +180,7 @@ window.__ModuleLoader__.load({
         loadError = error instanceof Error ? error.message : String(error)
       }
       notify()
+      syncQuotes()
     }
 
     async function savePrefs(next) {
@@ -184,6 +201,105 @@ window.__ModuleLoader__.load({
       }
       notify()
       syncBottomBar()
+      syncQuotes()
+    }
+
+    function visibleQuoteSymbols() {
+      const state = watchlist
+      if (state === null) return []
+      const groupId = state.groups.some(group => group.id === state.activeGroupId) ? state.activeGroupId : 'default'
+      const items = groupItems(state, groupId)
+      const symbols = new Set()
+      if (prefs.bottomBar.enabled) {
+        for (const symbol of barSelection(groupId, items)) symbols.add(symbol)
+      }
+      if (quoteTabMounts > 0) {
+        for (const item of items) symbols.add(item.symbol)
+      }
+      return [...symbols].slice(0, 50)
+    }
+
+    function formatChange(changePct) {
+      if (typeof changePct !== 'number' || !Number.isFinite(changePct)) return '—'
+      return `${changePct > 0 ? '+' : ''}${changePct.toFixed(2)}%`
+    }
+
+    function changeTone(changePct) {
+      if (typeof changePct !== 'number' || !Number.isFinite(changePct) || changePct === 0) return 'ftw-change-flat'
+      return changePct > 0 ? 'ftw-change-up' : 'ftw-change-down'
+    }
+
+    function formatQuoteTime(value) {
+      if (typeof value !== 'string' || value === '') return '—'
+      const date = new Date(value)
+      if (Number.isNaN(date.getTime())) return '—'
+      return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
+    }
+
+    async function refreshQuotes(force = false) {
+      if (quoteInFlight !== null) return quoteInFlight
+      const symbols = visibleQuoteSymbols()
+      if (symbols.length === 0) return
+      const key = symbols.slice().sort().join(',')
+      const interval = prefs.bottomBar.refreshSec * 1000
+      if (!force && key === quoteLastKey && quoteLastAt > 0 && (interval === 0 || Date.now() - quoteLastAt < interval)) return
+      if (!force && Date.now() < quoteBackoffUntil) return
+      quoteInFlight = (async () => {
+        const retryAfterFailure = () => {
+          quoteFailureCount += 1
+          const base = Math.max(60_000, interval * 2)
+          quoteBackoffUntil = Date.now() + Math.min(base * (2 ** Math.min(quoteFailureCount - 1, 5)), 30 * 60_000)
+        }
+        try {
+          const body = await readJson(QUOTES_ROUTE, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ symbols, force }),
+          })
+          if (body.ok) {
+            const next = { ...quotes }
+            for (const quote of body.quotes ?? []) next[quote.symbol] = quote
+            quotes = next
+            quotesFetchedAt = body.fetchedAt ?? quotesFetchedAt
+            quotesError = body.stale ? '行情更新失败，显示上次数据' : ''
+            quotesErrorDetail = body.stale ? '显示上次数据' : ''
+            quoteFailureCount = 0
+            quoteBackoffUntil = 0
+          } else {
+            quotesError = '行情刷新失败'
+            quotesErrorDetail = body.message ?? body.error ?? ''
+            retryAfterFailure()
+          }
+        } catch (error) {
+          quotesError = '行情刷新失败'
+          quotesErrorDetail = error instanceof Error ? error.message : String(error)
+          retryAfterFailure()
+        } finally {
+          quoteLastAt = Date.now()
+          quoteLastKey = key
+          quoteInFlight = null
+          notify()
+        }
+      })()
+      return quoteInFlight
+    }
+
+    function syncQuotes() {
+      if (quoteTimer !== null) {
+        clearInterval(quoteTimer)
+        quoteTimer = null
+      }
+      if (visibleQuoteSymbols().length === 0) return
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+      const interval = prefs.bottomBar.refreshSec * 1000
+      if (interval > 0) {
+        quoteTimer = setInterval(() => {
+          if (document.visibilityState !== 'hidden') void refreshQuotes()
+        }, interval)
+      }
+      const key = visibleQuoteSymbols().slice().sort().join(',')
+      const due = quoteLastAt === 0 || key !== quoteLastKey || (interval > 0 && Date.now() - quoteLastAt >= interval)
+      if (due) void refreshQuotes()
     }
 
     function cloneState() {
@@ -256,7 +372,7 @@ window.__ModuleLoader__.load({
     }
 
     function BottomBar() {
-      const { watchlist: state, loadError: error, prefs: currentPrefs } = useStore()
+      const { watchlist: state, loadError: error, prefs: currentPrefs, quotes, quotesFetchedAt, quotesError, quotesErrorDetail } = useStore()
       if (state === null) {
         return h('div', {
           className: 'ftw-bar',
@@ -283,19 +399,33 @@ window.__ModuleLoader__.load({
         h('span', { className: 'ftw-bar-label', title: '打开自选', 'aria-label': '打开自选' }, '★'),
         items.length === 0
           ? h('button', { type: 'button', className: 'ftw-btn', onClick: event => { event.stopPropagation(); openWatchlistTab() } }, '去添加')
-          : h('span', { className: 'ftw-bar-items' }, selected.map(item => h('span', { key: item.symbol, className: 'ftw-bar-item' },
-              h(Sparkle, { item }),
-              h('span', null, item.name),
-              h('span', { className: 'ftw-bar-time', title: '行情待接入' }, '—')))),
-        h('span', { className: 'ftw-bar-time', title: `刷新：${currentPrefs.bottomBar.refreshSec === 0 ? '手动' : `${currentPrefs.bottomBar.refreshSec} 秒`}` }, '—'))
+          : h('span', { className: 'ftw-bar-items' }, selected.map(item => {
+              const quote = quotes[item.symbol]
+              return h('span', { key: item.symbol, className: 'ftw-bar-item' },
+                h(Sparkle, { item }),
+                h('span', null, item.name),
+                h('span', { className: `ftw-change ${changeTone(quote?.changePct)}`, title: quote?.asOf ? `行情时间 ${formatQuoteTime(quote.asOf)}` : '' }, formatChange(quote?.changePct)))
+            })),
+        h('span', {
+          className: `ftw-bar-time${quotesError === '' ? '' : ' ftw-error'}`,
+          title: quotesErrorDetail || quotesError || `刷新：${currentPrefs.bottomBar.refreshSec === 0 ? '手动' : `${currentPrefs.bottomBar.refreshSec} 秒`}`,
+        }, `${formatQuoteTime(quotesFetchedAt)}${quotesError === '' ? '' : ' !'}`))
     }
 
     function WatchlistTab() {
-      const { watchlist: state, loadError: error } = useStore()
+      const { watchlist: state, loadError: error, quotes, quotesError } = useStore()
       const [symbol, setSymbol] = useState('')
       const [name, setName] = useState('')
       const [groupInput, setGroupInput] = useState('')
       const [busy, setBusy] = useState(false)
+      useEffect(() => {
+        quoteTabMounts += 1
+        syncQuotes()
+        return () => {
+          quoteTabMounts -= 1
+          syncQuotes()
+        }
+      }, [])
       if (state === null) {
         return h('div', { className: 'ftw-tab' },
           h('div', { className: 'ftw-title' }, '自选'),
@@ -343,7 +473,7 @@ window.__ModuleLoader__.load({
       return h('div', { className: 'ftw-tab' },
         h('div', { className: 'ftw-toolbar' },
           h('span', { className: 'ftw-title' }, '自选'),
-          h('button', { type: 'button', className: 'ftw-btn', onClick: () => { void loadState() } }, '刷新')),
+          h('button', { type: 'button', className: 'ftw-btn', onClick: () => { void loadState(); void refreshQuotes(true) } }, '刷新')),
         h('div', { className: 'ftw-groups' },
           state.groups.map(group => h('button', {
             key: group.id,
@@ -351,6 +481,7 @@ window.__ModuleLoader__.load({
             className: `ftw-chip${group.id === groupId ? ' is-active' : ''}`,
             onClick: () => { void selectGroup(group.id) },
           }, group.name))),
+        quotesError === '' ? null : h('div', { className: 'ftw-settings-note', title: quotesErrorDetail }, quotesError),
         h('div', { className: 'ftw-addrow' },
           h('input', { className: 'ftw-input', placeholder: '代码，如 600519.XSHG', value: symbol, onChange: event => setSymbol(event.target.value), onKeyDown: event => { if (event.key === 'Enter') void add() } }),
           h('input', { className: 'ftw-input', placeholder: '名称（可选）', value: name, onChange: event => setName(event.target.value), onKeyDown: event => { if (event.key === 'Enter') void add() } }),
@@ -366,7 +497,8 @@ window.__ModuleLoader__.load({
                 const selected = barSelection(groupId, items).includes(item.symbol)
                 return h('div', { key: `${item.groupId}:${item.symbol}`, className: 'ftw-row' },
                   h('div', { className: 'ftw-row-main' },
-                    h('div', { className: 'ftw-name' }, item.name),
+                    h('div', { className: 'ftw-name' }, item.name,
+                      h('span', { className: `ftw-change ${changeTone(quotes[item.symbol]?.changePct)}` }, formatChange(quotes[item.symbol]?.changePct))),
                     h('div', { className: 'ftw-code' }, item.symbol)),
                   h('div', { className: 'ftw-row-actions' },
                     h('button', {
@@ -466,6 +598,15 @@ window.__ModuleLoader__.load({
         slotCtx.__ftwDisposeBottom?.()
         slotCtx.__ftwDisposeBottom = undefined
       }, 'dsh-fft-watchlist: bottom bar')
+      const onVisibility = () => { syncQuotes() }
+      if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility)
+      ctx.effect(() => () => {
+        if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility)
+        if (quoteTimer !== null) {
+          clearInterval(quoteTimer)
+          quoteTimer = null
+        }
+      }, 'dsh-fft-watchlist: quotes')
       void loadState()
       void loadPrefs()
     }
