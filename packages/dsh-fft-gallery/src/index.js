@@ -42,7 +42,7 @@ const CATALOG_FILE = new URL('../gallery/catalog.json', import.meta.url)
  * the same file: jsDelivr's GitHub endpoint (not the blockable raw host) first,
  * then raw itself for networks where the CDN is the unreachable one.
  */
-const CATALOG_REPO = 'FTShare-Lab/dsh-plugin-fft-bundle'
+const CATALOG_REPO = 'FtShare-Lab/dsh-plugin-fft-bundle'
 const CATALOG_BRANCH = 'catalog'
 const CATALOG_PATH = 'gallery/catalog.json'
 const DEFAULT_REMOTE_CATALOG = `https://cdn.jsdelivr.net/gh/${CATALOG_REPO}@${CATALOG_BRANCH}/${CATALOG_PATH}`

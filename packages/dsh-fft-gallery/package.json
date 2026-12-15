@@ -4,10 +4,10 @@
   "description": "FT gallery: the right-sidebar 金融组件画廊 shelf for third-party web apps and plugin components registered through a repository manifest.",
   "license": "MIT",
   "author": "Ben <ben@ft.tech>",
-  "homepage": "https://github.com/FTShare-Lab/dsh-plugin-fft-bundle#readme",
+  "homepage": "https://github.com/FtShare-Lab/dsh-plugin-fft-bundle#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/FTShare-Lab/dsh-plugin-fft-bundle.git",
+    "url": "git+https://github.com/FtShare-Lab/dsh-plugin-fft-bundle.git",
     "directory": "packages/dsh-fft-gallery"
   },
   "publishConfig": {
