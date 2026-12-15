@@ -4,6 +4,33 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循
 [SemVer](https://semver.org/lang/zh-CN/)。
 
+## [1.5.0] - 2026-12-15
+
+欢迎页按缺少的 Key 或运行环境给出下一步；金融模式补齐插件市场与文档工具；依赖下界抬到已发布的底座、模拟盘与画廊版本。
+
+### Added
+
+- 金融模式补齐插件市场与文档工具。
+- 金融预设守卫在 CI 上真正运行。
+
+### Changed
+
+- 欢迎页按缺 Key/运行环境给出下一步。
+- 依赖下界抬到 `@dsh-ft/dsh-fft-settings` `>=0.8.2`、`@dsh-ft/dsh-fft-ftshare` `>=0.4.10`、`@dsh-ft/dsh-fft-paper-trading` `>=0.13.0`、`@dsh-ft/dsh-fft-gallery` `>=0.1.6`。
+
+### Fixed
+
+- 宿主版本下限真正生效。
+
+### Components
+
+- `@dsh-ft/dsh-fft-settings`：0.8.1 → 0.8.2
+- `@dsh-ft/dsh-fft-ftshare`：0.4.9 → 0.4.10
+- `@dsh-ft/dsh-fft-paper-trading`：0.12.3 → 0.13.0
+- `@dsh-ft/dsh-fft-gallery`：0.1.5 → 0.1.6
+- `@dsh-ft/dsh-fft-plot`：0.2.0（不变）
+- `@ftshare-lab/dsh-kline`：0.6.11（不变）
+
 ## [1.4.1] - 2026-12-14
 
 共享底座的网关迁到新域名后，聚合包跟上：安装时拉到的是已改为请求 `ftai.chat/ftshare-gateway` 的设置页与 FTShare 底座，不再被模拟交易原先的 `^0.7.3` 钉在请求旧网关的旧版设置页上。
@@ -525,3 +552,4 @@ K 线改由上游 `0.6.11` 提供，FT 定制构建退场；本次只更新装�
 [1.3.0]: https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/compare/v1.2.1...v1.3.0
 [1.3.2]: https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/compare/v1.3.1...v1.3.2
 [1.4.0]: https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/compare/v1.3.2...v1.4.0
+[1.5.0]: https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/compare/v1.4.1...v1.5.0
