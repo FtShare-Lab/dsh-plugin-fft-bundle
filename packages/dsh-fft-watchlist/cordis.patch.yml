@@ -1,0 +1,6 @@
+# FT watchlist patch layer: inserts the global host/service row.
+#
+# The browser half is discovered from the package's `dsh.client` metadata.
+- insert:
+    - id: ft-watchlist
+      name: '@dsh-ft/dsh-fft-watchlist'

@@ -69,7 +69,7 @@ const INLINE_EXOTIC = new Set()
  * A new in-repo plugin goes here only if it is meant to ship inside this
  * artifact without a registry name of its own.
  */
-const INLINE_WORKSPACE = new Set()
+const INLINE_WORKSPACE = new Set(['@dsh-ft/dsh-fft-watchlist'])
 
 /**
  * Workspace packages that are also published on their own, so a bundle edge to

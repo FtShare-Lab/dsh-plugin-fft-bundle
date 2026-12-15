@@ -47,6 +47,11 @@
     # package.json 里的 @dsh-ft/dsh-fft-gallery 依赖成对存在。
     - id: ft-gallery
       name: '@dsh-ft/dsh-fft-gallery'
+    # 用户自选：宿主半提供自选存储、服务与路由；浏览器半提供右侧栏自选、
+    # 底部常驻条和设置页「自选行情」。底栏用低 priority 覆盖 shell.bottom 的
+    # Developer Tools Inspector，关闭底栏时释放槽位让 Inspector 恢复。
+    - id: ft-watchlist
+      name: '@dsh-ft/dsh-fft-watchlist'
     # 工作台自身：宿主半在 `/api/ft-workbench` 回答「这份安装缺了什么」，浏览器半在
     # 「金融终端」设置页贡献一张只读自检卡。放在最后一行：它观察的是上面这些行的挂载
     # 状态与版本，行自己不需要先读任何东西（每次请求现读 loader）。
