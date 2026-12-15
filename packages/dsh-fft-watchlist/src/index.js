@@ -3,6 +3,7 @@
  * browser half, and the versioned `ft.watchlist.v1` host service.
  */
 import { createQuoteService } from './quotes.js'
+import { createSearchService } from './search.js'
 import { createWatchlistStore } from './store.js'
 
 export const name = '@dsh-ft/dsh-fft-watchlist'
@@ -11,6 +12,7 @@ export const WATCHLIST_SERVICE = 'ft.watchlist.v1'
 export const WATCHLIST_STATE_ROUTE = '/api/ft-watchlist/state'
 export const WATCHLIST_PREFERENCES_ROUTE = '/api/ft-watchlist/preferences'
 export const WATCHLIST_QUOTES_ROUTE = '/api/ft-watchlist/quotes'
+export const WATCHLIST_SEARCH_ROUTE = '/api/ft-watchlist/search'
 
 function json(status, payload) {
   return new Response(JSON.stringify(payload), {
@@ -102,6 +104,33 @@ export function createQuotesRoute(quotes) {
   }
 }
 
+/** Route that searches symbols by code or name through FTShare. */
+export function createSearchRoute(search) {
+  return {
+    path: WATCHLIST_SEARCH_ROUTE,
+    methods: ['POST'],
+    requestBody: 'buffered',
+    async fetch(request) {
+      if (request.method !== 'POST') {
+        return json(405, { ok: false, error: 'method_not_allowed', message: '只支持 POST' })
+      }
+      let body
+      try {
+        body = await request.json()
+      } catch {
+        return json(400, { ok: false, error: 'invalid_body', message: '请求体不是 JSON' })
+      }
+      if (body === null || typeof body !== 'object' || typeof body.query !== 'string') {
+        return json(400, { ok: false, error: 'invalid_body', message: '缺少 query' })
+      }
+      if (body.query.length > 100) {
+        return json(400, { ok: false, error: 'query_too_long', message: '搜索词过长' })
+      }
+      return json(200, await search.search(body.query, { force: body.force === true }))
+    },
+  }
+}
+
 /** Create the host service offered to other plugins. */
 export function createWatchlistService(store) {
   return Object.freeze({
@@ -140,20 +169,21 @@ export function apply(ctx, config = {}) {
   if (typeof ctx.provide === 'function') {
     ctx.provide(WATCHLIST_SERVICE, createWatchlistService(store))
   }
-  const quotes = createQuoteService({
-    getData: () => {
-      try {
-        return typeof ctx.get === 'function' ? ctx.get('ftshareData') : ctx.ftshareData
-      } catch {
-        return undefined
-      }
-    },
-  })
+  const getData = () => {
+    try {
+      return typeof ctx.get === 'function' ? ctx.get('ftshareData') : ctx.ftshareData
+    } catch {
+      return undefined
+    }
+  }
+  const quotes = createQuoteService({ getData })
+  const search = createSearchService({ getData })
   ctx.inject?.(['connection'], scope => {
     const connection = scope.get?.('connection') ?? scope.connection
     if (connection === undefined || typeof connection.fetch?.register !== 'function') return
     scope.effect?.(() => connection.fetch.register(createStateRoute(store)), 'dsh-fft-watchlist: state route')
     scope.effect?.(() => connection.fetch.register(createPreferencesRoute(store)), 'dsh-fft-watchlist: preferences route')
     scope.effect?.(() => connection.fetch.register(createQuotesRoute(quotes)), 'dsh-fft-watchlist: quotes route')
+    scope.effect?.(() => connection.fetch.register(createSearchRoute(search)), 'dsh-fft-watchlist: search route')
   })
 }
