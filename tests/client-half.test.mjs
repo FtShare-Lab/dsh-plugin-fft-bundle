@@ -79,9 +79,13 @@ describe('browser half', () => {
           registrations.push({ key: options.name, options, component })
         },
       },
+      inject: (_deps, callback) => callback({
+        slots: ctx.slots,
+        uiWorkspace: { startSession() {} },
+      }),
     }
     exportsObject.apply(ctx)
-    assert.deepEqual(injections, ['ftshare.settings.card', 'ftshare.settings.card', 'settings.onboarding'])
+    assert.deepEqual(injections, ['ftshare.settings.card', 'ftshare.settings.card', 'settings.onboarding', 'ftshare.settings.key-ready'])
     const runtime = registrations.find(entry => entry.options.id === 'runtime')
     const workbench = registrations.find(entry => entry.options.id === 'workbench')
     const landing = registrations.find(entry => entry.key === 'settings.onboarding')
@@ -108,6 +112,10 @@ describe('browser half', () => {
         inject: (key, callback) => callback(),
         register: (options, component) => registered.push({ options, component }),
       },
+      inject: (_deps, callback) => callback({
+        slots: { inject: (key, fn) => fn(), register: () => {} },
+        uiWorkspace: { startSession() {} },
+      }),
     })
     const runtime = textOf(registered.find(entry => entry.options.id === 'runtime').component()).join(' ')
     assert.match(runtime, /运行环境/u)

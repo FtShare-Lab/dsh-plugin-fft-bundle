@@ -79,6 +79,10 @@ describe('landing composition', () => {
         inject: (_key, callback) => callback(),
         register: (options, component) => registrations.push({ options, component }),
       },
+      inject: (_deps, callback) => callback({
+        slots: { inject: (_key, fn) => fn(), register: () => {} },
+        uiWorkspace: { startSession() {} },
+      }),
     })
     const landing = registrations.find(entry => entry.options.id === 'ft-landing')
     assert.ok(landing, 'landing step was not registered')
