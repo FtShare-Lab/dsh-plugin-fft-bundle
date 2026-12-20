@@ -60,6 +60,8 @@ window.__ModuleLoader__.load({
 .ftw-chip.is-drop-target { box-shadow: inset 0 2px 0 var(--dsw-alias-brand-primary, #4f7cff); }
 .ftw-list-head { display: flex; align-items: center; gap: 6px; padding: 4px 4px 2px; color: var(--dsw-alias-label-tertiary, #9ca3af); font-size: 11px; }
 .ftw-list-head input { margin: 0; }
+.ftw-list-head .ftw-sort-select { margin-left: auto; max-width: 92px; height: 22px; padding: 0 4px; font-size: 11px; }
+.ftw-empty .ftw-btn { margin-top: 8px; }
 .ftw-mini { border: 0; background: transparent; color: var(--dsw-alias-label-secondary, #6b7280); cursor: pointer; padding: 2px 4px; border-radius: 4px; font: inherit; }
 .ftw-mini:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,.05)); }
 .ftw-mini.is-on { color: var(--dsw-alias-brand-primary, #4f7cff); }
@@ -546,6 +548,7 @@ window.__ModuleLoader__.load({
       const [contextMenu, setContextMenu] = useState(null)
       const groupDragRef = useRef(null)
       const itemDragRef = useRef(null)
+      const searchInputRef = useRef(null)
       useEffect(() => {
         quoteTabMounts += 1
         syncQuotes()
@@ -610,6 +613,16 @@ window.__ModuleLoader__.load({
       const currentGroup = state.groups.find(group => group.id === groupId)
       const items = groupItems(state, groupId)
       const manualSort = state.sort === 'manual'
+      const displayItems = manualSort
+        ? items
+        : [...items].sort((left, right) => {
+            const leftValue = quotes[left.symbol]?.changePct
+            const rightValue = quotes[right.symbol]?.changePct
+            const leftRank = typeof leftValue === 'number' ? leftValue : -Infinity
+            const rightRank = typeof rightValue === 'number' ? rightValue : -Infinity
+            if (leftRank === rightRank) return 0
+            return (state.sort === 'change_desc' ? -1 : 1) * (leftRank - rightRank)
+          })
       const openGroupDialog = (mode, group) => {
         setGroupError('')
         setGroupDialog({ mode, groupId: group?.id, name: group?.name ?? '' })
@@ -920,6 +933,7 @@ window.__ModuleLoader__.load({
         h('div', { className: 'ftw-addrow' },
           h('input', {
             className: 'ftw-input',
+            ref: searchInputRef,
             placeholder: manualOpen ? '代码（手动添加）或名称搜索' : '代码或名称搜索（至少两个字）',
             value: symbol,
             onChange: event => setSymbol(event.target.value),
@@ -984,10 +998,26 @@ window.__ModuleLoader__.load({
               title: selected.length > 0 && items.every(item => selected.includes(item.symbol)) ? '取消全选' : '全选当前分组',
               onChange: toggleSelectAll,
             }),
-            h('span', null, selected.length > 0 ? `已选 ${selected.length} / ${items.length}` : `全选 · ${items.length} 只`)) : null,
+            h('span', null, selected.length > 0 ? `已选 ${selected.length} / ${items.length}` : `全选 · ${items.length} 只`),
+            h('select', {
+              className: 'ftw-select ftw-sort-select',
+              value: state.sort,
+              'aria-label': '排序方式',
+              title: '排序方式',
+              onChange: event => {
+                const next = cloneState()
+                next.sort = event.target.value
+                void saveState(next)
+              },
+            },
+              h('option', { value: 'manual' }, '手动排序'),
+              h('option', { value: 'change_desc' }, '涨幅降序'),
+              h('option', { value: 'change_asc' }, '涨幅升序'))) : null,
           items.length === 0
-            ? h('div', { className: 'ftw-empty' }, '该分组还没有标的')
-            : items.map(item => {
+            ? h('div', { className: 'ftw-empty' },
+              h('div', null, '该分组还没有标的'),
+              h('button', { type: 'button', className: 'ftw-btn', onClick: () => searchInputRef.current?.focus() }, '搜索添加'))
+            : displayItems.map(item => {
                 const inBar = barSelection(groupId, items).includes(item.symbol)
                 const key = `${item.groupId}:${item.symbol}`
                 const quote = quotes[item.symbol]
@@ -1083,7 +1113,7 @@ window.__ModuleLoader__.load({
             onClick: event => event.stopPropagation(),
           },
             h('button', { type: 'button', className: 'ftw-context-item', onClick: () => { copyCodes(contextMenu.symbols); setContextMenu(null) } }, '复制代码'),
-            contextMenu.symbols.length === 1 ? h(React.Fragment, null,
+            contextMenu.symbols.length === 1 && manualSort ? h(React.Fragment, null,
               h('button', { type: 'button', className: 'ftw-context-item', onClick: () => { void moveItemBy(contextMenu.symbol, -1) } }, '上移'),
               h('button', { type: 'button', className: 'ftw-context-item', onClick: () => { void moveItemBy(contextMenu.symbol, 1) } }, '下移'),
               h('button', { type: 'button', className: 'ftw-context-item', onClick: () => { void moveItemBy(contextMenu.symbol, 0, 'top') } }, '置顶'),
