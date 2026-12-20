@@ -36,6 +36,7 @@ window.__ModuleLoader__.load({
 .ftw-btn.is-active { border-color: var(--dsw-alias-brand-primary, #4f7cff); color: var(--dsw-alias-brand-primary, #4f7cff); }
 .ftw-select { border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.12)); background: var(--dsw-alias-bg-layer-2, transparent); color: var(--dsw-alias-label-primary, #1f2329); border-radius: 6px; padding: 3px 6px; font: inherit; max-width: 110px; }
 .ftw-input { border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.12)); background: var(--dsw-alias-bg-layer-2, transparent); color: var(--dsw-alias-label-primary, #1f2329); border-radius: 6px; padding: 4px 7px; font: inherit; min-width: 0; }
+.ftw-input::placeholder, .ftw-textarea::placeholder { color: var(--dsw-alias-label-tertiary, currentColor); opacity: 1; }
 .ftw-addrow { display: flex; gap: 6px; padding: 8px 0; }
 .ftw-addrow .ftw-input:first-child { flex: 1 1 90px; }
 .ftw-addrow .ftw-input:nth-child(2) { flex: 1 1 90px; }
