@@ -34,7 +34,7 @@ window.__ModuleLoader__.load({
      */
     const FALLBACK_TITLES = {
       '@dsh-ft/dsh-fft-plot': pick('FT 绘图', 'FT Plot'),
-      '@ftshare-lab/dsh-kline': pick('K 线', 'K-line'),
+      superkline: pick('K 线', 'K-line'),
     }
 
     /**

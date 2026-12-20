@@ -23,7 +23,7 @@ const require = createRequire(import.meta.url)
 
 /** Read kline's declared MCP tool names out of its `server.py`. */
 function klineToolNames() {
-  const serverPy = resolve(dirname(require.resolve('@ftshare-lab/dsh-kline/package.json')), 'server.py')
+  const serverPy = resolve(dirname(require.resolve('superkline/package.json')), 'server.py')
   const source = readFileSync(serverPy, 'utf8')
   return {
     serverPy,

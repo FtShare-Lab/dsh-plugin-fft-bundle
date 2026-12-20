@@ -28,7 +28,7 @@ const MIRRORED_ROWS = ['mcp-dsh-kline', 'dsh-kline-sidebar']
  *
  * Upstream builds kline's directory from `ctx.baseUrl` — the profile's
  * `cordis.yml` — which only reaches a top-level
- * `node_modules/@ftshare-lab/dsh-kline`. That is where a git or registry
+ * `node_modules/superkline`. That is where a git or registry
  * install hoists the package, but a tarball install nests it inside this
  * bundle, so the derived `cwd` does not exist and `spawn` fails with a bare
  * `ENOENT`. Our copy runs `scripts/kline-mcp.mjs` from this package's own
@@ -100,19 +100,19 @@ function findKlinePatch() {
   }
   try {
     const require = createRequire(import.meta.url)
-    candidates.push(resolve(dirname(require.resolve('@ftshare-lab/dsh-kline/package.json')), 'cordis.patch.yml'))
+    candidates.push(resolve(dirname(require.resolve('superkline/package.json')), 'cordis.patch.yml'))
   } catch {
     // Not installed in a place Node's resolver reaches; try the known layouts.
   }
   candidates.push(
-    resolve(root, 'node_modules/@ftshare-lab/dsh-kline/cordis.patch.yml'),
-    resolve(root, '../../../node_modules/@ftshare-lab/dsh-kline/cordis.patch.yml'),
+    resolve(root, 'node_modules/superkline/cordis.patch.yml'),
+    resolve(root, '../../../node_modules/superkline/cordis.patch.yml'),
     resolve(root, '../../../../dsh-ft/submodules/dsh_kline/cordis.patch.yml'),
   )
   const found = candidates.find(candidate => existsSync(candidate))
   assert.ok(
     found,
-    'cannot find @ftshare-lab/dsh-kline; install the workspace (pnpm install) or set DSH_KLINE_PACKAGE_ROOT to the package directory',
+    'cannot find superkline; install the workspace (pnpm install) or set DSH_KLINE_PACKAGE_ROOT to the package directory',
   )
   return found
 }

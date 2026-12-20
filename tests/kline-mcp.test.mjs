@@ -2,7 +2,7 @@
  * The shim that starts kline's MCP server has to find kline in both install
  * layouts, because the row's `cwd` cannot be layout-aware.
  *
- * A git or registry install hoists `@ftshare-lab/dsh-kline` to the profile's
+ * A git or registry install hoists `superkline` to the profile's
  * top-level `node_modules`; a tarball install nests it inside this bundle. The
  * row hands the shim this package's directory and the shim resolves kline from
  * there, so each layout below is built by hand — with a stub launcher that
@@ -46,7 +46,7 @@ function write(path, content) {
  */
 function writeKline(at) {
   write(join(at, 'package.json'), `${JSON.stringify({
-    name: '@ftshare-lab/dsh-kline',
+    name: 'superkline',
     version: '0.0.0-test',
     type: 'module',
     exports: { '.': './index.js', './package.json': './package.json' },
@@ -66,8 +66,8 @@ function layout(kind, withKline = true) {
   const bundle = join(base, 'node_modules', '@ft', 'dsh-fft-bundle')
   write(join(bundle, 'scripts', 'kline-mcp.mjs'), shimSource)
   const kline = kind === 'nested'
-    ? join(bundle, 'node_modules', '@ftshare-lab', 'dsh-kline')
-    : join(base, 'node_modules', '@ftshare-lab', 'dsh-kline')
+    ? join(bundle, 'node_modules', 'superkline')
+    : join(base, 'node_modules', 'superkline')
   if (withKline) writeKline(kline)
   return { bundle, kline }
 }
@@ -124,7 +124,7 @@ describe('kline-mcp shim', () => {
     const result = runShim(bundle)
     assert.equal(result.status, 1)
     assert.equal(result.stdout, '')
-    assert.match(result.stderr, /cannot resolve @ftshare-lab\/dsh-kline/)
+    assert.match(result.stderr, /cannot resolve superkline/)
     assert.match(result.stderr, /DSH_KLINE_PACKAGE_ROOT/)
   })
 

@@ -30,7 +30,7 @@
 | 金融模式（`ft-finance`）预设 | 新会话的默认工作方式：金融人设、行情与取数工具、出图技能 |
 | `@dsh-ft/dsh-fft-settings` | 设置页「金融终端」分区与 API Key 凭据 |
 | `@dsh-ft/dsh-fft-ftshare` | FTShare 数据面工具：行情、板块、资金流、财务等 |
-| `@ftshare-lab/dsh-kline` | K 线图表与侧栏，随依赖安装 |
+| `superkline` | K 线图表与侧栏，随依赖安装 |
 | `@dsh-ft/dsh-fft-plot` | 出图技能：把取数结果渲染成内联 SVG |
 | `@dsh-ft/dsh-fft-paper-trading` | 模拟盘：本地账本、下单、持仓与复盘 |
 

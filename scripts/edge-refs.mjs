@@ -69,7 +69,7 @@ export const REGISTRY_PINS = [
   { manifestPath: 'package.json', name: '@dsh-ft/dsh-fft-ftshare' },
   { manifestPath: 'package.json', name: '@dsh-ft/dsh-fft-plot' },
   { manifestPath: 'package.json', name: '@dsh-ft/dsh-fft-paper-trading' },
-  { manifestPath: 'package.json', name: '@ftshare-lab/dsh-kline' },
+  { manifestPath: 'package.json', name: 'superkline' },
 ]
 
 /**

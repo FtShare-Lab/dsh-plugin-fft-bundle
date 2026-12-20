@@ -59,7 +59,7 @@ function bundleDirIn(dir) {
 }
 
 /** The third-party plugin `--kline-dir` substitutes. */
-const KLINE = '@ftshare-lab/dsh-kline'
+const KLINE = 'superkline'
 
 /**
  * Patch files appended only by this artifact.
@@ -102,15 +102,19 @@ export const LOWER_BOUND = /^>=\d+\.\d+\.\d+$/u
  * committed lockfile. Lower bounds resolve through it, so the tarball carries
  * exactly what the tree was tested with instead of whatever npm serves today.
  * @param {string} name - package name.
+ * @param {string} [lockText] - lockfile contents; defaults to the repository lockfile.
  * @returns {string|undefined} the locked version, peer suffixes stripped.
  */
-export function lockedVersion(name) {
-  let lock
-  try { lock = readFileSync(join(repoRoot, 'pnpm-lock.yaml'), 'utf8') } catch { return undefined }
+export function lockedVersion(name, lockText) {
+  let lock = lockText
+  if (lock === undefined) {
+    try { lock = readFileSync(join(repoRoot, 'pnpm-lock.yaml'), 'utf8') } catch { return undefined }
+  }
   const lines = lock.split('\n')
-  const key = `'${name}':`
+  // pnpm quotes scoped names but leaves simple unscoped names (superkline) bare.
+  const keys = new Set([`'${name}':`, `${name}:`])
   for (let i = 0; i < lines.length; i += 1) {
-    if (lines[i].trim() !== key) continue
+    if (!keys.has(lines[i].trim())) continue
     for (let j = i + 1; j < Math.min(i + 4, lines.length); j += 1) {
       const m = /^\s+version:\s*(\S+)/u.exec(lines[j])
       if (m !== null) return m[1].replace(/\(.*$/u, '')
@@ -815,7 +819,7 @@ OPTIONS
                        (repository-relative); the public side uses
                        --out releases/github.
   --kline-dir <dir>    Directory of an already installed
-                       @ftshare-lab/dsh-kline. Skips the source lookup below.
+                       superkline. Skips the source lookup below.
   --plugin-dir <name>=<dir>
                        Take one external plugin from a local directory: a package
                        directory for a registry pin, or a sibling repository for
@@ -856,7 +860,7 @@ EXAMPLES
   pnpm pack:tarball v0.6.1                # a released version
   pnpm pack:tarball HEAD                  # the working commit, built artifacts included
   pnpm pack:tarball v0.6.1 --out releases/github
-  node scripts/pack-tarball.mjs v0.6.1 --kline-dir ~/.dsh/profiles/desktop/node_modules/@ftshare-lab/dsh-kline
+  node scripts/pack-tarball.mjs v0.6.1 --kline-dir ~/.dsh/profiles/desktop/node_modules/superkline
 
 NOTES
   Run pnpm build and commit lib/ before packing a ref, or the tarball carries

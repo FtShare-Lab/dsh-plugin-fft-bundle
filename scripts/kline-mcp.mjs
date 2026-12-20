@@ -5,9 +5,9 @@
  * The mirrored `mcp-dsh-kline` row in `cordis.patch.yml` cannot name kline's
  * directory: a `!!js` scalar sees only `ctx` and `process`, so a path can only
  * be built from `ctx.baseUrl` — the profile's `cordis.yml`. That reaches a
- * top-level `node_modules/@ftshare-lab/dsh-kline`, which is where a git or
+ * top-level `node_modules/superkline`, which is where a git or
  * registry install hoists it, but a tarball install inlines kline *inside this
- * package* (`<bundle>/node_modules/@ftshare-lab/dsh-kline`). `spawn` then fails
+ * package* (`<bundle>/node_modules/superkline`). `spawn` then fails
  * on the missing directory with a bare `ENOENT` that names the executable —
  * the one file that certainly exists — instead of the path that does not.
  *
@@ -34,7 +34,7 @@ import { fileURLToPath } from 'node:url'
 const LAUNCHER = 'scripts/run-dsh-kline.mjs'
 
 /** The package this file has to locate. */
-const PACKAGE = '@ftshare-lab/dsh-kline'
+const PACKAGE = 'superkline'
 
 /**
  * Report a failure the host can act on and stop.

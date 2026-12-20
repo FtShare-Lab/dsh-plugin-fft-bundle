@@ -11,7 +11,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  httpsUrl, patternToRegExp, pickRange, registryVersionOf, rewriteManifest, satisfiesRange, assertBundledRanges,
+  httpsUrl, patternToRegExp, pickRange, registryVersionOf, rewriteManifest, satisfiesRange, assertBundledRanges, lockedVersion,
 } from '../scripts/pack-tarball.mjs'
 
 const EDGE = 'git+ssh://git@github.com/FTShare-Lab/dsh-plugin-fft-bundle.git#path:packages/'
@@ -40,6 +40,30 @@ describe('registry ranges several plugins declare', () => {
       { name: '@deepseek-ai/schemastery', range: '>=3.18.2' },
       { name: '@deepseek-ai/schemastery', range: '>=3.18.4' },
     ]), '>=3.18.4')
+  })
+})
+
+describe('registry lower bounds resolved through the lockfile', () => {
+  const lock = [
+    'importers:',
+    '  .:',
+    '    dependencies:',
+    "      '@dsh-ft/dsh-fft-settings':",
+    '        specifier: \'>=0.8.3\'',
+    '        version: 0.8.3(@deepseek-ai/cordis@4.0.4)',
+    '      superkline:',
+    '        specifier: \'>=0.9.0\'',
+    '        version: 0.9.0',
+    '',
+  ].join('\n')
+
+  it('reads quoted scoped keys and bare unscoped keys', () => {
+    assert.equal(lockedVersion('@dsh-ft/dsh-fft-settings', lock), '0.8.3')
+    assert.equal(lockedVersion('superkline', lock), '0.9.0')
+  })
+
+  it('returns undefined when a dependency is absent', () => {
+    assert.equal(lockedVersion('@ftshare-lab/dsh-kline', lock), undefined)
   })
 })
 

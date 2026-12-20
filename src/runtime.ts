@@ -637,7 +637,7 @@ function klineRoot(baseUrl: string): string {
   const override = String(process.env.DSH_KLINE_PACKAGE_ROOT ?? '').trim()
   if (override !== '') return resolve(override)
   const require = createRequire(baseUrl)
-  return dirname(require.resolve('@ftshare-lab/dsh-kline/package.json'))
+  return dirname(require.resolve('superkline/package.json'))
 }
 
 /** Prepare the chart's own venv through its launcher, not a copied requirements list. */

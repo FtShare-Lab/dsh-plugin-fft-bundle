@@ -134,7 +134,7 @@ export interface WorkbenchHostLike {
 export const GLOBAL_ROW_TARGETS: readonly { id: string; name: string }[] = [
   { id: 'dsh-fft-settings', name: '@dsh-ft/dsh-fft-settings' },
   { id: 'dsh-fft-ftshare', name: '@dsh-ft/dsh-fft-ftshare' },
-  { id: 'dsh-kline-sidebar', name: '@ftshare-lab/dsh-kline' },
+  { id: 'dsh-kline-sidebar', name: 'superkline' },
   { id: 'ft-paper-trading', name: '@dsh-ft/dsh-fft-paper-trading' },
   { id: 'preset-ft-finance', name: '@deepseek-ai/dsh-agent-preset' },
   { id: 'finance-all-in-one', name: BUNDLE_NAME },
