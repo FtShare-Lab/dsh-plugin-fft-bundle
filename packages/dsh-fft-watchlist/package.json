@@ -59,10 +59,10 @@
       ]
     }
   },
-  "peerDependencies": {
-    "@deepseek-ai/dsh-tools": ">=0.2.0-rc.2"
-  },
   "devDependencies": {
     "@deepseek-ai/dsh-tools": "catalog:"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-tools": ">=0.2.0-rc.2"
   }
 }

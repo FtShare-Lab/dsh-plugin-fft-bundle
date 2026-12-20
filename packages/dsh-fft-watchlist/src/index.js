@@ -169,6 +169,9 @@ export function apply(ctx, config = {}) {
   if (typeof ctx.provide === 'function') {
     ctx.provide(WATCHLIST_SERVICE, createWatchlistService(store))
   }
+  // Bundle-internal package: ftshare/settings are installed and mounted by
+  // the root bundle. Do not add them as peer/dependencies until this package
+  // is released independently; keep the lookup optional for graceful fallback.
   const getData = () => {
     try {
       return typeof ctx.get === 'function' ? ctx.get('ftshareData') : ctx.ftshareData
