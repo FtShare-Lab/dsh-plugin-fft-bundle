@@ -40,8 +40,11 @@ window.__ModuleLoader__.load({
 .ftw-addrow { display: flex; gap: 6px; padding: 8px 0; }
 .ftw-addrow .ftw-input:first-child { flex: 1 1 90px; }
 .ftw-addrow .ftw-input:nth-child(2) { flex: 1 1 90px; }
-.ftw-groups { display: flex; gap: 6px; flex-wrap: wrap; padding: 8px 0 4px; }
-.ftw-chip { border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.12)); background: transparent; color: var(--dsw-alias-label-secondary, #6b7280); border-radius: 999px; padding: 3px 9px; font: inherit; cursor: pointer; }
+.ftw-groups { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; padding: 8px 0 4px; min-width: 0; }
+.ftw-group-chips { display: flex; align-items: center; gap: 6px; flex: 1 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.ftw-group-chips::-webkit-scrollbar { display: none; }
+.ftw-group-actions { display: flex; align-items: center; gap: 1px; flex: 0 0 auto; }
+.ftw-chip { flex: 0 0 auto; border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.12)); background: transparent; color: var(--dsw-alias-label-secondary, #6b7280); border-radius: 999px; padding: 3px 9px; font: inherit; cursor: pointer; }
 .ftw-chip.is-active { border-color: var(--dsw-alias-brand-primary, #4f7cff); color: var(--dsw-alias-brand-primary, #4f7cff); }
 .ftw-list { flex: 1 1 auto; min-height: 0; overflow: auto; padding-top: 4px; }
 .ftw-row { display: flex; align-items: center; gap: 6px; padding: 7px 4px; border-bottom: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,.06)); }
@@ -80,6 +83,15 @@ window.__ModuleLoader__.load({
 .ftw-settings-note { color: var(--dsw-alias-label-tertiary, #9ca3af); font-size: 11px; }
 .ftw-row-check { margin: 0; flex: 0 0 auto; }
 .ftw-drag-handle { flex: 0 0 auto; color: var(--dsw-alias-label-tertiary, #9ca3af); cursor: grab; user-select: none; font-size: 12px; line-height: 1; }
+.ftw-group-sort-row { display: flex; align-items: center; gap: 5px; min-height: 28px; }
+.ftw-group-sort-row .ftw-name { flex: 1 1 auto; }
+.ftw-context-backdrop { position: fixed; inset: 0; z-index: 9998; }
+.ftw-context-menu { position: fixed; z-index: 9999; min-width: 168px; max-height: 320px; overflow: auto; padding: 5px; border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.14)); border-radius: 8px; background: var(--dsw-alias-bg-layer-2, #fff); color: var(--dsw-alias-label-primary, #1f2329); box-shadow: 0 10px 30px rgba(0,0,0,.24); font-size: 12px; }
+.ftw-context-item { display: flex; align-items: center; gap: 6px; width: 100%; border: 0; border-radius: 5px; padding: 6px 8px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ftw-context-item:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,.05)); }
+.ftw-context-item.is-danger { color: var(--dsw-alias-state-error-primary, #e11d48); }
+.ftw-context-label { padding: 5px 8px 2px; color: var(--dsw-alias-label-tertiary, #9ca3af); font-size: 11px; }
+.ftw-context-sep { height: 1px; margin: 4px 2px; background: var(--dsw-alias-border-l1, rgba(0,0,0,.08)); }
 .ftw-batchbar { display: flex; align-items: center; gap: 8px; padding: 5px 2px; }
 .ftw-search-panel { display: flex; flex-direction: column; gap: 2px; padding: 2px 0 6px; }
 .ftw-search-result { display: flex; align-items: center; gap: 8px; width: 100%; border-radius: 5px; padding: 5px 6px; box-sizing: border-box; color: inherit; font: inherit; }
@@ -529,6 +541,9 @@ window.__ModuleLoader__.load({
       const [searchActiveIndex, setSearchActiveIndex] = useState(-1)
       const [dragOverKey, setDragOverKey] = useState(null)
       const [dragOverGroupId, setDragOverGroupId] = useState(null)
+      const [manualOpen, setManualOpen] = useState(false)
+      const [groupSortOpen, setGroupSortOpen] = useState(false)
+      const [contextMenu, setContextMenu] = useState(null)
       const groupDragRef = useRef(null)
       const itemDragRef = useRef(null)
       useEffect(() => {
@@ -630,6 +645,7 @@ window.__ModuleLoader__.load({
         setSearchActiveIndex(-1)
         setSearchError('')
         setSearchErrorDetail('')
+        setManualOpen(false)
         setBusy(false)
       }
       const add = () => addItem(symbol, name)
@@ -720,11 +736,23 @@ window.__ModuleLoader__.load({
         next.groups.splice(insertAt, 0, moved)
         await saveState(next)
       }
-      const moveSelected = async toGroupId => {
-        if (toGroupId === groupId || selected.length === 0) return
+      const moveGroup = async (id, direction) => {
+        const index = state.groups.findIndex(group => group.id === id)
+        const target = index + direction
+        if (index < 0 || target < 0 || target >= state.groups.length) return
+        const next = cloneState()
+        const groups = [...next.groups]
+        const moved = groups[index]
+        groups[index] = groups[target]
+        groups[target] = moved
+        next.groups = groups
+        await saveState(next)
+      }
+      const moveSymbolsToGroup = async (symbols, toGroupId) => {
+        if (toGroupId === groupId || symbols.length === 0) return
         const next = cloneState()
         let moved = 0
-        for (const itemSymbol of selected) {
+        for (const itemSymbol of symbols) {
           const index = next.items.findIndex(item => item.groupId === groupId && item.symbol === itemSymbol)
           if (index < 0) continue
           if (next.items.some(item => item.groupId === toGroupId && item.symbol === itemSymbol)) continue
@@ -733,8 +761,24 @@ window.__ModuleLoader__.load({
           moved += 1
         }
         if (moved === 0) return
-        setSelected([])
+        setSelected(prev => prev.filter(symbol => !symbols.includes(symbol)))
+        setContextMenu(null)
         await saveState(next)
+      }
+      const moveSelected = toGroupId => moveSymbolsToGroup(selected, toGroupId)
+      const removeSymbols = async symbols => {
+        if (symbols.length === 0) return
+        const removed = new Set(symbols)
+        const next = cloneState()
+        next.items = next.items.filter(item => !(item.groupId === groupId && removed.has(item.symbol)))
+        setSelected(prev => prev.filter(symbol => !removed.has(symbol)))
+        setContextMenu(null)
+        await saveState(next)
+      }
+      const copyCodes = symbols => {
+        try {
+          if (typeof navigator !== 'undefined' && navigator.clipboard) void navigator.clipboard.writeText(symbols.join('\n'))
+        } catch {}
       }
       const moveItemRelative = async (sourceSymbol, targetSymbol) => {
         if (sourceSymbol === targetSymbol) return
@@ -748,6 +792,20 @@ window.__ModuleLoader__.load({
         groupItems.splice(insertAt, 0, moved)
         let cursor = 0
         next.items = next.items.map(item => item.groupId === groupId ? groupItems[cursor++] : item)
+        await saveState(next)
+      }
+      const moveItemBy = async (itemSymbol, direction, edge) => {
+        const next = cloneState()
+        const groupItems = next.items.filter(item => item.groupId === groupId)
+        const index = groupItems.findIndex(item => item.symbol === itemSymbol)
+        if (index < 0) return
+        const target = edge === 'top' ? 0 : edge === 'bottom' ? groupItems.length - 1 : index + direction
+        if (target < 0 || target >= groupItems.length || target === index) return
+        const [moved] = groupItems.splice(index, 1)
+        groupItems.splice(target, 0, moved)
+        let cursor = 0
+        next.items = next.items.map(item => item.groupId === groupId ? groupItems[cursor++] : item)
+        setContextMenu(null)
         await saveState(next)
       }
       const deletingGroup = deleteGroupTarget === null
@@ -769,63 +827,72 @@ window.__ModuleLoader__.load({
           }, selected.length > 0 ? `批量研究 (${selected.length})` : '批量研究'),
           h('button', { type: 'button', className: 'ftw-btn', onClick: () => { void loadState(); void refreshQuotes(true) } }, '刷新')),
         h('div', { className: 'ftw-groups' },
-          state.groups.map(group => h('button', {
-            key: group.id,
-            type: 'button',
-            className: `ftw-chip${group.id === groupId ? ' is-active' : ''}${dragOverGroupId === group.id ? ' is-drop-target' : ''}`,
-            draggable: true,
-            title: '拖动排序分组',
-            onClick: () => { void selectGroup(group.id) },
-            onDragStart: event => {
-              groupDragRef.current = group.id
-              setDragOverGroupId(null)
-              event.dataTransfer.effectAllowed = 'move'
-              event.dataTransfer.setData('text/plain', group.id)
-            },
-            onDragEnd: () => {
-              groupDragRef.current = null
-              setDragOverGroupId(null)
-            },
-            onDragOver: event => {
-              if (groupDragRef.current === null) return
-              event.preventDefault()
-              if (groupDragRef.current !== group.id) setDragOverGroupId(group.id)
-            },
-            onDragLeave: event => {
-              if (event.currentTarget.contains(event.relatedTarget)) return
-              setDragOverGroupId(prev => prev === group.id ? null : prev)
-            },
-            onDrop: event => {
-              if (groupDragRef.current === null) return
-              event.preventDefault()
-              const sourceId = event.dataTransfer.getData('text/plain') || groupDragRef.current
-              groupDragRef.current = null
-              setDragOverGroupId(null)
-              if (sourceId) void reorderGroupTo(sourceId, group.id)
-            },
-          }, group.name)),
-          h('button', {
-            type: 'button',
-            className: 'ftw-mini',
-            title: '新建分组',
-            'aria-label': '新建分组',
-            onClick: () => openGroupDialog('create'),
-          }, '+'),
-          h('button', {
-            type: 'button',
-            className: 'ftw-mini',
-            title: '重命名当前分组',
-            'aria-label': '重命名当前分组',
-            onClick: () => openGroupDialog('rename', currentGroup),
-          }, '✎'),
-          h('button', {
-            type: 'button',
-            className: 'ftw-mini',
-            title: groupId === 'default' ? '默认分组不能删除' : '删除当前分组',
-            'aria-label': '删除当前分组',
-            disabled: groupId === 'default',
-            onClick: () => setDeleteGroupTarget(groupId),
-          }, '×')),
+          h('div', { className: 'ftw-group-chips' },
+            state.groups.map(group => h('button', {
+              key: group.id,
+              type: 'button',
+              className: `ftw-chip${group.id === groupId ? ' is-active' : ''}${dragOverGroupId === group.id ? ' is-drop-target' : ''}`,
+              draggable: true,
+              title: '拖动排序分组',
+              onClick: () => { void selectGroup(group.id) },
+              onDragStart: event => {
+                groupDragRef.current = group.id
+                setDragOverGroupId(null)
+                event.dataTransfer.effectAllowed = 'move'
+                event.dataTransfer.setData('text/plain', group.id)
+              },
+              onDragEnd: () => {
+                groupDragRef.current = null
+                setDragOverGroupId(null)
+              },
+              onDragOver: event => {
+                if (groupDragRef.current === null) return
+                event.preventDefault()
+                if (groupDragRef.current !== group.id) setDragOverGroupId(group.id)
+              },
+              onDragLeave: event => {
+                if (event.currentTarget.contains(event.relatedTarget)) return
+                setDragOverGroupId(prev => prev === group.id ? null : prev)
+              },
+              onDrop: event => {
+                if (groupDragRef.current === null) return
+                event.preventDefault()
+                const sourceId = event.dataTransfer.getData('text/plain') || groupDragRef.current
+                groupDragRef.current = null
+                setDragOverGroupId(null)
+                if (sourceId) void reorderGroupTo(sourceId, group.id)
+              },
+            }, group.name))),
+          h('div', { className: 'ftw-group-actions' },
+            h('button', {
+              type: 'button',
+              className: 'ftw-mini',
+              title: '新建分组',
+              'aria-label': '新建分组',
+              onClick: () => openGroupDialog('create'),
+            }, '+'),
+            h('button', {
+              type: 'button',
+              className: 'ftw-mini',
+              title: '重命名当前分组',
+              'aria-label': '重命名当前分组',
+              onClick: () => openGroupDialog('rename', currentGroup),
+            }, '✎'),
+            h('button', {
+              type: 'button',
+              className: 'ftw-mini',
+              title: '调整分组顺序',
+              'aria-label': '调整分组顺序',
+              onClick: () => setGroupSortOpen(true),
+            }, '⇅'),
+            h('button', {
+              type: 'button',
+              className: 'ftw-mini',
+              title: groupId === 'default' ? '默认分组不能删除' : '删除当前分组',
+              'aria-label': '删除当前分组',
+              disabled: groupId === 'default',
+              onClick: () => setDeleteGroupTarget(groupId),
+            }, '×'))),
         selected.length > 0 ? h('div', { className: 'ftw-batchbar' },
           h('span', { className: 'ftw-settings-note' }, `已选 ${selected.length}`),
           h('button', {
@@ -842,12 +909,18 @@ window.__ModuleLoader__.load({
             onChange: event => { if (event.target.value !== '') void moveSelected(event.target.value) },
           },
             h('option', { value: '' }, '移动到分组'),
-            state.groups.filter(group => group.id !== groupId).map(group => h('option', { key: group.id, value: group.id }, group.name)))) : null,
+            state.groups.filter(group => group.id !== groupId).map(group => h('option', { key: group.id, value: group.id }, group.name))),
+          h('button', {
+            type: 'button',
+            className: 'ftw-btn',
+            title: '移除所选标的',
+            onClick: () => { void removeSymbols(selected) },
+          }, '移除所选')) : null,
         quotesError === '' ? null : h('div', { className: 'ftw-settings-note', title: quotesErrorDetail }, quotesError),
         h('div', { className: 'ftw-addrow' },
           h('input', {
             className: 'ftw-input',
-            placeholder: '代码或名称搜索（至少两个字）',
+            placeholder: manualOpen ? '代码（手动添加）或名称搜索' : '代码或名称搜索（至少两个字）',
             value: symbol,
             onChange: event => setSymbol(event.target.value),
             onKeyDown: event => {
@@ -867,8 +940,17 @@ window.__ModuleLoader__.load({
               }
             },
           }),
-          h('input', { className: 'ftw-input', placeholder: '名称（手动添加可选）', value: name, onChange: event => setName(event.target.value) }),
-          h('button', { type: 'button', className: 'ftw-btn', disabled: busy || symbol.trim() === '', onClick: () => { void add() } }, '添加')),
+          h('button', {
+            type: 'button',
+            className: `ftw-btn${manualOpen ? ' is-active' : ''}`,
+            title: '手动输入代码和名称',
+            'aria-expanded': manualOpen,
+            onClick: () => setManualOpen(value => !value),
+          }, '手动')),
+        manualOpen ? h('div', { className: 'ftw-addrow ftw-manualrow' },
+          h('input', { className: 'ftw-input', placeholder: '名称（可选）', value: name, onChange: event => setName(event.target.value) }),
+          h('button', { type: 'button', className: 'ftw-btn', disabled: busy || symbol.trim() === '', onClick: () => { void add() } }, '添加'),
+          h('button', { type: 'button', className: 'ftw-mini', title: '收起手动添加', 'aria-label': '收起手动添加', onClick: () => setManualOpen(false) }, '×')) : null,
         searchBusy || searchError !== '' || searchResults.length > 0 || noSearchResults ? h('div', { className: 'ftw-search-panel' },
           searchBusy ? h('div', { className: 'ftw-settings-note' }, '搜索中…') : null,
           searchError === '' ? null : h('div', { className: 'ftw-settings-note', title: searchErrorDetail }, searchError),
@@ -913,6 +995,13 @@ window.__ModuleLoader__.load({
                 return h('div', {
                   key,
                   className: `ftw-row${dragOverKey === key ? ' is-drop-target' : ''}`,
+                  onContextMenu: event => {
+                    event.preventDefault()
+                    const symbols = selected.includes(item.symbol) ? selected : [item.symbol]
+                    const x = Math.max(8, Math.min(event.clientX, window.innerWidth - 210))
+                    const y = Math.max(8, Math.min(event.clientY, window.innerHeight - 280))
+                    setContextMenu({ x, y, symbol: item.symbol, symbols })
+                  },
                   onDragOver: event => {
                     if (!manualSort || itemDragRef.current === null) return
                     event.preventDefault()
@@ -981,6 +1070,56 @@ window.__ModuleLoader__.load({
                     h(Sparkle, { item }),
                     h('button', { type: 'button', className: 'ftw-mini', title: '移除', 'aria-label': `移除 ${item.name}`, onClick: () => { void remove(item) } }, '×')))
               })),
+        contextMenu === null ? null : h(React.Fragment, null,
+          h('div', {
+            className: 'ftw-context-backdrop',
+            onClick: () => setContextMenu(null),
+            onContextMenu: event => { event.preventDefault(); setContextMenu(null) },
+          }),
+          h('div', {
+            className: 'ftw-context-menu',
+            role: 'menu',
+            style: { left: `${contextMenu.x}px`, top: `${contextMenu.y}px` },
+            onClick: event => event.stopPropagation(),
+          },
+            h('button', { type: 'button', className: 'ftw-context-item', onClick: () => { copyCodes(contextMenu.symbols); setContextMenu(null) } }, '复制代码'),
+            contextMenu.symbols.length === 1 ? h(React.Fragment, null,
+              h('button', { type: 'button', className: 'ftw-context-item', onClick: () => { void moveItemBy(contextMenu.symbol, -1) } }, '上移'),
+              h('button', { type: 'button', className: 'ftw-context-item', onClick: () => { void moveItemBy(contextMenu.symbol, 1) } }, '下移'),
+              h('button', { type: 'button', className: 'ftw-context-item', onClick: () => { void moveItemBy(contextMenu.symbol, 0, 'top') } }, '置顶'),
+              h('button', { type: 'button', className: 'ftw-context-item', onClick: () => { void moveItemBy(contextMenu.symbol, 0, 'bottom') } }, '置底')) : null,
+            h('div', { className: 'ftw-context-sep' }),
+            h('div', { className: 'ftw-context-label' }, contextMenu.symbols.length > 1 ? `移动所选 ${contextMenu.symbols.length} 只` : '移动到分组'),
+            state.groups.filter(group => group.id !== groupId).map(group => h('button', {
+              key: group.id,
+              type: 'button',
+              className: 'ftw-context-item',
+              onClick: () => { void moveSymbolsToGroup(contextMenu.symbols, group.id) },
+            }, group.name)),
+            state.groups.some(group => group.id !== groupId) ? null : h('div', { className: 'ftw-context-label' }, '没有其他分组'),
+            h('div', { className: 'ftw-context-sep' }),
+            h('button', {
+              type: 'button',
+              className: 'ftw-context-item is-danger',
+              onClick: () => { void removeSymbols(contextMenu.symbols) },
+            }, contextMenu.symbols.length > 1 ? `移除所选 (${contextMenu.symbols.length})` : '移除'))),
+        groupSortOpen ? h('div', {
+          className: 'ftw-modal-backdrop',
+          onClick: () => setGroupSortOpen(false),
+        }, h('div', {
+          className: 'ftw-modal',
+          role: 'dialog',
+          'aria-modal': 'true',
+          'aria-label': '分组排序',
+          onClick: event => event.stopPropagation(),
+        },
+          h('div', { className: 'ftw-modal-head' },
+            h('span', null, '分组排序'),
+            h('button', { type: 'button', className: 'ftw-btn ftw-modal-close', onClick: () => setGroupSortOpen(false), 'aria-label': '关闭' }, '×')),
+          state.groups.map((group, index) => h('div', { key: group.id, className: 'ftw-group-sort-row' },
+            h('span', { className: 'ftw-name' }, group.name),
+            h('button', { type: 'button', className: 'ftw-mini', title: '上移', 'aria-label': `上移 ${group.name}`, disabled: index === 0, onClick: () => { void moveGroup(group.id, -1) } }, '↑'),
+            h('button', { type: 'button', className: 'ftw-mini', title: '下移', 'aria-label': `下移 ${group.name}`, disabled: index === state.groups.length - 1, onClick: () => { void moveGroup(group.id, 1) } }, '↓'))))) : null,
         groupDialog === null ? null : h('div', {
           className: 'ftw-modal-backdrop',
           onClick: closeGroupDialog,
