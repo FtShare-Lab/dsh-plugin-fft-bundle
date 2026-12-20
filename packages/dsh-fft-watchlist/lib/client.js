@@ -46,9 +46,17 @@ window.__ModuleLoader__.load({
 .ftw-list { flex: 1 1 auto; min-height: 0; overflow: auto; padding-top: 4px; }
 .ftw-row { display: flex; align-items: center; gap: 6px; padding: 7px 4px; border-bottom: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,.06)); }
 .ftw-row-main { flex: 1 1 auto; min-width: 0; }
+.ftw-row-quote { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; flex: 0 0 auto; min-width: 54px; }
+.ftw-row-price { font-size: 12px; font-weight: 600; white-space: nowrap; }
+.ftw-row-quote .ftw-change { margin-left: 0; }
+.ftw-quote-status { margin-left: 4px; color: var(--dsw-alias-label-tertiary, #9ca3af); font-size: 10px; }
 .ftw-name { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ftw-code { color: var(--dsw-alias-label-tertiary, #9ca3af); font-size: 11px; margin-top: 1px; }
 .ftw-row-actions { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
+.ftw-row.is-drop-target { box-shadow: inset 0 2px 0 var(--dsw-alias-brand-primary, #4f7cff); }
+.ftw-chip.is-drop-target { box-shadow: inset 0 2px 0 var(--dsw-alias-brand-primary, #4f7cff); }
+.ftw-list-head { display: flex; align-items: center; gap: 6px; padding: 4px 4px 2px; color: var(--dsw-alias-label-tertiary, #9ca3af); font-size: 11px; }
+.ftw-list-head input { margin: 0; }
 .ftw-mini { border: 0; background: transparent; color: var(--dsw-alias-label-secondary, #6b7280); cursor: pointer; padding: 2px 4px; border-radius: 4px; font: inherit; }
 .ftw-mini:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,.05)); }
 .ftw-mini.is-on { color: var(--dsw-alias-brand-primary, #4f7cff); }
@@ -78,6 +86,7 @@ window.__ModuleLoader__.load({
 .ftw-search-result .ftw-name { flex: 1 1 auto; min-width: 0; }
 .ftw-search-result .ftw-code { flex: 0 0 auto; }
 .ftw-search-result.is-added { opacity: .55; }
+.ftw-search-result.is-active { background: var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,.04)); }
 .ftw-search-add { flex: 0 0 auto; min-width: 20px; font-size: 15px; line-height: 1; }
 .ftw-batchbar .ftw-select { max-width: 140px; }
 .ftw-mini:disabled { opacity: .3; cursor: default; }
@@ -251,6 +260,18 @@ window.__ModuleLoader__.load({
     function formatChange(changePct) {
       if (typeof changePct !== 'number' || !Number.isFinite(changePct)) return '—'
       return `${changePct > 0 ? '+' : ''}${changePct.toFixed(2)}%`
+    }
+
+    function formatPrice(price) {
+      if (typeof price !== 'number' || !Number.isFinite(price)) return '—'
+      return price.toLocaleString('zh-CN', { maximumFractionDigits: 3 })
+    }
+
+    function quoteStatusText(quote, error) {
+      if (quote?.daily) return '日线'
+      if (quote === undefined) return error === '' ? '' : '未更新'
+      if (quote.stale || error !== '') return '上次'
+      return ''
     }
 
     function changeTone(changePct) {
@@ -505,6 +526,9 @@ window.__ModuleLoader__.load({
       const [searchBusy, setSearchBusy] = useState(false)
       const [searchError, setSearchError] = useState('')
       const [searchErrorDetail, setSearchErrorDetail] = useState('')
+      const [searchActiveIndex, setSearchActiveIndex] = useState(-1)
+      const [dragOverKey, setDragOverKey] = useState(null)
+      const [dragOverGroupId, setDragOverGroupId] = useState(null)
       const groupDragRef = useRef(null)
       const itemDragRef = useRef(null)
       useEffect(() => {
@@ -522,6 +546,7 @@ window.__ModuleLoader__.load({
           setSearchBusy(false)
           setSearchError('')
           setSearchErrorDetail('')
+          setSearchActiveIndex(-1)
           return
         }
         let cancelled = false
@@ -535,17 +560,21 @@ window.__ModuleLoader__.load({
             })
             if (cancelled) return
             if (body.ok) {
-              setSearchResults(body.results ?? [])
+              const results = body.results ?? []
+              setSearchResults(results)
+              setSearchActiveIndex(results.length === 1 ? 0 : -1)
               setSearchError('')
               setSearchErrorDetail('')
             } else {
               setSearchResults([])
+              setSearchActiveIndex(-1)
               setSearchError('搜索失败')
               setSearchErrorDetail(body.message ?? body.error ?? '')
             }
           } catch (error) {
             if (cancelled) return
             setSearchResults([])
+            setSearchActiveIndex(-1)
             setSearchError('搜索失败')
             setSearchErrorDetail(error instanceof Error ? error.message : String(error))
           } finally {
@@ -598,6 +627,7 @@ window.__ModuleLoader__.load({
         setSymbol('')
         setName('')
         setSearchResults([])
+        setSearchActiveIndex(-1)
         setSearchError('')
         setSearchErrorDetail('')
         setBusy(false)
@@ -616,6 +646,19 @@ window.__ModuleLoader__.load({
         setBusy(true)
         await saveState(next)
         setSearchError(''); setSearchErrorDetail(''); setBusy(false)
+      }
+      const clearSearch = () => {
+        setSymbol('')
+        setName('')
+        setSearchResults([])
+        setSearchActiveIndex(-1)
+        setSearchBusy(false)
+        setSearchError('')
+        setSearchErrorDetail('')
+      }
+      const toggleSelectAll = () => {
+        const allSelected = items.length > 0 && items.every(item => selected.includes(item.symbol))
+        setSelected(allSelected ? [] : items.map(item => item.symbol))
       }
       const remove = async item => {
         setSelected(prev => prev.filter(symbol => symbol !== item.symbol))
@@ -710,6 +753,7 @@ window.__ModuleLoader__.load({
       const deletingGroup = deleteGroupTarget === null
         ? undefined
         : state.groups.find(group => group.id === deleteGroupTarget)
+      const noSearchResults = !searchBusy && searchError === '' && symbol.trim().length >= 2 && searchResults.length === 0
       return h('div', { className: 'ftw-tab' },
         h('div', { className: 'ftw-toolbar' },
           h('span', { className: 'ftw-title' }, '自选'),
@@ -728,21 +772,35 @@ window.__ModuleLoader__.load({
           state.groups.map(group => h('button', {
             key: group.id,
             type: 'button',
-            className: `ftw-chip${group.id === groupId ? ' is-active' : ''}`,
+            className: `ftw-chip${group.id === groupId ? ' is-active' : ''}${dragOverGroupId === group.id ? ' is-drop-target' : ''}`,
             draggable: true,
             title: '拖动排序分组',
             onClick: () => { void selectGroup(group.id) },
             onDragStart: event => {
               groupDragRef.current = group.id
+              setDragOverGroupId(null)
               event.dataTransfer.effectAllowed = 'move'
               event.dataTransfer.setData('text/plain', group.id)
             },
-            onDragEnd: () => { groupDragRef.current = null },
-            onDragOver: event => { event.preventDefault() },
+            onDragEnd: () => {
+              groupDragRef.current = null
+              setDragOverGroupId(null)
+            },
+            onDragOver: event => {
+              if (groupDragRef.current === null) return
+              event.preventDefault()
+              if (groupDragRef.current !== group.id) setDragOverGroupId(group.id)
+            },
+            onDragLeave: event => {
+              if (event.currentTarget.contains(event.relatedTarget)) return
+              setDragOverGroupId(prev => prev === group.id ? null : prev)
+            },
             onDrop: event => {
+              if (groupDragRef.current === null) return
               event.preventDefault()
               const sourceId = event.dataTransfer.getData('text/plain') || groupDragRef.current
               groupDragRef.current = null
+              setDragOverGroupId(null)
               if (sourceId) void reorderGroupTo(sourceId, group.id)
             },
           }, group.name)),
@@ -770,6 +828,13 @@ window.__ModuleLoader__.load({
           }, '×')),
         selected.length > 0 ? h('div', { className: 'ftw-batchbar' },
           h('span', { className: 'ftw-settings-note' }, `已选 ${selected.length}`),
+          h('button', {
+            type: 'button',
+            className: 'ftw-mini',
+            title: '取消选择',
+            'aria-label': '取消选择',
+            onClick: () => setSelected([]),
+          }, '×'),
           h('select', {
             className: 'ftw-select',
             value: '',
@@ -786,21 +851,35 @@ window.__ModuleLoader__.load({
             value: symbol,
             onChange: event => setSymbol(event.target.value),
             onKeyDown: event => {
-              if (event.key !== 'Enter') return
-              if (searchResults.length === 1) void addSearchHit(searchResults[0])
+              if (event.key === 'ArrowDown' && searchResults.length > 0) {
+                event.preventDefault()
+                setSearchActiveIndex(prev => prev < 0 ? 0 : (prev + 1) % searchResults.length)
+              } else if (event.key === 'ArrowUp' && searchResults.length > 0) {
+                event.preventDefault()
+                setSearchActiveIndex(prev => prev < 0 ? searchResults.length - 1 : (prev - 1 + searchResults.length) % searchResults.length)
+              } else if (event.key === 'Enter') {
+                event.preventDefault()
+                const result = searchResults[searchActiveIndex] ?? (searchResults.length === 1 ? searchResults[0] : undefined)
+                if (result) void addSearchHit(result)
+              } else if (event.key === 'Escape') {
+                event.preventDefault()
+                clearSearch()
+              }
             },
           }),
           h('input', { className: 'ftw-input', placeholder: '名称（手动添加可选）', value: name, onChange: event => setName(event.target.value) }),
           h('button', { type: 'button', className: 'ftw-btn', disabled: busy || symbol.trim() === '', onClick: () => { void add() } }, '添加')),
-        searchBusy || searchError !== '' || searchResults.length > 0 ? h('div', { className: 'ftw-search-panel' },
+        searchBusy || searchError !== '' || searchResults.length > 0 || noSearchResults ? h('div', { className: 'ftw-search-panel' },
           searchBusy ? h('div', { className: 'ftw-settings-note' }, '搜索中…') : null,
           searchError === '' ? null : h('div', { className: 'ftw-settings-note', title: searchErrorDetail }, searchError),
-          searchResults.map(result => {
+          noSearchResults ? h('div', { className: 'ftw-settings-note' }, '没有匹配结果，可尝试代码、名称或拼音，或使用手动添加') : null,
+          searchResults.map((result, index) => {
             const added = items.some(item => item.symbol.toUpperCase() === result.symbol.toUpperCase())
             return h('div', {
               key: result.symbol,
-              className: `ftw-search-result${added ? ' is-added' : ''}`,
+              className: `ftw-search-result${added ? ' is-added' : ''}${searchActiveIndex === index ? ' is-active' : ''}`,
               title: added ? '已在当前分组' : result.name,
+              onMouseEnter: () => setSearchActiveIndex(index),
             },
               h('span', { className: 'ftw-name' }, result.name),
               h('span', { className: 'ftw-code' }, result.symbol),
@@ -815,20 +894,40 @@ window.__ModuleLoader__.load({
           })) : null,
         error === '' ? null : h('div', { className: 'ftw-error' }, error),
         h('div', { className: 'ftw-list' },
+          items.length > 0 ? h('div', { className: 'ftw-list-head' },
+            h('input', {
+              type: 'checkbox',
+              checked: selected.length > 0 && items.every(item => selected.includes(item.symbol)),
+              'aria-label': selected.length > 0 && items.every(item => selected.includes(item.symbol)) ? '取消全选当前分组' : '全选当前分组',
+              title: selected.length > 0 && items.every(item => selected.includes(item.symbol)) ? '取消全选' : '全选当前分组',
+              onChange: toggleSelectAll,
+            }),
+            h('span', null, selected.length > 0 ? `已选 ${selected.length} / ${items.length}` : `全选 · ${items.length} 只`)) : null,
           items.length === 0
             ? h('div', { className: 'ftw-empty' }, '该分组还没有标的')
             : items.map(item => {
                 const inBar = barSelection(groupId, items).includes(item.symbol)
                 const key = `${item.groupId}:${item.symbol}`
+                const quote = quotes[item.symbol]
+                const statusText = quoteStatusText(quote, quotesError)
                 return h('div', {
                   key,
-                  className: 'ftw-row',
-                  onDragOver: event => { if (manualSort) event.preventDefault() },
+                  className: `ftw-row${dragOverKey === key ? ' is-drop-target' : ''}`,
+                  onDragOver: event => {
+                    if (!manualSort || itemDragRef.current === null) return
+                    event.preventDefault()
+                    if (itemDragRef.current !== item.symbol) setDragOverKey(key)
+                  },
+                  onDragLeave: event => {
+                    if (event.currentTarget.contains(event.relatedTarget)) return
+                    setDragOverKey(prev => prev === key ? null : prev)
+                  },
                   onDrop: event => {
-                    if (!manualSort) return
+                    if (!manualSort || itemDragRef.current === null) return
                     event.preventDefault()
                     const sourceSymbol = event.dataTransfer.getData('text/plain') || itemDragRef.current
                     itemDragRef.current = null
+                    setDragOverKey(null)
                     if (sourceSymbol && sourceSymbol !== item.symbol) void moveItemRelative(sourceSymbol, item.symbol)
                   },
                 },
@@ -839,10 +938,14 @@ window.__ModuleLoader__.load({
                     'aria-label': `拖动排序 ${item.name}`,
                     onDragStart: event => {
                       itemDragRef.current = item.symbol
+                      setDragOverKey(null)
                       event.dataTransfer.effectAllowed = 'move'
                       event.dataTransfer.setData('text/plain', item.symbol)
                     },
-                    onDragEnd: () => { itemDragRef.current = null },
+                    onDragEnd: () => {
+                      itemDragRef.current = null
+                      setDragOverKey(null)
+                    },
                   }, '⠿') : null,
                   h('input', {
                     type: 'checkbox',
@@ -854,9 +957,18 @@ window.__ModuleLoader__.load({
                       : prev.filter(symbol => symbol !== item.symbol)),
                   }),
                   h('div', { className: 'ftw-row-main' },
-                    h('div', { className: 'ftw-name' }, item.name,
-                      h('span', { className: `ftw-change ${changeTone(quotes[item.symbol]?.changePct)}` }, formatChange(quotes[item.symbol]?.changePct))),
-                    h('div', { className: 'ftw-code' }, item.symbol)),
+                    h('div', { className: 'ftw-name' }, item.name),
+                    h('div', { className: 'ftw-code' }, item.symbol,
+                      statusText === '' ? null : h('span', {
+                        className: 'ftw-quote-status',
+                        title: quote?.asOf ? `${quote.daily ? '日线' : '行情'} ${formatQuoteTime(quote.asOf)}` : quotesErrorDetail || quotesError,
+                      }, statusText))),
+                  h('div', { className: 'ftw-row-quote' },
+                    h('div', { className: 'ftw-row-price' }, formatPrice(quote?.price)),
+                    h('div', {
+                      className: `ftw-change ${changeTone(quote?.changePct)}`,
+                      title: quote?.daily ? `日线 ${formatQuoteTime(quote.asOf)}` : quote?.asOf ? `行情时间 ${formatQuoteTime(quote.asOf)}` : quotesErrorDetail || quotesError,
+                    }, formatChange(quote?.changePct))),
                   h('div', { className: 'ftw-row-actions' },
                     h('button', {
                       type: 'button',
