@@ -4,6 +4,29 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循
 [SemVer](https://semver.org/lang/zh-CN/)。
 
+## [1.5.1] - 2026-12-20
+
+K 线依赖迁到上游更名后的 `superkline`，金融工作台在 DSH 0.3 上可加载新版 K 线。
+
+### Changed
+
+- K 线依赖由 `@ftshare-lab/dsh-kline` 改为 `superkline >=0.9.0`，挂载配置、运行环境定位、页面标题映射与打包校验统一使用新包名。
+- `@dsh-ft/dsh-fft-settings` 下界抬到 `>=0.8.3`，`@dsh-ft/dsh-fft-paper-trading` 下界抬到 `>=0.13.1`。
+- MCP 行同步透传上游新增的 `DSH_KLINE_STATE_DIR`。
+
+### Fixed
+
+- 修复在 DSH 0.3 上 K 线无法加载的问题。
+
+### Components
+
+- `@dsh-ft/dsh-fft-settings`：0.8.2 → 0.8.3
+- `@dsh-ft/dsh-fft-paper-trading`：0.13.0 → 0.13.1
+- `superkline`：0.9.0（由 `@ftshare-lab/dsh-kline` 0.6.11 更名迁移）
+- `@dsh-ft/dsh-fft-ftshare`：0.4.10（不变）
+- `@dsh-ft/dsh-fft-gallery`：0.1.6（不变）
+- `@dsh-ft/dsh-fft-plot`：0.2.0（不变）
+
 ## [1.5.0] - 2026-12-15
 
 欢迎页按缺少的 Key 或运行环境给出下一步；金融模式补齐插件市场与文档工具；依赖下界抬到已发布的底座、模拟盘与画廊版本。
@@ -553,3 +576,4 @@ K 线改由上游 `0.6.11` 提供，FT 定制构建退场；本次只更新装�
 [1.3.2]: https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/compare/v1.3.1...v1.3.2
 [1.4.0]: https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/compare/v1.3.2...v1.4.0
 [1.5.0]: https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/compare/v1.4.1...v1.5.0
+[1.5.1]: https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/compare/v1.5.0...v1.5.1
