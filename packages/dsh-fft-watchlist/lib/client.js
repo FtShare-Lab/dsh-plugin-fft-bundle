@@ -501,11 +501,11 @@ window.__ModuleLoader__.load({
           className: 'ftw-bar',
           role: 'button',
           tabIndex: 0,
-          title: '打开自选',
+          title: '打开自选行情',
           onClick: () => openWatchlistTab(),
           onKeyDown: event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openWatchlistTab() } },
         },
-          h('span', { className: 'ftw-bar-label', title: '打开自选', 'aria-label': '打开自选' }, '★'),
+          h('span', { className: 'ftw-bar-label', title: '打开自选行情' }, '自选行情'),
           h('span', { className: error === '' ? 'ftw-bar-time' : 'ftw-error' }, error === '' ? '加载中…' : error))
       }
       const groupId = state.groups.some(group => group.id === state.activeGroupId) ? state.activeGroupId : 'default'
@@ -527,12 +527,12 @@ window.__ModuleLoader__.load({
         className: 'ftw-bar',
         role: 'button',
         tabIndex: 0,
-        title: barEmpty ? `打开自选：${emptyText === '' ? '去添加' : emptyText}` : '打开自选',
-        'aria-label': barEmpty ? `打开自选，${emptyText === '' ? '去添加' : emptyText}` : '打开自选',
+        title: barEmpty ? `打开自选行情：${emptyText === '' ? '去添加' : emptyText}` : '打开自选行情',
+        'aria-label': barEmpty ? `打开自选行情，${emptyText === '' ? '去添加' : emptyText}` : '打开自选行情',
         onClick: openBar,
         onKeyDown: event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openBar() } },
       },
-        h('span', { className: 'ftw-bar-label', title: '打开自选', 'aria-label': '打开自选' }, '★'),
+        h('span', { className: 'ftw-bar-label', title: '打开自选行情' }, '自选行情'),
         barEmpty
           ? h('span', { className: 'ftw-bar-empty' },
               emptyText === '' ? null : h('span', null, emptyText),
@@ -1310,10 +1310,26 @@ window.__ModuleLoader__.load({
         error === '' ? null : h('div', { className: 'ftw-error' }, error))
     }
 
-    function StarGlyph({ size }) {
+    function WatchlistGlyph({ size, active = false, className }) {
       const edge = Number(size) > 0 ? Number(size) : 16
-      return h('svg', { width: edge, height: edge, viewBox: '0 0 16 16', 'aria-hidden': 'true', fill: 'none', stroke: 'currentColor', strokeWidth: 1.2 },
-        h('path', { d: 'M8 1.5 9.7 6.3 14.5 8 9.7 9.7 8 14.5 6.3 9.7 1.5 8 6.3 6.3Z' }))
+      return h('svg', {
+        width: edge,
+        height: edge,
+        viewBox: '0 0 24 24',
+        className,
+        'aria-hidden': 'true',
+        fill: 'none',
+        stroke: 'currentColor',
+        strokeWidth: active ? 1.8 : 1.7,
+        strokeLinecap: 'round',
+        strokeLinejoin: 'round',
+      },
+        h('path', { d: 'M6.4 3.5H17.6C18.72 3.5 19.4 4.18 19.4 5.3V20.1C19.4 20.88 18.55 21.3 17.98 20.86L12 17.55L6.02 20.86C5.45 21.3 4.6 20.88 4.6 20.1V5.3C4.6 4.18 5.28 3.5 6.4 3.5Z' }),
+        h('g', { fill: 'currentColor', stroke: 'none' },
+          h('path', { d: 'M9.35 7.9V14.3', stroke: 'currentColor', strokeWidth: 1.2, strokeLinecap: 'round' }),
+          h('rect', { x: 8.05, y: 9.25, width: 2.6, height: 2.85, rx: 0.45, fill: 'none', stroke: 'currentColor', strokeWidth: 1.15 }),
+          h('path', { d: 'M14.65 6.7V15.0', stroke: 'currentColor', strokeWidth: 1.2, strokeLinecap: 'round' }),
+          h('rect', { x: 13.35, y: 8.15, width: 2.6, height: 4.8, rx: 0.45 })))
     }
 
     function apply(ctx) {
@@ -1328,7 +1344,7 @@ window.__ModuleLoader__.load({
           kind: KIND,
           keepMounted: true,
           title: () => '自选',
-          guide: [{ id: 'watchlist', order: 100, title: () => '自选', description: () => '自选分组与行情' }],
+          guide: [{ id: 'watchlist', order: 100, title: () => '自选', description: () => '自选分组与行情', icon: WatchlistGlyph }],
         }), 'dsh-fft-watchlist: tab type')
         scope.effect(() => ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register(
           { name: 'sidebar.right.pane.tab', key: TAB_ID },
@@ -1354,7 +1370,7 @@ window.__ModuleLoader__.load({
       ctx.slots.inject('settings.section.icon', () => ctx.slots.register({
         name: 'settings.section.icon',
         id: 'ft-watchlist',
-      }, StarGlyph))
+      }, WatchlistGlyph))
       ctx.slots.inject('shell.overlay', () => ctx.slots.register({
         name: 'shell.overlay',
         id: 'ft-watchlist-ai-dialog',
