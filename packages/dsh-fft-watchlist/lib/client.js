@@ -74,10 +74,11 @@ window.__ModuleLoader__.load({
 .ftw-drag-handle { flex: 0 0 auto; color: var(--dsw-alias-label-tertiary, #9ca3af); cursor: grab; user-select: none; font-size: 12px; line-height: 1; }
 .ftw-batchbar { display: flex; align-items: center; gap: 8px; padding: 5px 2px; }
 .ftw-search-panel { display: flex; flex-direction: column; gap: 2px; padding: 2px 0 6px; }
-.ftw-search-result { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; border: 0; border-radius: 5px; padding: 5px 6px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.ftw-search-result:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,.04)); }
-.ftw-search-result input { margin: 0; flex: 0 0 auto; }
-.ftw-search-actions { display: flex; justify-content: flex-end; padding: 2px 0; }
+.ftw-search-result { display: flex; align-items: center; gap: 8px; width: 100%; border-radius: 5px; padding: 5px 6px; box-sizing: border-box; color: inherit; font: inherit; }
+.ftw-search-result .ftw-name { flex: 1 1 auto; min-width: 0; }
+.ftw-search-result .ftw-code { flex: 0 0 auto; }
+.ftw-search-result.is-added { opacity: .55; }
+.ftw-search-add { flex: 0 0 auto; min-width: 20px; font-size: 15px; line-height: 1; }
 .ftw-batchbar .ftw-select { max-width: 140px; }
 .ftw-mini:disabled { opacity: .3; cursor: default; }
 .ftw-modal .ftw-input { width: 100%; box-sizing: border-box; }
@@ -504,7 +505,6 @@ window.__ModuleLoader__.load({
       const [searchBusy, setSearchBusy] = useState(false)
       const [searchError, setSearchError] = useState('')
       const [searchErrorDetail, setSearchErrorDetail] = useState('')
-      const [searchSelected, setSearchSelected] = useState([])
       const groupDragRef = useRef(null)
       const itemDragRef = useRef(null)
       useEffect(() => {
@@ -517,7 +517,6 @@ window.__ModuleLoader__.load({
       }, [])
       useEffect(() => {
         const query = symbol.trim()
-        setSearchSelected([])
         if (query.length < 2) {
           setSearchResults([])
           setSearchBusy(false)
@@ -604,25 +603,18 @@ window.__ModuleLoader__.load({
         setBusy(false)
       }
       const add = () => addItem(symbol, name)
-      const addSearchResults = async () => {
-        if (busy || searchSelected.length === 0) return
+      const addSearchHit = async result => {
+        if (busy) return
+        if (items.some(item => item.symbol.toUpperCase() === result.symbol.toUpperCase())) return
         const next = cloneState()
-        let added = 0
-        for (const result of searchResults) {
-          if (!searchSelected.includes(result.symbol)) continue
-          if (next.items.some(item => item.groupId === groupId && item.symbol.toUpperCase() === result.symbol.toUpperCase())) continue
-          if (next.items.length >= 200) break
-          next.items.push({ symbol: result.symbol.toUpperCase(), name: result.name || result.symbol, groupId })
-          added += 1
-        }
-        if (added === 0) {
-          setSearchError('所选标的已在当前分组或达到上限')
+        if (next.items.length >= 200) {
+          setSearchError('自选已达到 200 条上限')
           setSearchErrorDetail('')
           return
         }
+        next.items.push({ symbol: result.symbol.toUpperCase(), name: result.name || result.symbol, groupId })
         setBusy(true)
         await saveState(next)
-        setSymbol(''); setName(''); setSearchResults([]); setSearchSelected([])
         setSearchError(''); setSearchErrorDetail(''); setBusy(false)
       }
       const remove = async item => {
@@ -788,28 +780,39 @@ window.__ModuleLoader__.load({
             state.groups.filter(group => group.id !== groupId).map(group => h('option', { key: group.id, value: group.id }, group.name)))) : null,
         quotesError === '' ? null : h('div', { className: 'ftw-settings-note', title: quotesErrorDetail }, quotesError),
         h('div', { className: 'ftw-addrow' },
-          h('input', { className: 'ftw-input', placeholder: '代码或名称搜索（至少两个字）', value: symbol, onChange: event => setSymbol(event.target.value), onKeyDown: event => { if (event.key === 'Enter') void add() } }),
-          h('input', { className: 'ftw-input', placeholder: '名称（可选）', value: name, onChange: event => setName(event.target.value), onKeyDown: event => { if (event.key === 'Enter') void add() } }),
+          h('input', {
+            className: 'ftw-input',
+            placeholder: '代码或名称搜索（至少两个字）',
+            value: symbol,
+            onChange: event => setSymbol(event.target.value),
+            onKeyDown: event => {
+              if (event.key !== 'Enter') return
+              if (searchResults.length === 1) void addSearchHit(searchResults[0])
+            },
+          }),
+          h('input', { className: 'ftw-input', placeholder: '名称（手动添加可选）', value: name, onChange: event => setName(event.target.value) }),
           h('button', { type: 'button', className: 'ftw-btn', disabled: busy || symbol.trim() === '', onClick: () => { void add() } }, '添加')),
         searchBusy || searchError !== '' || searchResults.length > 0 ? h('div', { className: 'ftw-search-panel' },
           searchBusy ? h('div', { className: 'ftw-settings-note' }, '搜索中…') : null,
           searchError === '' ? null : h('div', { className: 'ftw-settings-note', title: searchErrorDetail }, searchError),
-          searchResults.map(result => h('label', {
-            key: result.symbol,
-            className: 'ftw-search-result',
-            title: `选择 ${result.name}`,
-          },
-            h('input', {
-              type: 'checkbox',
-              checked: searchSelected.includes(result.symbol),
-              onChange: event => setSearchSelected(prev => event.target.checked
-                ? [...new Set([...prev, result.symbol])]
-                : prev.filter(value => value !== result.symbol)),
-            }),
-            h('span', { className: 'ftw-name' }, result.name),
-            h('span', { className: 'ftw-code' }, result.symbol))),
-          searchSelected.length > 0 ? h('div', { className: 'ftw-search-actions' },
-            h('button', { type: 'button', className: 'ftw-btn', disabled: busy, onClick: () => { void addSearchResults() } }, `添加所选 (${searchSelected.length})`)) : null) : null,
+          searchResults.map(result => {
+            const added = items.some(item => item.symbol.toUpperCase() === result.symbol.toUpperCase())
+            return h('div', {
+              key: result.symbol,
+              className: `ftw-search-result${added ? ' is-added' : ''}`,
+              title: added ? '已在当前分组' : result.name,
+            },
+              h('span', { className: 'ftw-name' }, result.name),
+              h('span', { className: 'ftw-code' }, result.symbol),
+              h('button', {
+                type: 'button',
+                className: 'ftw-mini ftw-search-add',
+                disabled: added || busy,
+                title: added ? '已添加' : `添加 ${result.name}`,
+                'aria-label': added ? `已添加 ${result.name}` : `添加 ${result.name} 到当前分组`,
+                onClick: () => { void addSearchHit(result) },
+              }, added ? '✓' : '+'))
+          })) : null,
         error === '' ? null : h('div', { className: 'ftw-error' }, error),
         h('div', { className: 'ftw-list' },
           items.length === 0
