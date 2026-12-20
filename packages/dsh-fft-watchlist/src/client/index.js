@@ -72,6 +72,9 @@ window.__ModuleLoader__.load({
 .ftw-bar-label { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; flex: 0 0 auto; }
 .ftw-bar-items { display: flex; align-items: center; gap: 10px; flex: 1 1 auto; min-width: 0; overflow-x: auto; }
 .ftw-bar-item { display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto; }
+.ftw-bar-empty { display: inline-flex; align-items: center; gap: 4px; color: var(--dsw-alias-label-tertiary, #9ca3af); font-size: 12px; }
+.ftw-bar-add { color: var(--dsw-alias-brand-primary, #4f7cff); font-weight: 600; }
+.ftw-bar:hover .ftw-bar-add { text-decoration: underline; }
 .ftw-sparkle { border: 0; background: transparent; color: var(--dsw-alias-brand-primary, #6b8cff); cursor: pointer; padding: 0 3px; font-size: 13px; line-height: 1; }
 .ftw-sparkle:hover { color: var(--dsw-alias-label-primary, #1f2329); }
 .ftw-change { font-size: 11px; margin-left: 4px; white-space: nowrap; }
@@ -145,6 +148,7 @@ window.__ModuleLoader__.load({
     let quoteTabMounts = 0
     let aiDialog = null
     let aiDialogSeq = 0
+    let searchFocusSeq = 0
     const listeners = new Set()
     let rightService
     let workspaceService
@@ -164,7 +168,7 @@ window.__ModuleLoader__.load({
         listeners.add(listener)
         return () => { listeners.delete(listener) }
       }, [])
-      return { watchlist, loadError, prefs, prefsError, quotes, quotesFetchedAt, quotesError, quotesErrorDetail, aiDialog }
+      return { watchlist, loadError, prefs, prefsError, quotes, quotesFetchedAt, quotesError, quotesErrorDetail, aiDialog, searchFocusSeq }
     }
 
     async function readJson(url, init) {
@@ -393,7 +397,11 @@ window.__ModuleLoader__.load({
       void savePrefs({ ...prefs, bottomBar: { ...prefs.bottomBar, groups } })
     }
 
-    function openWatchlistTab() {
+    function openWatchlistTab({ focusSearch = false } = {}) {
+      if (focusSearch) {
+        searchFocusSeq += 1
+        notify()
+      }
       if (!rightService) return
       try {
         rightService.openTab(KIND)
@@ -493,27 +501,43 @@ window.__ModuleLoader__.load({
           className: 'ftw-bar',
           role: 'button',
           tabIndex: 0,
-          onClick: openWatchlistTab,
+          title: '打开自选',
+          onClick: () => openWatchlistTab(),
+          onKeyDown: event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openWatchlistTab() } },
         },
-          h('span', { className: 'ftw-bar-label' }, h('span', null, '★'), '自选'),
+          h('span', { className: 'ftw-bar-label', title: '打开自选', 'aria-label': '打开自选' }, '★'),
           h('span', { className: error === '' ? 'ftw-bar-time' : 'ftw-error' }, error === '' ? '加载中…' : error))
       }
       const groupId = state.groups.some(group => group.id === state.activeGroupId) ? state.activeGroupId : 'default'
       const items = groupItems(state, groupId)
+      const hasAnyItems = state.items.length > 0
+      const groupEmpty = items.length === 0
       const selected = barSelection(groupId, items)
         .map(symbol => items.find(item => item.symbol === symbol))
         .filter(Boolean)
+      const barEmpty = selected.length === 0
+      const emptyText = barEmpty
+        ? groupEmpty
+          ? (hasAnyItems ? '当前分组为空' : '')
+          : '底栏未选择标的'
+        : ''
+      const emptyAction = barEmpty ? (groupEmpty ? '去添加' : '去选择') : ''
+      const openBar = () => openWatchlistTab({ focusSearch: barEmpty && groupEmpty })
       return h('div', {
         className: 'ftw-bar',
         role: 'button',
         tabIndex: 0,
-        title: '打开自选',
-        onClick: openWatchlistTab,
-        onKeyDown: event => { if (event.key === 'Enter' || event.key === ' ') openWatchlistTab() },
+        title: barEmpty ? `打开自选：${emptyText === '' ? '去添加' : emptyText}` : '打开自选',
+        'aria-label': barEmpty ? `打开自选，${emptyText === '' ? '去添加' : emptyText}` : '打开自选',
+        onClick: openBar,
+        onKeyDown: event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openBar() } },
       },
         h('span', { className: 'ftw-bar-label', title: '打开自选', 'aria-label': '打开自选' }, '★'),
-        items.length === 0
-          ? h('button', { type: 'button', className: 'ftw-btn', onClick: event => { event.stopPropagation(); openWatchlistTab() } }, '去添加')
+        barEmpty
+          ? h('span', { className: 'ftw-bar-empty' },
+              emptyText === '' ? null : h('span', null, emptyText),
+              emptyText === '' ? null : h('span', null, '·'),
+              h('span', { className: 'ftw-bar-add' }, `${groupEmpty && !hasAnyItems ? '＋ ' : ''}${emptyAction}`))
           : h('span', { className: 'ftw-bar-items' }, selected.map(item => {
               const quote = quotes[item.symbol]
               return h('span', { key: item.symbol, className: 'ftw-bar-item' },
@@ -521,14 +545,14 @@ window.__ModuleLoader__.load({
                 h('span', null, item.name),
                 h('span', { className: `ftw-change ${changeTone(quote?.changePct)}`, title: quote?.daily ? `日线 ${formatQuoteTime(quote.asOf)}` : quote?.asOf ? `行情时间 ${formatQuoteTime(quote.asOf)}` : '' }, formatChange(quote?.changePct)))
             })),
-        h('span', {
+        barEmpty ? null : h('span', {
           className: `ftw-bar-time${quotesError === '' ? '' : ' ftw-error'}`,
           title: quotesErrorDetail || quotesError || `刷新：${currentPrefs.bottomBar.refreshSec === 0 ? '手动' : `${currentPrefs.bottomBar.refreshSec} 秒`}`,
         }, `${formatQuoteTime(quotesFetchedAt)}${quotesError === '' ? '' : ' !'}`))
     }
 
     function WatchlistTab() {
-      const { watchlist: state, loadError: error, quotes, quotesError } = useStore()
+      const { watchlist: state, loadError: error, quotes, quotesError, searchFocusSeq } = useStore()
       const [symbol, setSymbol] = useState('')
       const [name, setName] = useState('')
       const [busy, setBusy] = useState(false)
@@ -549,6 +573,7 @@ window.__ModuleLoader__.load({
       const groupDragRef = useRef(null)
       const itemDragRef = useRef(null)
       const searchInputRef = useRef(null)
+      const listReady = state !== null
       useEffect(() => {
         quoteTabMounts += 1
         syncQuotes()
@@ -557,6 +582,9 @@ window.__ModuleLoader__.load({
           syncQuotes()
         }
       }, [])
+      useEffect(() => {
+        if (searchFocusSeq > 0 && listReady) searchInputRef.current?.focus()
+      }, [searchFocusSeq, listReady])
       useEffect(() => {
         const query = symbol.trim()
         if (query.length < 2) {
