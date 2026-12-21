@@ -31,8 +31,11 @@ window.__ModuleLoader__.load({
 .ftw-tab { display: flex; flex-direction: column; height: 100%; min-height: 0; padding: 12px; box-sizing: border-box; color: var(--dsw-alias-label-primary, #1f2329); font-size: 12px; }
 .ftw-toolbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding-bottom: 8px; border-bottom: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,.08)); }
 .ftw-title { font-size: 14px; font-weight: 600; margin-right: auto; }
-.ftw-btn { border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.12)); background-color: var(--dsw-alias-bg-layer-2, transparent); color: var(--dsw-alias-label-primary, #1f2329); border-radius: 6px; padding: 4px 8px; font: inherit; cursor: pointer; }
+.ftw-btn { min-height: 32px; border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.12)); background-color: var(--dsw-alias-bg-layer-2, transparent); color: var(--dsw-alias-label-primary, #1f2329); border-radius: 8px; padding: 5px 10px; font: inherit; cursor: pointer; transition: background-color .16s ease, border-color .16s ease, color .16s ease, transform .16s ease; }
 .ftw-btn:hover { background-image: linear-gradient(var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,.04)), var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,.04))); }
+.ftw-btn-danger { color: var(--dsw-alias-state-error-primary, #e11d48); border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary, #e11d48) 42%, var(--dsw-alias-border-l2, rgba(0,0,0,.12))); }
+.ftw-btn:active { transform: translateY(1px); }
+.ftw-btn:focus-visible, .ftw-mini:focus-visible, .ftw-chip:focus-visible, .ftw-input:focus-visible, .ftw-select:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary, #4f7cff); outline-offset: 2px; }
 .ftw-btn:disabled { opacity: .45; cursor: default; }
 .ftw-btn.is-active { border-color: var(--ftw-accent-text); color: var(--ftw-accent-text); }
 .ftw-select { border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.12)); background: var(--dsw-alias-bg-layer-2, transparent); color: var(--dsw-alias-label-primary, #1f2329); border-radius: 6px; padding: 3px 6px; font: inherit; max-width: 110px; }
@@ -42,6 +45,10 @@ window.__ModuleLoader__.load({
 .ftw-addrow { display: flex; gap: 6px; padding: 8px 0; }
 .ftw-addrow .ftw-input:first-child { flex: 1 1 90px; }
 .ftw-addrow .ftw-input:nth-child(2) { flex: 1 1 90px; }
+.ftw-search-wrap { position: relative; flex: 1 1 180px; min-width: 0; display: flex; }
+.ftw-search-wrap .ftw-input { width: 100%; padding-right: 30px; }
+.ftw-search-clear { position: absolute; right: 3px; top: 3px; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--dsw-alias-label-tertiary, #9ca3af); cursor: pointer; }
+.ftw-search-clear:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,.05)); color: var(--dsw-alias-label-primary, #1f2329); }
 .ftw-groups { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; padding: 8px 0 4px; min-width: 0; }
 .ftw-group-chips { display: flex; align-items: center; gap: 6px; flex: 1 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
 .ftw-group-chips::-webkit-scrollbar { display: none; }
@@ -49,10 +56,11 @@ window.__ModuleLoader__.load({
 .ftw-chip { flex: 0 0 auto; border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.12)); background: transparent; color: var(--dsw-alias-label-secondary, #6b7280); border-radius: 999px; padding: 3px 9px; font: inherit; cursor: pointer; }
 .ftw-chip.is-active { border-color: var(--ftw-accent-text); color: var(--ftw-accent-text); }
 .ftw-list { flex: 1 1 auto; min-height: 0; overflow: auto; padding-top: 4px; }
-.ftw-row { display: flex; align-items: center; gap: 6px; padding: 7px 4px; border-bottom: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,.06)); }
+.ftw-row { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px; border-bottom: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,.06)); border-radius: 8px; transition: background-color .16s ease, box-shadow .16s ease, opacity .16s ease, transform .16s ease; }
+.ftw-row:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,.04)); }
 .ftw-row-main { flex: 1 1 auto; min-width: 0; }
 .ftw-row-quote { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; flex: 0 0 auto; min-width: 54px; }
-.ftw-row-price { font-size: 12px; font-weight: 600; white-space: nowrap; }
+.ftw-row-price { font-size: 12px; font-weight: 650; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ftw-row-quote .ftw-change { margin-left: 0; }
 .ftw-quote-status { margin-left: 4px; color: var(--dsw-alias-label-tertiary, #9ca3af); font-size: 10px; }
 .ftw-name { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -79,7 +87,7 @@ window.__ModuleLoader__.load({
 .ftw-bar:hover .ftw-bar-add { text-decoration: underline; }
 .ftw-sparkle { border: 0; background: transparent; color: var(--ftw-accent-text); cursor: pointer; padding: 0 3px; font-size: 13px; line-height: 1; }
 .ftw-sparkle:hover { color: var(--ftw-accent-hover); }
-.ftw-change { font-size: 11px; margin-left: 4px; white-space: nowrap; }
+.ftw-change { font-size: 11px; margin-left: 4px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ftw-change-up { color: var(--dsw-alias-state-error-primary, #e11d48); }
 .ftw-change-down { color: var(--dsw-alias-state-success-primary, #16a34a); }
 .ftw-change-flat { color: var(--dsw-alias-label-tertiary, #9ca3af); }
@@ -101,17 +109,18 @@ window.__ModuleLoader__.load({
 .ftw-context-sep { height: 1px; margin: 4px 2px; background: var(--dsw-alias-border-l1, rgba(0,0,0,.08)); }
 .ftw-batchbar { display: flex; align-items: center; gap: 8px; padding: 5px 2px; }
 .ftw-search-panel { display: flex; flex-direction: column; gap: 2px; padding: 2px 0 6px; }
-.ftw-search-result { display: flex; align-items: center; gap: 8px; width: 100%; border-radius: 5px; padding: 5px 6px; box-sizing: border-box; color: inherit; font: inherit; }
+.ftw-search-result { display: flex; align-items: center; gap: 8px; width: 100%; border-radius: 7px; padding: 7px 8px; box-sizing: border-box; color: inherit; font: inherit; transition: background-color .14s ease, opacity .14s ease, transform .14s ease; animation: ftw-result-in .16s ease forwards; }
 .ftw-search-result .ftw-name { flex: 1 1 auto; min-width: 0; }
 .ftw-search-result .ftw-code { flex: 0 0 auto; }
-.ftw-search-result.is-added { opacity: .55; }
+.ftw-search-result.is-added { opacity: .55; animation: none; }
 .ftw-search-result.is-active { background: var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,.04)); }
 .ftw-search-add { flex: 0 0 auto; min-width: 20px; font-size: 15px; line-height: 1; }
+.ftw-search-spinner { width: 12px; height: 12px; border: 1.5px solid color-mix(in srgb, var(--ftw-accent-text) 30%, transparent); border-top-color: var(--ftw-accent-text); border-radius: 50%; animation: ftw-spin .7s linear infinite; }
 .ftw-batchbar .ftw-select { max-width: 140px; }
 .ftw-mini:disabled { opacity: .3; cursor: default; }
 .ftw-modal .ftw-input { width: 100%; box-sizing: border-box; }
-.ftw-modal-backdrop { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 16px; background: var(--dsw-alias-bg-mask-1, rgba(0,0,0,.38)); }
-.ftw-modal { width: min(560px, 100%); max-height: min(80vh, 640px); overflow: auto; box-sizing: border-box; border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.14)); border-radius: 12px; background: var(--dsw-alias-bg-layer-2, #fff); color: var(--dsw-alias-label-primary, #1f2329); box-shadow: 0 18px 60px rgba(0,0,0,.28); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.ftw-modal-backdrop { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 16px; background: var(--dsw-alias-bg-mask-1, rgba(0,0,0,.38)); animation: ftw-fade-in .16s ease both; }
+.ftw-modal { width: min(560px, 100%); max-height: min(80vh, 640px); overflow: auto; box-sizing: border-box; border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.14)); border-radius: 14px; background: var(--dsw-alias-bg-layer-2, #fff); color: var(--dsw-alias-label-primary, #1f2329); box-shadow: 0 18px 60px rgba(0,0,0,.28); padding: 16px; display: flex; flex-direction: column; gap: 12px; animation: ftw-modal-in .2s cubic-bezier(.22,.61,.36,1) both; }
 .ftw-modal-head { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; }
 .ftw-modal-close { margin-left: auto; }
 .ftw-modal-targets { max-height: 90px; overflow: auto; color: var(--dsw-alias-label-secondary, #6b7280); font-size: 12px; line-height: 1.6; }
@@ -120,6 +129,13 @@ window.__ModuleLoader__.load({
 .ftw-modal-destination label { display: inline-flex; align-items: center; gap: 4px; }
 .ftw-modal-foot { display: flex; justify-content: flex-end; gap: 8px; }
 .ftw-modal-error { color: var(--dsw-alias-state-error-primary, #e11d48); font-size: 12px; }
+.ftw-toast { position: fixed; right: 16px; bottom: 48px; z-index: 10000; max-width: min(360px, calc(100vw - 32px)); padding: 9px 12px; border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.14)); border-radius: 9px; background: var(--dsw-alias-bg-layer-2, #fff); color: var(--dsw-alias-label-primary, #1f2329); box-shadow: 0 10px 30px rgba(0,0,0,.2); animation: ftw-toast-in .2s ease both; }
+@keyframes ftw-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ftw-modal-in { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes ftw-toast-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes ftw-result-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@keyframes ftw-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ftw-btn, .ftw-row, .ftw-modal-backdrop, .ftw-modal, .ftw-toast, .ftw-search-result, .ftw-search-spinner { transition: none; animation: none; } }
 `
 
     function ensureStyle() {
@@ -575,6 +591,12 @@ window.__ModuleLoader__.load({
       const groupDragRef = useRef(null)
       const itemDragRef = useRef(null)
       const searchInputRef = useRef(null)
+      const modalRef = useRef(null)
+      const modalReturnFocusRef = useRef(null)
+      const modalWasOpenRef = useRef(false)
+      const modalKey = groupDialog !== null
+        ? `group:${groupDialog.mode}:${groupDialog.groupId ?? 'new'}`
+        : groupSortOpen ? 'sort' : deleteGroupTarget === null ? '' : `delete:${deleteGroupTarget}`
       const listReady = state !== null
       useEffect(() => {
         quoteTabMounts += 1
@@ -587,6 +609,42 @@ window.__ModuleLoader__.load({
       useEffect(() => {
         if (searchFocusSeq > 0 && listReady) searchInputRef.current?.focus()
       }, [searchFocusSeq, listReady])
+      useEffect(() => {
+        const modalOpen = modalKey !== ''
+        if (!modalOpen) {
+          if (!modalWasOpenRef.current) return undefined
+          modalReturnFocusRef.current?.focus?.()
+          modalReturnFocusRef.current = null
+          modalWasOpenRef.current = false
+          return undefined
+        }
+        if (!modalWasOpenRef.current) {
+          if (modalReturnFocusRef.current === null) modalReturnFocusRef.current = document.activeElement
+          modalWasOpenRef.current = true
+        }
+        const frame = requestAnimationFrame(() => {
+          const target = modalRef.current?.querySelector('input:not([disabled]),select:not([disabled]),textarea:not([disabled])')
+            ?? modalRef.current?.querySelector('button:not([disabled])')
+          target?.focus?.()
+        })
+        const onKeyDown = event => {
+          if (event.key === 'Escape') {
+            event.preventDefault()
+            if (groupDialog !== null) closeGroupDialog()
+            else if (groupSortOpen) setGroupSortOpen(false)
+            else setDeleteGroupTarget(null)
+          }
+          if (event.key !== 'Tab' || modalRef.current === null) return
+          const focusables = [...modalRef.current.querySelectorAll('button:not([disabled]),input,select,textarea')]
+          if (focusables.length === 0) return
+          const first = focusables[0]
+          const last = focusables[focusables.length - 1]
+          if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus() }
+          else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
+        }
+        document.addEventListener('keydown', onKeyDown)
+        return () => { cancelAnimationFrame(frame); document.removeEventListener('keydown', onKeyDown) }
+      }, [modalKey])
       useEffect(() => {
         const query = symbol.trim()
         if (query.length < 2) {
@@ -653,8 +711,9 @@ window.__ModuleLoader__.load({
             if (leftRank === rightRank) return 0
             return (state.sort === 'change_desc' ? -1 : 1) * (leftRank - rightRank)
           })
-      const openGroupDialog = (mode, group) => {
+      const openGroupDialog = (mode, group, trigger) => {
         setGroupError('')
+        modalReturnFocusRef.current = trigger?.currentTarget ?? document.activeElement
         setGroupDialog({ mode, groupId: group?.id, name: group?.name ?? '' })
       }
       const closeGroupDialog = () => {
@@ -912,14 +971,14 @@ window.__ModuleLoader__.load({
               className: 'ftw-mini',
               title: '新建分组',
               'aria-label': '新建分组',
-              onClick: () => openGroupDialog('create'),
+              onClick: event => openGroupDialog('create', undefined, event),
             }, '+'),
             h('button', {
               type: 'button',
               className: 'ftw-mini',
               title: '重命名当前分组',
               'aria-label': '重命名当前分组',
-              onClick: () => openGroupDialog('rename', currentGroup),
+              onClick: event => openGroupDialog('rename', currentGroup, event),
             }, '✎'),
             h('button', {
               type: 'button',
@@ -961,12 +1020,16 @@ window.__ModuleLoader__.load({
           }, '移除所选')) : null,
         quotesError === '' ? null : h('div', { className: 'ftw-settings-note', title: quotesErrorDetail }, quotesError),
         h('div', { className: 'ftw-addrow' },
-          h('input', {
-            className: 'ftw-input',
-            ref: searchInputRef,
-            placeholder: manualOpen ? '代码（手动添加）或名称搜索' : '代码或名称搜索（至少两个字）',
-            value: symbol,
-            onChange: event => setSymbol(event.target.value),
+          h('div', { className: 'ftw-search-wrap' },
+            h('input', {
+              className: 'ftw-input',
+              ref: searchInputRef,
+              role: 'combobox',
+              'aria-expanded': searchResults.length > 0 || searchBusy,
+              'aria-controls': 'ftw-search-results',
+              placeholder: manualOpen ? '代码（手动添加）或名称搜索' : '代码或名称搜索（至少两个字）',
+              value: symbol,
+              onChange: event => setSymbol(event.target.value),
             onKeyDown: event => {
               if (event.key === 'ArrowDown' && searchResults.length > 0) {
                 event.preventDefault()
@@ -982,8 +1045,9 @@ window.__ModuleLoader__.load({
                 event.preventDefault()
                 clearSearch()
               }
-            },
-          }),
+              },
+            }),
+            symbol === '' ? null : h('button', { type: 'button', className: 'ftw-search-clear', onMouseDown: event => event.preventDefault(), onClick: () => { clearSearch(); searchInputRef.current?.focus() }, 'aria-label': '清除搜索' }, '×')),
           h('button', {
             type: 'button',
             className: `ftw-btn${manualOpen ? ' is-active' : ''}`,
@@ -995,14 +1059,15 @@ window.__ModuleLoader__.load({
           h('input', { className: 'ftw-input', placeholder: '名称（可选）', value: name, onChange: event => setName(event.target.value) }),
           h('button', { type: 'button', className: 'ftw-btn', disabled: busy || symbol.trim() === '', onClick: () => { void add() } }, '添加'),
           h('button', { type: 'button', className: 'ftw-mini', title: '收起手动添加', 'aria-label': '收起手动添加', onClick: () => setManualOpen(false) }, '×')) : null,
-        searchBusy || searchError !== '' || searchResults.length > 0 || noSearchResults ? h('div', { className: 'ftw-search-panel' },
-          searchBusy ? h('div', { className: 'ftw-settings-note' }, '搜索中…') : null,
+        searchBusy || searchError !== '' || searchResults.length > 0 || noSearchResults ? h('div', { className: 'ftw-search-panel', id: 'ftw-search-results' },
+          searchBusy ? h('div', { className: 'ftw-settings-note', role: 'status' }, h('span', { className: 'ftw-search-spinner', 'aria-hidden': 'true' }), ' 搜索中…') : null,
           searchError === '' ? null : h('div', { className: 'ftw-settings-note', title: searchErrorDetail }, searchError),
           noSearchResults ? h('div', { className: 'ftw-settings-note' }, '没有匹配结果，可尝试代码、名称或拼音，或使用手动添加') : null,
           searchResults.map((result, index) => {
             const added = items.some(item => item.symbol.toUpperCase() === result.symbol.toUpperCase())
             return h('div', {
               key: result.symbol,
+              id: `ftw-search-result-${index}`,
               className: `ftw-search-result${added ? ' is-added' : ''}${searchActiveIndex === index ? ' is-active' : ''}`,
               title: added ? '已在当前分组' : result.name,
               onMouseEnter: () => setSearchActiveIndex(index),
@@ -1166,9 +1231,10 @@ window.__ModuleLoader__.load({
         groupSortOpen ? h('div', {
           className: 'ftw-modal-backdrop',
           onClick: () => setGroupSortOpen(false),
-        }, h('div', {
-          className: 'ftw-modal',
-          role: 'dialog',
+         }, h('div', {
+           className: 'ftw-modal',
+           ref: modalRef,
+           role: 'dialog',
           'aria-modal': 'true',
           'aria-label': '分组排序',
           onClick: event => event.stopPropagation(),
@@ -1183,9 +1249,10 @@ window.__ModuleLoader__.load({
         groupDialog === null ? null : h('div', {
           className: 'ftw-modal-backdrop',
           onClick: closeGroupDialog,
-        }, h('div', {
-          className: 'ftw-modal',
-          role: 'dialog',
+         }, h('div', {
+           className: 'ftw-modal',
+           ref: modalRef,
+           role: 'dialog',
           'aria-modal': 'true',
           'aria-label': groupDialog.mode === 'create' ? '新建分组' : '重命名分组',
           onClick: event => event.stopPropagation(),
@@ -1196,7 +1263,6 @@ window.__ModuleLoader__.load({
           h('input', {
             className: 'ftw-input',
             value: groupDialog.name,
-            autoFocus: true,
             'aria-label': '分组名称',
             placeholder: '分组名称',
             onChange: event => setGroupDialog(prev => prev === null ? prev : { ...prev, name: event.target.value }),
@@ -1212,9 +1278,10 @@ window.__ModuleLoader__.load({
         deletingGroup === undefined ? null : h('div', {
           className: 'ftw-modal-backdrop',
           onClick: () => setDeleteGroupTarget(null),
-        }, h('div', {
-          className: 'ftw-modal',
-          role: 'dialog',
+         }, h('div', {
+           className: 'ftw-modal',
+           ref: modalRef,
+           role: 'dialog',
           'aria-modal': 'true',
           'aria-label': '删除分组',
           onClick: event => event.stopPropagation(),
@@ -1225,7 +1292,8 @@ window.__ModuleLoader__.load({
           h('div', null, `删除「${deletingGroup.name}」及其中 ${groupItems(state, deletingGroup.id).length} 个标的？`),
           h('div', { className: 'ftw-modal-foot' },
             h('button', { type: 'button', className: 'ftw-btn', onClick: () => setDeleteGroupTarget(null) }, '取消'),
-            h('button', { type: 'button', className: 'ftw-btn', onClick: () => { void confirmDeleteGroup() } }, '删除')))))
+             h('button', { type: 'button', className: 'ftw-btn ftw-btn-danger', onClick: () => { void confirmDeleteGroup() } }, '删除'))))
+      )
     }
 
     function AiDialog() {
