@@ -433,10 +433,20 @@ window.__ModuleLoader__.load({
         searchFocusSeq += 1
         notify()
       }
-      if (!rightService) return
+      if (!rightService || typeof rightService.openTab !== 'function') {
+        showMessage('右侧栏暂不可用，请先打开一个会话。')
+        return
+      }
       try {
-        rightService.openTab(KIND)
-      } catch {}
+        const sessionId = currentSessionId()
+        if (sessionId !== undefined && typeof rightService.openTabIn === 'function') {
+          rightService.openTabIn(sessionId, KIND, { revealIfOpened: true })
+        } else {
+          rightService.openTab(KIND, { revealIfOpened: true })
+        }
+      } catch (error) {
+        showMessage(error instanceof Error ? error.message : '无法打开自选面板，请重试。')
+      }
     }
 
     function currentSessionId() {
@@ -1423,11 +1433,11 @@ window.__ModuleLoader__.load({
     function apply(ctx) {
       ensureStyle()
       ctx.inject(['sidebarRightTabs', 'sidebarRight'], scope => {
-        const tabs = scope.get('sidebarRightTabs')
+        const rightTabs = scope.get('sidebarRightTabs')
         const right = scope.get('sidebarRight')
         rightService = right
-        if (tabs === undefined || typeof tabs.register !== 'function' || right === undefined) return
-        scope.effect(() => tabs.register({
+        if (rightTabs === undefined || typeof rightTabs.register !== 'function' || right === undefined) return
+        scope.effect(() => rightTabs.register({
           id: TAB_ID,
           kind: KIND,
           keepMounted: true,
@@ -1435,8 +1445,8 @@ window.__ModuleLoader__.load({
           guide: [{ id: 'watchlist', order: 100, title: () => '自选', description: () => '自选分组与行情', icon: WatchlistGlyph }],
         }), 'dsh-fft-watchlist: tab type')
         scope.effect(() => ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register(
-          { name: 'sidebar.right.pane.tab', key: TAB_ID },
-          WatchlistTab,
+           { name: 'sidebar.right.pane.tab', key: TAB_ID },
+           WatchlistTab,
         )), 'dsh-fft-watchlist: tab body')
       })
       ctx.inject(['uiWorkspace'], scope => {
