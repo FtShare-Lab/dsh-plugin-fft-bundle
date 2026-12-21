@@ -167,6 +167,8 @@ window.__ModuleLoader__.load({
     let aiDialog = null
     let aiDialogSeq = 0
     let searchFocusSeq = 0
+    let uiMessage = ''
+    let uiMessageTimer = null
     const listeners = new Set()
     let rightService
     let workspaceService
@@ -186,7 +188,18 @@ window.__ModuleLoader__.load({
         listeners.add(listener)
         return () => { listeners.delete(listener) }
       }, [])
-      return { watchlist, loadError, prefs, prefsError, quotes, quotesFetchedAt, quotesError, quotesErrorDetail, aiDialog, searchFocusSeq }
+      return { watchlist, loadError, prefs, prefsError, quotes, quotesFetchedAt, quotesError, quotesErrorDetail, aiDialog, searchFocusSeq, uiMessage }
+    }
+
+    function showMessage(message) {
+      uiMessage = message
+      if (uiMessageTimer !== null) clearTimeout(uiMessageTimer)
+      uiMessageTimer = setTimeout(() => {
+        uiMessage = ''
+        uiMessageTimer = null
+        notify()
+      }, 3600)
+      notify()
     }
 
     async function readJson(url, init) {
@@ -513,7 +526,7 @@ window.__ModuleLoader__.load({
     }
 
     function BottomBar() {
-      const { watchlist: state, loadError: error, prefs: currentPrefs, quotes, quotesFetchedAt, quotesError, quotesErrorDetail } = useStore()
+      const { watchlist: state, loadError: error, prefs: currentPrefs, quotes, quotesFetchedAt, quotesError, quotesErrorDetail, uiMessage } = useStore()
       if (state === null) {
         return h('div', {
           className: 'ftw-bar',
@@ -524,7 +537,8 @@ window.__ModuleLoader__.load({
           onKeyDown: event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openWatchlistTab() } },
         },
           h('span', { className: 'ftw-bar-label', title: '打开自选行情' }, '自选行情'),
-          h('span', { className: error === '' ? 'ftw-bar-time' : 'ftw-error' }, error === '' ? '加载中…' : error))
+          h('span', { className: error === '' ? 'ftw-bar-time' : 'ftw-error' }, error === '' ? '加载中…' : error),
+          uiMessage === '' || quoteTabMounts > 0 ? null : h('span', { className: 'ftw-toast', role: 'status' }, uiMessage))
       }
       const groupId = state.groups.some(group => group.id === state.activeGroupId) ? state.activeGroupId : 'default'
       const items = groupItems(state, groupId)
@@ -566,11 +580,12 @@ window.__ModuleLoader__.load({
         barEmpty ? null : h('span', {
           className: `ftw-bar-time${quotesError === '' ? '' : ' ftw-error'}`,
           title: quotesErrorDetail || quotesError || `刷新：${currentPrefs.bottomBar.refreshSec === 0 ? '手动' : `${currentPrefs.bottomBar.refreshSec} 秒`}`,
-        }, `${formatQuoteTime(quotesFetchedAt)}${quotesError === '' ? '' : ' !'}`))
+        }, `${formatQuoteTime(quotesFetchedAt)}${quotesError === '' ? '' : ' !'}`),
+        uiMessage === '' || quoteTabMounts > 0 ? null : h('span', { className: 'ftw-toast', role: 'status' }, uiMessage))
     }
 
     function WatchlistTab() {
-      const { watchlist: state, loadError: error, quotes, quotesError, searchFocusSeq } = useStore()
+      const { watchlist: state, loadError: error, quotes, quotesError, searchFocusSeq, uiMessage } = useStore()
       const [symbol, setSymbol] = useState('')
       const [name, setName] = useState('')
       const [busy, setBusy] = useState(false)
@@ -783,6 +798,7 @@ window.__ModuleLoader__.load({
         const next = cloneState()
         next.items = next.items.filter(other => !(other.symbol === item.symbol && other.groupId === item.groupId))
         await saveState(next)
+        showMessage(`已移除 ${item.name}`)
       }
       const submitGroupDialog = async () => {
         if (groupDialog === null) return
@@ -876,6 +892,7 @@ window.__ModuleLoader__.load({
         setSelected(prev => prev.filter(symbol => !removed.has(symbol)))
         setContextMenu(null)
         await saveState(next)
+        showMessage(`已移除 ${symbols.length} 只标的`)
       }
       const copyCodes = symbols => {
         try {
@@ -1292,7 +1309,8 @@ window.__ModuleLoader__.load({
           h('div', null, `删除「${deletingGroup.name}」及其中 ${groupItems(state, deletingGroup.id).length} 个标的？`),
           h('div', { className: 'ftw-modal-foot' },
             h('button', { type: 'button', className: 'ftw-btn', onClick: () => setDeleteGroupTarget(null) }, '取消'),
-             h('button', { type: 'button', className: 'ftw-btn ftw-btn-danger', onClick: () => { void confirmDeleteGroup() } }, '删除'))))
+             h('button', { type: 'button', className: 'ftw-btn ftw-btn-danger', onClick: () => { void confirmDeleteGroup() } }, '删除')))),
+         uiMessage === '' ? null : h('div', { className: 'ftw-toast', role: 'status' }, uiMessage)
       )
     }
 
