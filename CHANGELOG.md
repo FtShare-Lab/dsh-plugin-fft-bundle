@@ -4,6 +4,27 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循
 [SemVer](https://semver.org/lang/zh-CN/)。
 
+## [1.5.2] - 2026-12-21
+
+首次验证 Key 成功后可在设置页直接选择合适的金融问题并打开金融模式；同时调整金融工作台标题间距，依赖底座 `@dsh-ft/dsh-fft-settings >=0.8.4`。
+
+### Added
+
+- 配置 Key 后可一键打开金融模式并带入示例问题。
+
+### Fixed
+
+- 金融工作台标题与自身卡片更紧凑。
+
+### Components
+
+- `@dsh-ft/dsh-fft-settings`：0.8.3 → 0.8.4
+- `@dsh-ft/dsh-fft-ftshare`：0.4.10（不变）
+- `@dsh-ft/dsh-fft-gallery`：0.1.6（不变）
+- `@dsh-ft/dsh-fft-paper-trading`：0.13.1（不变）
+- `@dsh-ft/dsh-fft-plot`：0.2.0（不变）
+- `superkline`：0.9.0（不变）
+
 ## [1.5.1] - 2026-12-20
 
 K 线依赖迁到上游更名后的 `superkline`，金融工作台在 DSH 0.3 上可加载新版 K 线。
@@ -577,3 +598,4 @@ K 线改由上游 `0.6.11` 提供，FT 定制构建退场；本次只更新装�
 [1.4.0]: https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/compare/v1.3.2...v1.4.0
 [1.5.0]: https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/compare/v1.4.1...v1.5.0
 [1.5.1]: https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/compare/v1.5.0...v1.5.1
+[1.5.2]: https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/compare/v1.5.1...v1.5.2

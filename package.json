@@ -1,6 +1,6 @@
 {
   "name": "@dsh-ft/finance-all-in-one",
-  "version": "1.5.1",
+  "version": "1.5.2",
   "description": "Financial workbench for DeepSeek Harness: 170+ free FTShare data interfaces without an API key, K-line charts, plotting and A-share/futures paper trading.",
   "license": "MIT",
   "author": "Ben <ben@ft.tech>",
@@ -75,7 +75,7 @@
     "@dsh-ft/dsh-fft-gallery": ">=0.1.6",
     "@dsh-ft/dsh-fft-paper-trading": ">=0.13.1",
     "@dsh-ft/dsh-fft-plot": ">=0.2.0",
-    "@dsh-ft/dsh-fft-settings": ">=0.8.3",
+    "@dsh-ft/dsh-fft-settings": ">=0.8.4",
     "superkline": ">=0.9.0"
   },
   "engines": {
