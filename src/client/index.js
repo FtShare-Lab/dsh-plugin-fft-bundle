@@ -714,7 +714,9 @@ window.__ModuleLoader__.load({
 `
 
     const CSS = `
-.ftw { --ftw-ok:var(--dsw-alias-state-success-primary,#4ea86b); --ftw-warn:var(--dsw-alias-state-warn-primary,#d9a441); --ftw-bad:var(--dsw-alias-state-error-primary,#ffb5ad); }
+.ftw { --ftw-ok:var(--dsw-alias-state-success-primary,#4ea86b); --ftw-warn:var(--dsw-alias-state-warn-primary,#d9a441); --ftw-bad:var(--dsw-alias-state-error-primary,#ffb5ad); margin-top:24px; }
+.ftshare-settings.ftw > header { align-items:center; margin:0 0 14px; }
+.ftshare-settings.ftw > header h2 { margin:0; font-size:18px; line-height:1.3; }
 .ftw .ftw-dot { flex:none; width:8px; height:8px; margin-top:7px; border-radius:999px; background:var(--ftshare-muted,#aeb2bd); }
 .ftw .ftw-dot-ok { background:var(--ftw-ok); }
 .ftw .ftw-dot-warn { background:var(--ftw-warn); }
