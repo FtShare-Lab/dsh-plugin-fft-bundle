@@ -134,7 +134,7 @@ describe('landing call-to-action mapping', () => {
     const client = loadClient()
     const prompt = client.landingPrompt('limited', false)
     assert.equal(prompt.status, 'K 线运行环境未配置')
-    assert.equal(prompt.detail, '在设置中配置 FTShare Key 和 K 线环境')
+    assert.equal(prompt.detail, '在设置中配置 FtShare Key 和 K 线环境')
     assert.deepEqual(prompt.actions, ['settings', 'official'])
   })
 
@@ -148,8 +148,8 @@ describe('landing call-to-action mapping', () => {
   it('offers only the key link when the runtime is ready and the key is missing', () => {
     const client = loadClient()
     const prompt = client.landingPrompt('ready', false)
-    assert.equal(prompt.status, 'FTShare Key 未配置')
-    assert.equal(prompt.detail, '解锁 170+ 免费数据接口与 K 线功能')
+    assert.equal(prompt.status, 'FtShare Key 未配置')
+    assert.equal(prompt.detail, '配置 FtShare Key 后使用 170+ 数据接口与 K 线功能')
     assert.deepEqual(prompt.actions, ['official'])
   })
 

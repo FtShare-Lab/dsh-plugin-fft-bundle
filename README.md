@@ -28,8 +28,8 @@
 | 组件 | 作用 |
 | --- | --- |
 | 金融模式（`ft-finance`）预设 | 新会话的默认工作方式：金融人设、行情与取数工具、出图技能 |
-| `@dsh-ft/dsh-fft-settings` | 设置页「金融终端」分区与 API Key 凭据 |
-| `@dsh-ft/dsh-fft-ftshare` | FTShare 数据面工具：行情、板块、资金流、财务等 |
+| `@dsh-ft/dsh-fft-settings` | 设置页「金融终端」分区与 FtShare Key 凭据 |
+| `@dsh-ft/dsh-fft-ftshare` | FtShare 数据面工具：行情、板块、资金流、财务等 |
 | `superkline` | K 线图表与侧栏，随依赖安装 |
 | `@dsh-ft/dsh-fft-plot` | 出图技能：把取数结果渲染成内联 SVG |
 | `@dsh-ft/dsh-fft-paper-trading` | 模拟盘：本地账本、下单、持仓与复盘 |
@@ -46,7 +46,7 @@ dsh plugin add @dsh-ft/finance-all-in-one
 
 装完重启一次应用。不需要改 pnpm 配置，也不需要 ssh：所有依赖都从 npm 解析。
 
-- **不要**与同样自带 FTShare 数据服务的入口包（如 `@dsh-ft/dsh-fft-paper-trading`）同时安装：数据服务行会重复，插件管理器里相关项将无法单独开关。
+- **不要**与同样自带 FtShare 数据服务的入口包（如 `@dsh-ft/dsh-fft-paper-trading`）同时安装：数据服务行会重复，插件管理器里相关项将无法单独开关。
 - 完整 K 线视图依赖本机 Python 3.10+，首次启动会联网准备运行环境；准备失败不影响取数、出图、下单与复盘。
 
 ### 方式二：自包含 tarball（装在没有 npm 的环境）
@@ -66,7 +66,7 @@ dsh plugin add @dsh-ft/finance-all-in-one
 
 ## 上手三步
 
-1. **配置数据源（可选）**：DSH「设置 → 金融终端」里填 FTShare API Key，免费申请地址 [FTShare 官网](https://ftai.chat/?utm_source=dsh-fft&utm_medium=AI&utm_campaign=dsh)，无 key 时使用匿名额度。
+1. **配置数据源**：DSH「设置 → 金融终端」里填 FtShare Key。FtShare 数据需要配置 FtShare Key，免费申请地址 [FtShare 官网](https://ftai.chat/?utm_source=dsh-fft&utm_medium=AI&utm_campaign=dsh)。
 2. **新建会话**：默认就是金融模式，不用再选预设。
 3. **直接问**：
 
@@ -79,12 +79,12 @@ dsh plugin add @dsh-ft/finance-all-in-one
 - **模拟盘**：A 股与商品期货（日盘），本地账本，支持批量建仓、挂单撤单、复盘与风控。
 - **K 线**：多市场行情、技术指标与支撑压力位，在侧栏打开。
 - **出图**：把取数结果渲染成内联 SVG，图随回答一起显示。
-- **数据**：行情、板块、资金流、财务报表等经 FTShare 数据面提供。
+- **数据**：行情、板块、资金流、财务报表等经 FtShare 数据面提供。
 
 ## 数据与隐私
 
 - 模拟盘的账本保存在本机 DSH 数据目录（默认 `~/.dsh`）下的 `paper-trading/`，不上传任何服务器。
-- 除了向 FTShare 发起行情与数据查询外，本插件不向外部发送数据，也不含遥测。
+- 除了向 FtShare 发起行情与数据查询外，本插件不向外部发送数据，也不含遥测。
 - 仅用于研究与模拟，不构成投资建议。
 
 ## 开发方式
@@ -111,7 +111,7 @@ pnpm pack:tarball && dsh plugin --profile <name> add <输出的 .tgz 绝对路�
 - [报告 bug](https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/issues/new)
 - [功能建议](https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/issues/new)
 
-贴日志前先删掉 API Key、账户数据与账本路径。
+贴日志前先删掉 FtShare Key、账户数据与账本路径。
 
 本项目以 [MIT](LICENSE) 许可开源。变更记录见 [CHANGELOG.md](https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/blob/dev/CHANGELOG.md)。
 

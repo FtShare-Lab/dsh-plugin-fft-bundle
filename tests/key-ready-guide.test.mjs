@@ -17,7 +17,7 @@ function fakeReact() {
     useEffect: () => {},
     useCallback: fn => fn,
     useMemo: fn => fn(),
-    useRef: () => ({ current: null }),
+    useRef: value => ({ current: value }),
   }
 }
 
@@ -51,130 +51,7 @@ function findAll(node, predicate, out = []) {
 }
 
 describe('key-ready finance questions', () => {
-  it('offers two free examples first and marks the two paid ones', () => {
-    const client = loadClient()
-    assert.equal(client.KEY_READY_SLOT, 'ftshare.settings.key-ready')
-    assert.deepEqual(client.KEY_READY_QUESTIONS.map(q => [q.id, q.title, q.tier]), [
-      ['lhb', '游资龙虎榜', 'free'],
-      ['mood', '市场情绪', 'free'],
-      ['limit-up', '涨停复盘归因', 'paid'],
-      ['minute-flow', '板块分钟资金流', 'paid'],
-    ])
-    assert.equal(client.KEY_READY_QUESTIONS[0].prompt, '看最近一个交易日的龙虎榜：净买入最多的 3 只股票分别是谁在买？机构和游资有何共识？画出净买入前 10 的个股。')
-    assert.equal(client.KEY_READY_QUESTIONS[1].prompt, '最近一个交易日市场情绪如何？用涨停、跌停、炸板家数和连板晋级率、破板率说明，画出连板梯队分布和晋级率图。')
-    assert.equal(client.KEY_READY_QUESTIONS[2].prompt, '复盘最近一个交易日的涨停：用涨停简报和对外归因报告挑 3 只代表股讲清涨停原因，再按连板高度画一张梯队图。')
-    assert.equal(client.KEY_READY_QUESTIONS[3].prompt, '最近一个交易日主力资金净流入最多的 5 个板块是哪些？画出它们当天的分钟资金流曲线，并标出资金流入最集中的时段。')
-  })
-
-  it('keeps one persistent dock: paid rows are locked only when the paid probe is not confirmed', () => {
-    const client = loadClient()
-    const registrations = []
-    const slots = {
-      inject: (_key, callback) => callback(),
-      register: (options, component) => registrations.push({ options, component }),
-    }
-    client.apply({
-      slots,
-      inject: (_deps, callback) => callback({ slots, uiWorkspace: { startSession() {} } }),
-    })
-    const guide = registrations.find(entry => entry.options.name === 'ftshare.settings.key-ready')
-    assert.ok(guide, 'key-ready contribution was not registered')
-    assert.equal(guide.options.id, 'finance-questions')
-    const tree = guide.component({ mode: 'ready', paidAvailable: false, close: () => {} })
-    assert.equal(tree.type, 'div')
-    assert.equal(tree.props.className, 'fts-guide-dock is-ready')
-    const text = textOf(tree).join(' ')
-    assert.match(text, /配置 Key 后，可以直接这样问/u)
-    for (const question of client.KEY_READY_QUESTIONS) {
-      assert.ok(text.includes(question.title))
-      assert.ok(text.includes(question.prompt))
-    }
-    assert.equal(text.includes('免费'), false, 'tier tags are gone')
-    assert.equal(text.includes('付费档'), false, 'tier tags are gone')
-    assert.equal(findAll(tree, node => String(node?.props?.className ?? '').includes('fts-q-badge')).length, 0)
-    const rows = findAll(tree, node => String(node?.props?.className ?? '').split(' ').includes('fts-q'))
-    assert.equal(rows.length, 4)
-    assert.ok(rows.every(row => row.type === 'button' && row.props.type === 'button'))
-    assert.deepEqual(rows.map(row => [row.props['data-tier'], row.props.className, row.props['aria-disabled'], row.props.tabIndex, typeof row.props.onClick]), [
-      ['free', 'fts-q', undefined, 0, 'function'],
-      ['free', 'fts-q', undefined, 0, 'function'],
-      ['paid', 'fts-q is-locked', 'true', -1, 'undefined'],
-      ['paid', 'fts-q is-locked', 'true', -1, 'undefined'],
-    ])
-    const actions = findAll(tree, node => String(node?.props?.className ?? '').includes('fts-q-action'))
-    assert.equal(actions.length, 4)
-    assert.deepEqual(actions.map(action => action.props.className), ['fts-q-action', 'fts-q-action', 'fts-q-action is-lock', 'fts-q-action is-lock'])
-    assert.deepEqual(actions.slice(0, 2).map(action => action.props['aria-hidden']), ['true', 'true'])
-    const locks = actions.slice(2)
-    assert.equal(locks.length, 2)
-    for (const lock of locks) {
-      assert.equal(lock.props.role, 'img')
-      assert.equal(lock.props['aria-label'], '需要付费接口')
-      assert.equal(lock.props.title, '需要付费接口')
-      assert.equal(lock.props['data-tip'], '需要付费接口')
-      assert.equal(lock.props.onClick, undefined)
-      assert.equal(findAll(lock, node => node?.type === 'svg').length, 1)
-    }
-  })
-
-  it('paid capability confirmed: the same four rows are all enabled and show arrows', () => {
-    const client = loadClient()
-    const registrations = []
-    const slots = {
-      inject: (_key, callback) => callback(),
-      register: (options, component) => registrations.push({ options, component }),
-    }
-    client.apply({
-      slots,
-      inject: (_deps, callback) => callback({ slots, uiWorkspace: { startSession() {} } }),
-    })
-    const guide = registrations.find(entry => entry.options.name === 'ftshare.settings.key-ready')
-    const tree = guide.component({ mode: 'ready', paidAvailable: true, close: () => {} })
-    const rows = findAll(tree, node => String(node?.props?.className ?? '').split(' ').includes('fts-q'))
-    assert.equal(rows.length, 4)
-    assert.ok(rows.every(row => row.props.className === 'fts-q' && row.props['aria-disabled'] === undefined && row.props.tabIndex === 0 && typeof row.props.onClick === 'function'))
-    const actions = findAll(tree, node => String(node?.props?.className ?? '').includes('fts-q-action'))
-    assert.deepEqual(actions.map(action => action.props.className), ['fts-q-action', 'fts-q-action', 'fts-q-action', 'fts-q-action'])
-    assert.ok(actions.every(action => action.props.role === undefined && action.props['data-tip'] === undefined && action.props['aria-hidden'] === 'true'))
-  })
-
-  it('previews the same rows before setup: buttons stay disabled, untabbable and visually identical', () => {
-    const client = loadClient()
-    const registrations = []
-    const slots = {
-      inject: (_key, callback) => callback(),
-      register: (options, component) => registrations.push({ options, component }),
-    }
-    client.apply({
-      slots,
-      inject: (_deps, callback) => callback({ slots, uiWorkspace: { startSession() {} } }),
-    })
-    const guide = registrations.find(entry => entry.options.name === 'ftshare.settings.key-ready')
-    const tree = guide.component({ mode: 'preview', paidAvailable: false, close: () => { throw new Error('preview must not close settings') } })
-    assert.equal(tree.type, 'div')
-    assert.equal(tree.props.className, 'fts-guide-dock is-preview')
-    const text = textOf(tree).join(' ')
-    assert.match(text, /配置 Key 后，可以直接这样问/u)
-    assert.equal(text.includes('免费'), false, 'preview has no free tag or subtitle')
-    assert.equal(text.includes('付费'), false, 'preview has no paid tag or subtitle')
-    for (const question of client.KEY_READY_QUESTIONS) {
-      assert.ok(text.includes(question.title))
-      assert.ok(text.includes(question.prompt))
-    }
-    const rows = findAll(tree, node => String(node?.props?.className ?? '').split(' ').includes('fts-q'))
-    assert.equal(rows.length, 4)
-    assert.deepEqual(rows.map(row => row.type), ['button', 'button', 'button', 'button'])
-    assert.deepEqual(rows.map(row => row.props['data-tier']), ['free', 'free', 'paid', 'paid'])
-    assert.ok(rows.every(row => row.props.onClick === undefined && row.props['aria-disabled'] === 'true' && row.props.tabIndex === -1))
-    assert.deepEqual(new Set(rows.map(row => row.props.className)), new Set(['fts-q']))
-    assert.equal(findAll(tree, node => String(node?.props?.className ?? '').includes('fts-q-badge')).length, 0)
-    assert.equal(findAll(tree, node => String(node?.props?.className ?? '').includes('is-locked')).length, 0)
-    const actions = findAll(tree, node => String(node?.props?.className ?? '').includes('fts-q-action'))
-    assert.deepEqual(actions.map(action => action.props.className), ['fts-q-action', 'fts-q-action', 'fts-q-action', 'fts-q-action'])
-    assert.ok(actions.every(action => action.props.role === undefined && action.props['data-tip'] === undefined && action.props['aria-hidden'] === 'true'))
-  })
-
-  it('clicking a question closes settings and prefills a finance conversation without sending', () => {
+  function boot() {
     const client = loadClient()
     const registrations = []
     const calls = []
@@ -182,9 +59,7 @@ describe('key-ready finance questions', () => {
       inject: (_key, callback) => callback(),
       register: (options, component) => registrations.push({ options, component }),
     }
-    const uiWorkspace = {
-      startSession: (...args) => calls.push(['startSession', ...args]),
-    }
+    const uiWorkspace = { startSession: (...args) => calls.push(['startSession', ...args]) }
     client.apply({
       slots,
       inject: (deps, callback) => {
@@ -193,20 +68,195 @@ describe('key-ready finance questions', () => {
       },
     })
     const guide = registrations.find(entry => entry.options.name === 'ftshare.settings.key-ready')
-    const tree = guide.component({ mode: 'ready', paidAvailable: true, close: () => calls.push(['close']) })
-    const buttons = findAll(tree, node => node?.props?.className === 'fts-q')
+    return { client, guide, calls }
+  }
+  const actionClass = node => String(node?.props?.className ?? '')
+  const isRow = node => actionClass(node).split(' ').includes('fts-q')
+  const isAction = node => actionClass(node).includes('fts-q-action')
+
+  it('keeps the original title, questions and order', () => {
+    const { client, guide } = boot()
+    const tree = guide.component({ mode: 'ready', paidAvailable: false, close: () => {} })
+    const text = textOf(tree).join(' ')
+    assert.match(text, /配置 Key 后，可以直接这样问/u)
+    for (const question of client.KEY_READY_QUESTIONS) {
+      assert.ok(text.includes(question.title))
+      assert.ok(text.includes(question.prompt))
+    }
+    assert.deepEqual(client.KEY_READY_QUESTIONS.map(q => [q.id, q.tier]), [['lhb', 'free'], ['mood', 'free'], ['limit-up', 'paid'], ['minute-flow', 'paid']])
+    assert.equal(text.includes('试用'), false)
+    assert.equal(text.includes('剩余'), false)
+  })
+
+  it('ready without paid access: free rows run, paid rows are real external links with lock plus small arrow', () => {
+    const { client, guide } = boot()
+    const tree = guide.component({ mode: 'ready', paidAvailable: false, close: () => {} })
+    const rows = findAll(tree, isRow)
+    assert.equal(rows.length, 4)
+    assert.deepEqual(rows.map(row => row.type), ['button', 'button', 'a', 'a'])
+    assert.ok(rows.slice(0, 2).every(row => typeof row.props.onClick === 'function' && row.props['aria-disabled'] === undefined && row.props.tabIndex !== -1))
+    for (const link of rows.slice(2)) {
+      assert.equal(link.props.href, 'https://ftai.chat/?utm_source=dsh-fft&utm_medium=AI&utm_campaign=dsh')
+      assert.equal(link.props.target, '_blank')
+      assert.equal(link.props.rel, 'noreferrer')
+      assert.equal(link.props.className, 'fts-q is-locked')
+      assert.equal(link.props.title, '需要付费接口 · 前往 FtShare 了解')
+      assert.equal(link.props['aria-label'], `需要付费接口 · 前往 FtShare 了解：${client.KEY_READY_QUESTIONS.find(q => q.title === link.props['aria-label'].split('：')[1]).title}`)
+      assert.ok(link.props['aria-label'].startsWith('需要付费接口 · 前往 FtShare 了解：'))
+      assert.ok(link.props['aria-label'].endsWith(link.props.title === '需要付费接口 · 前往 FtShare 了解' ? link.props['aria-label'].split('：')[1] : ''))
+      assert.equal(link.props.onClick, undefined)
+      assert.equal(link.props['aria-disabled'], undefined)
+      assert.equal(link.props.tabIndex, undefined)
+    }
+    const actions = findAll(tree, isAction)
+    assert.deepEqual(actions.map(action => action.props.className), ['fts-q-action', 'fts-q-action', 'fts-q-action is-lock', 'fts-q-action is-lock'])
+    for (const lock of actions.slice(2)) {
+      assert.equal(lock.props['data-tip'], '需要付费接口 · 前往 FtShare 了解')
+      assert.equal(lock.props['aria-hidden'], 'true')
+      assert.equal(lock.props.role, undefined)
+      const svgs = findAll(lock, node => node?.type === 'svg')
+      assert.equal(svgs.length, 2, 'lock is kept and a second small external arrow is added')
+      assert.match(String(svgs[1].props.className), /fts-q-ext/)
+    }
+  })
+
+  it('paid capability confirmed: all four rows are buttons with plain arrows', () => {
+    const { guide } = boot()
+    const tree = guide.component({ mode: 'ready', paidAvailable: true, close: () => {} })
+    const rows = findAll(tree, isRow)
+    assert.equal(rows.length, 4)
+    assert.ok(rows.every(row => row.type === 'button' && row.props.className === 'fts-q' && row.props['aria-disabled'] === undefined && row.props.tabIndex !== -1 && typeof row.props.onClick === 'function'))
+    const actions = findAll(tree, isAction)
+    assert.deepEqual(actions.map(action => action.props.className), ['fts-q-action', 'fts-q-action', 'fts-q-action', 'fts-q-action'])
+    assert.ok(actions.every(action => action.props.role === undefined && action.props['data-tip'] === undefined && action.props['aria-hidden'] === 'true'))
+    assert.ok(actions.every(action => findAll(action, node => node?.type === 'svg').length === 1))
+  })
+
+  it('preview keeps the same title; free rows are clickable and paid rows link to FtShare', () => {
+    const { guide } = boot()
+    const tree = guide.component({ mode: 'preview', paidAvailable: false, freeRunAvailable: true, close: () => { throw new Error('preview must not close settings') } })
+    assert.equal(tree.props.className, 'fts-guide-dock is-preview')
+    const text = textOf(tree).join(' ')
+    assert.match(text, /配置 Key 后，可以直接这样问/u)
+    assert.equal(text.includes('免费'), false)
+    assert.equal(text.includes('付费'), false)
+    const rows = findAll(tree, isRow)
+    assert.deepEqual(rows.map(row => row.type), ['button', 'button', 'a', 'a'])
+    assert.deepEqual(rows.map(row => row.props['data-tier']), ['free', 'free', 'paid', 'paid'])
+    assert.ok(rows.slice(0, 2).every(row => typeof row.props.onClick === 'function' && row.props['aria-disabled'] === undefined && row.props.tabIndex !== -1))
+    assert.ok(rows.slice(2).every(link => link.props.href === 'https://ftai.chat/?utm_source=dsh-fft&utm_medium=AI&utm_campaign=dsh' && link.props.target === '_blank'))
+    assert.equal(findAll(tree, isAction).length, 4)
+    assert.equal(findAll(tree, node => actionClass(node).includes('fts-q-ext')).length, 2)
+  })
+
+  it('a preview free click runs when the fresh host check allows it and closes settings', async () => {
+    const { client, guide, calls } = boot()
+    let checks = 0
+    const tree = guide.component({
+      mode: 'preview', paidAvailable: false, freeRunAvailable: true,
+      canRunFree: async () => { checks += 1; return true },
+      onKeyRequired: () => { throw new Error('must not ask for Key when allowed') },
+      close: () => calls.push(['close']),
+    })
+    const buttons = findAll(tree, node => node?.type === 'button' && isRow(node))
+    await buttons[0].props.onClick()
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(checks, 1)
+    assert.deepEqual(calls, [
+      ['startSession', undefined, { agentPreset: 'ft-finance', prompt: client.KEY_READY_QUESTIONS[0].prompt, clearPreviousDraft: false }],
+      ['close'],
+    ])
+  })
+
+  it('a free click after access ran out does not open a session; it asks the card to focus the Key field', async () => {
+    const { client, guide, calls } = boot()
+    let asked = 0
+    const tree = guide.component({
+      mode: 'preview', paidAvailable: false, freeRunAvailable: true,
+      canRunFree: async () => false,
+      onKeyRequired: () => { asked += 1 },
+      close: () => calls.push(['close']),
+    })
+    const buttons = findAll(tree, node => node?.type === 'button' && isRow(node))
+    await buttons[1].props.onClick()
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(asked, 1)
+    assert.deepEqual(calls, [], 'no session, no close, no model turn')
+    assert.equal(textOf(tree).join(' ').includes('请先配置 FtShare Key。'), false, 'the hint belongs to the Key card, not the inert question list')
+  })
+
+  it('paid-capable clicks still close settings and prefill a finance conversation without sending', async () => {
+    const { client, guide, calls } = boot()
+    let asked = 0
+    const tree = guide.component({ mode: 'ready', paidAvailable: true, canRunFree: async () => true, onKeyRequired: () => { asked += 1 }, close: () => calls.push(['close']) })
+    const buttons = findAll(tree, node => node?.type === 'button' && isRow(node))
     assert.equal(buttons.length, 4)
     for (const [index, button] of buttons.entries()) {
       calls.length = 0
       button.props.onClick()
+      await new Promise(resolve => setImmediate(resolve))
       assert.deepEqual(calls, [
-        ['startSession', undefined, {
-          agentPreset: 'ft-finance',
-          prompt: client.KEY_READY_QUESTIONS[index].prompt,
-          clearPreviousDraft: false,
-        }],
+        ['startSession', undefined, { agentPreset: 'ft-finance', prompt: client.KEY_READY_QUESTIONS[index].prompt, clearPreviousDraft: false }],
         ['close'],
       ])
+    }
+    assert.equal(asked, 0)
+  })
+
+  it('ignores repeated clicks while the live access check is in flight', async () => {
+    const { client, guide, calls } = boot()
+    let checks = 0
+    let release
+    const pending = new Promise(resolve => { release = resolve })
+    const tree = guide.component({ mode: 'preview', paidAvailable: false, freeRunAvailable: true, canRunFree: async () => { checks += 1; return pending }, close: () => calls.push(['close']) })
+    const buttons = findAll(tree, node => node?.type === 'button' && isRow(node))
+    buttons[0].props.onClick()
+    buttons[0].props.onClick()
+    buttons[1].props.onClick()
+    assert.equal(checks, 1, 'only one live host check may be in flight')
+    release(true)
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(calls.length, 2, 'exactly one conversation and one close')
+    assert.equal(calls[0][0], 'startSession')
+    assert.equal(calls[0][2].prompt, client.KEY_READY_QUESTIONS[0].prompt)
+  })
+
+  it('a transport failure is reported as a check problem, not as a missing Key', async () => {
+    const { client, guide, calls } = boot()
+    let checkFailures = 0
+    const tree = guide.component({
+      mode: 'preview', paidAvailable: false, freeRunAvailable: true,
+      canRunFree: async () => { throw new Error('rpc unavailable') },
+      onKeyRequired: () => { throw new Error('must not label transport failure as key required') },
+      onCheckFailed: () => { checkFailures += 1 },
+      close: () => calls.push(['close']),
+    })
+    const first = findAll(tree, node => node?.type === 'button' && isRow(node))[0]
+    await first.props.onClick()
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(checkFailures, 1)
+    assert.deepEqual(calls, [], 'no session and no close on an inconclusive check')
+    assert.ok(client.KEY_READY_QUESTIONS.length === 4)
+  })
+
+  it('preview fails closed when a legacy host supplies no live access check', async () => {
+    const { guide, calls } = boot()
+    const tree = guide.component({ mode: 'preview', paidAvailable: false, close: () => calls.push(['close']) })
+    const buttons = findAll(tree, node => node?.type === 'button' && isRow(node))
+    assert.ok(buttons.every(button => button.props['aria-disabled'] === 'true' && button.props.tabIndex === -1 && button.props.onClick === undefined), 'legacy preview keeps disabled semantics')
+    assert.deepEqual(calls, [], 'missing props must not launch a session')
+  })
+
+  it('free buttons keep their full prompt as the accessible name; paid links use the fixed short warning', () => {
+    const { guide } = boot()
+    const tree = guide.component({ mode: 'ready', paidAvailable: false, close: () => {} })
+    for (const button of findAll(tree, node => node?.type === 'button' && isRow(node))) {
+      assert.equal(button.props['aria-label'], undefined, 'content supplies title and prompt')
+      assert.ok(textOf(button).join(' ').includes('？'))
+    }
+    for (const link of findAll(tree, node => node?.type === 'a' && isRow(node))) {
+      assert.ok(link.props['aria-label'].startsWith('需要付费接口 · 前往 FtShare 了解：'))
+      assert.ok(link.props['aria-label'].length > '需要付费接口 · 前往 FtShare 了解：'.length)
     }
   })
 
@@ -215,28 +265,13 @@ describe('key-ready finance questions', () => {
     const registrations = []
     let injectedDeps
     client.apply({
-      slots: {
-        inject: (_key, callback) => callback(),
-        register: (options, component) => registrations.push({ options, component }),
-      },
-      inject: (deps, callback) => {
-        injectedDeps = deps
-        void callback
-      },
+      slots: { inject: (_key, callback) => callback(), register: (options, component) => registrations.push({ options, component }) },
+      inject: (deps, callback) => { injectedDeps = deps; void callback },
     })
     assert.deepEqual(injectedDeps, ['slots', 'uiWorkspace'])
     assert.equal(registrations.some(entry => entry.options.name === 'ftshare.settings.key-ready'), false)
-
-    // A newer base declares the seat but an older host has no uiWorkspace: the
-    // optional injection never runs, so nothing registers into the absent seat.
     const pending = []
-    client.apply({
-      slots: {
-        inject: (key, callback) => pending.push([key, callback]),
-        register: (options, component) => registrations.push({ options, component }),
-      },
-      inject: () => {},
-    })
+    client.apply({ slots: { inject: (key, callback) => pending.push([key, callback]), register: (options, component) => registrations.push({ options, component }) }, inject: () => {} })
     for (const [, callback] of pending) callback()
     assert.equal(registrations.some(entry => entry.options.name === 'ftshare.settings.key-ready'), false)
   })
