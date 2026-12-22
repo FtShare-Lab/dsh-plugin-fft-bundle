@@ -4,6 +4,29 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循
 [SemVer](https://semver.org/lang/zh-CN/)。
 
+## [1.5.3] - 2026-12-22
+
+金融工作台的示例问题接入 FtShare Key 访问状态：免费示例点击时实时确认可用性，需要 Key 时引导到设置页输入框；付费示例无权限时保留为 FtShare 说明外链。依赖下界抬到 settings 0.8.5、ftshare 0.4.11、paper 0.13.2。
+
+### Added
+
+- 免费金融示例可直接点击，需要 Key 时会引导到设置输入框
+- 付费示例无权限时点击可了解 FtShare
+
+### Changed
+
+- 金融工作台统一使用 FtShare 和 FtShare Key 文案
+- 依赖下界抬到 `@dsh-ft/dsh-fft-settings >=0.8.5`、`@dsh-ft/dsh-fft-ftshare >=0.4.11`、`@dsh-ft/dsh-fft-paper-trading >=0.13.2`。
+
+### Components
+
+- `@dsh-ft/dsh-fft-settings`：0.8.4 → 0.8.5
+- `@dsh-ft/dsh-fft-ftshare`：0.4.10 → 0.4.11
+- `@dsh-ft/dsh-fft-paper-trading`：0.13.1 → 0.13.2
+- `@dsh-ft/dsh-fft-gallery`：0.1.6（不变）
+- `@dsh-ft/dsh-fft-plot`：0.2.0（不变）
+- `superkline`：0.9.0（不变）
+
 ## [1.5.2] - 2026-12-21
 
 首次验证 Key 成功后可在设置页直接选择合适的金融问题并打开金融模式；同时调整金融工作台标题间距，依赖底座 `@dsh-ft/dsh-fft-settings >=0.8.4`。
@@ -599,3 +622,4 @@ K 线改由上游 `0.6.11` 提供，FT 定制构建退场；本次只更新装�
 [1.5.0]: https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/compare/v1.4.1...v1.5.0
 [1.5.1]: https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/compare/v1.5.0...v1.5.1
 [1.5.2]: https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/compare/v1.5.1...v1.5.2
+[1.5.3]: https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/compare/v1.5.2...v1.5.3
