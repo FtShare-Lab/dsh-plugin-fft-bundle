@@ -4,6 +4,24 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循
 [SemVer](https://semver.org/lang/zh-CN/)。
 
+## [1.5.4] - 2026-12-23
+
+聊天取数被 FtShare Key 门禁拦截时，模型回复直接给出官方获取入口和设置粘贴路径；点击示例被拦仍直接打开设置。依赖下界抬到 settings 0.8.6、ftshare 0.4.12。
+
+### Changed
+
+- 聊天取数被 Key 门禁拦截时直接给出官方获取链接与设置粘贴路径
+- 依赖下界抬到 `@dsh-ft/dsh-fft-settings >=0.8.6`、`@dsh-ft/dsh-fft-ftshare >=0.4.12`。
+
+### Components
+
+- `@dsh-ft/dsh-fft-settings`：0.8.5 → 0.8.6
+- `@dsh-ft/dsh-fft-ftshare`：0.4.11 → 0.4.12
+- `@dsh-ft/dsh-fft-paper-trading`：0.13.2（不变）
+- `@dsh-ft/dsh-fft-gallery`：0.1.6（不变）
+- `@dsh-ft/dsh-fft-plot`：0.2.0（不变）
+- `superkline`：0.9.0（不变）
+
 ## [1.5.3] - 2026-12-22
 
 金融工作台的示例问题接入 FtShare Key 访问状态：免费示例点击时实时确认可用性，需要 Key 时引导到设置页输入框；付费示例无权限时保留为 FtShare 说明外链。依赖下界抬到 settings 0.8.5、ftshare 0.4.11、paper 0.13.2。
@@ -623,3 +641,4 @@ K 线改由上游 `0.6.11` 提供，FT 定制构建退场；本次只更新装�
 [1.5.1]: https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/compare/v1.5.0...v1.5.1
 [1.5.2]: https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/compare/v1.5.1...v1.5.2
 [1.5.3]: https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/compare/v1.5.2...v1.5.3
+[1.5.4]: https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/compare/v1.5.3...v1.5.4
