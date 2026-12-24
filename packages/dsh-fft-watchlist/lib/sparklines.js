@@ -6,6 +6,7 @@
  * lazily-loaded daily-close sparkline. No fabricated line is ever produced.
  */
 import { aShareCode } from './quotes.js'
+import { createHash } from 'node:crypto'
 
 const INTRADAY_SOURCE = 'ft_v4_stock_realtime_minute_kline'
 const DAILY_SOURCE = 'ft_v1_stock_candlesticks'
@@ -112,26 +113,36 @@ function roundPct(value) {
 }
 
 /**
- * @param {{getData: () => any, clock?: () => number, intradayTtlMs?: number, maxDailyNewPerRequest?: number, maxDailyNewPerDay?: number, dailyLimit?: number}} options
+ * @param {{getData: () => any, resolveKey?: () => Promise<string | undefined> | string | undefined, clock?: () => number, intradayTtlMs?: number, intradayFailureCooldownMs?: number, maxAnonymousNewPerRequest?: number, maxAnonymousNewPerDay?: number, maxKeyedNewPerRequest?: number, maxKeyedNewPerDay?: number, dailyLimit?: number}} options
  */
 export function createSparklineService({
   getData,
+  resolveKey,
   clock = Date.now,
   intradayTtlMs = 60_000,
-  maxDailyNewPerRequest = 3,
-  maxDailyNewPerDay = 20,
+  intradayFailureCooldownMs = 5 * 60_000,
+  maxAnonymousNewPerRequest = 3,
+  maxAnonymousNewPerDay = 20,
+  maxKeyedNewPerRequest = 20,
+  maxKeyedNewPerDay = 100,
   dailyLimit = 20,
 } = {}) {
   const dailyCache = new Map()
   const intradayCache = new Map()
   let intradayDisabledDay = ''
-  let dailyBudgetDay = ''
-  let dailyBudgetUsed = 0
+  let intradayDisabledKeyId = ''
+  let intradayRetryAfter = 0
+  let intradayRetryKeyId = ''
+  const budgets = {
+    anonymous: { day: '', used: 0 },
+    keyed: { day: '', used: 0 },
+  }
 
-  function ensureBudgetDay(day) {
-    if (dailyBudgetDay !== day) {
-      dailyBudgetDay = day
-      dailyBudgetUsed = 0
+  function ensureBudgetDay(tier, day) {
+    const budget = budgets[tier]
+    if (budget.day !== day) {
+      budget.day = day
+      budget.used = 0
     }
   }
 
@@ -150,14 +161,8 @@ export function createSparklineService({
   async function fetchDaily(symbol, day) {
     const cached = cachedDaily(symbol, day)
     if (cached !== undefined) return cached.data
-    ensureBudgetDay(day)
     const data = getData()
     if (data === undefined || typeof data.call !== 'function') return undefined
-    if (dailyBudgetUsed >= maxDailyNewPerDay) {
-      dailyCache.set(symbol, { day, data: null })
-      return null
-    }
-    dailyBudgetUsed += 1
     let line
     try {
       const result = await data.call(DAILY_SOURCE, {
@@ -270,8 +275,22 @@ export function createSparklineService({
       }
       const now = clock()
       const day = zoneDay(now)
-      ensureBudgetDay(day)
-      if (intradayDisabledDay !== '' && intradayDisabledDay !== day) intradayDisabledDay = ''
+      let key = null
+      if (typeof resolveKey === 'function') {
+        try {
+          const resolved = await resolveKey()
+          if (typeof resolved === 'string' && resolved.trim() !== '') key = resolved.trim()
+        } catch {
+          key = null
+        }
+      }
+      const anonymous = key === null
+      const tier = anonymous ? 'anonymous' : 'keyed'
+      const keyId = key === null ? '' : createHash('sha256').update(key).digest('hex').slice(0, 16)
+      const maxNewPerRequest = anonymous ? maxAnonymousNewPerRequest : maxKeyedNewPerRequest
+      const maxNewPerDay = anonymous ? maxAnonymousNewPerDay : maxKeyedNewPerDay
+      ensureBudgetDay(tier, day)
+      const budget = budgets[tier]
       const lines = []
       const attempted = new Set()
       const remaining = []
@@ -292,13 +311,18 @@ export function createSparklineService({
       }
       let mode = lines.some(line => line.kind === 'intraday') ? 'intraday' : lines.some(line => line.kind === 'daily') ? 'daily' : 'none'
       let intradayWorked = false
-      if (remaining.length > 0 && intradayDisabledDay !== day) {
+      const intradayDenied = intradayDisabledDay === day && intradayDisabledKeyId === keyId
+      const intradayCoolingDown = intradayRetryAfter > now && intradayRetryKeyId === keyId
+      if (remaining.length > 0 && !anonymous && !intradayDenied && !intradayCoolingDown) {
         const batch = remaining.slice(0, 20)
         const wanted = new Set(batch.map(symbol => aShareCode(symbol)))
         const result = await fetchIntraday(batch, wanted, day, now)
         if (result.denied) {
           intradayDisabledDay = day
+          intradayDisabledKeyId = keyId
         } else if (result.ok) {
+          intradayRetryAfter = 0
+          intradayRetryKeyId = ''
           intradayWorked = true
           for (const line of result.lines) {
             lines.push(line)
@@ -307,24 +331,28 @@ export function createSparklineService({
           // stay hidden instead of triggering single-symbol daily fallbacks.
           for (const symbol of batch) attempted.add(symbol)
           mode = 'intraday'
+        } else {
+          intradayRetryAfter = now + intradayFailureCooldownMs
+          intradayRetryKeyId = keyId
         }
       }
       if (!intradayWorked) {
         let fetchedThisRequest = 0
         for (const symbol of remaining) {
           if (attempted.has(symbol)) continue
-          if (fetchedThisRequest >= maxDailyNewPerRequest) break
+          if (fetchedThisRequest >= maxNewPerRequest) break
           const data = getData()
           if (data === undefined || typeof data.call !== 'function') {
             attempted.add(symbol)
             continue
           }
-          if (cachedDaily(symbol, day) === undefined && dailyBudgetUsed >= maxDailyNewPerDay) {
+          if (cachedDaily(symbol, day) === undefined && budget.used >= maxNewPerDay) {
             attempted.add(symbol)
             continue
           }
           attempted.add(symbol)
           fetchedThisRequest += 1
+          if (cachedDaily(symbol, day) === undefined) budget.used += 1
           const line = await fetchDaily(symbol, day)
           if (line !== undefined && line !== null) lines.push(line)
         }
@@ -337,6 +365,7 @@ export function createSparklineService({
         attempted: [...attempted],
         deferred,
         mode,
+        tier,
         fetchedAt: new Date(now).toISOString(),
       }
     },

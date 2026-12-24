@@ -257,7 +257,16 @@ export function apply(ctx, config = {}) {
   }
   const quotes = createQuoteService({ getData })
   const search = createSearchService({ getData })
-  const sparklines = createSparklineService({ getData })
+  const resolveKey = async () => {
+    try {
+      const settings = typeof ctx.get === 'function' ? ctx.get('ftshareSettings') : ctx.ftshareSettings
+      const key = await settings?.apiKey?.resolve?.()
+      return typeof key === 'string' && key.trim() !== '' ? key : undefined
+    } catch {
+      return undefined
+    }
+  }
+  const sparklines = createSparklineService({ getData, resolveKey })
   ctx.inject?.(['connection'], scope => {
     const connection = scope.get?.('connection') ?? scope.connection
     if (connection === undefined || typeof connection.fetch?.register !== 'function') return

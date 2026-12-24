@@ -15,6 +15,7 @@ test('v4-capable keys fetch one intraday batch for all requested A shares', asyn
   const calls = []
   const service = createSparklineService({
     clock: () => NOW,
+    resolveKey: () => 'paid-key',
     getData: () => ({
       async call(name, args) {
         calls.push([name, args])
@@ -36,6 +37,7 @@ test('v4-capable keys fetch one intraday batch for all requested A shares', asyn
   const result = await service.fetchSparklines(['600519.XSHG', '000001.SZ', '600519.XSHG', '00700.HK'])
   assert.equal(result.ok, true)
   assert.equal(result.mode, 'intraday')
+  assert.equal(result.tier, 'keyed')
   assert.equal(calls.length, 1)
   assert.equal(calls[0][0], 'ft_v4_stock_realtime_minute_kline')
   assert.deepEqual(calls[0][1], { symbols: ['600519.XSHG', '000001.SZ'] })
@@ -46,18 +48,16 @@ test('v4-capable keys fetch one intraday batch for all requested A shares', asyn
   assert.deepEqual(result.deferred, [])
 })
 
-test('v1-only keys degrade to at most three new daily requests per request, then cache and finish lazily', async () => {
+test('anonymous callers never probe v4, fetch at most three new dailies per request and lazy-load the rest', async () => {
   const calls = []
   const service = createSparklineService({
     clock: () => NOW,
-    maxDailyNewPerRequest: 3,
-    maxDailyNewPerDay: 20,
+    resolveKey: () => undefined,
+    maxAnonymousNewPerRequest: 3,
+    maxAnonymousNewPerDay: 20,
     getData: () => ({
       async call(name, args) {
         calls.push([name, args])
-        if (name === 'ft_v4_stock_realtime_minute_kline') {
-          return { ok: false, state: 'denied', rows: [], notice: { code: '403', message: '订阅未开通该接口' } }
-        }
         assert.equal(name, 'ft_v1_stock_candlesticks')
         assert.equal(args.interval_unit, 'Day')
         assert.equal(args.adjust_kind, 'forward')
@@ -69,19 +69,20 @@ test('v1-only keys degrade to at most three new daily requests per request, then
   const first = await service.fetchSparklines(symbols)
   assert.equal(first.ok, true)
   assert.equal(first.mode, 'daily')
+  assert.equal(first.tier, 'anonymous')
   assert.equal(first.sparklines.length, 3)
   assert.ok(first.sparklines.every(line => line.kind === 'daily' && line.label === '日线' && line.points.length === 4))
   assert.ok(first.sparklines[0].changePct > 0)
   assert.deepEqual(first.attempted, symbols.slice(0, 3))
   assert.deepEqual(first.deferred, symbols.slice(3))
-  assert.equal(calls.filter(([name]) => name === 'ft_v4_stock_realtime_minute_kline').length, 1)
+  assert.equal(calls.filter(([name]) => name === 'ft_v4_stock_realtime_minute_kline').length, 0)
   assert.equal(calls.filter(([name]) => name === 'ft_v1_stock_candlesticks').length, 3)
 
   const second = await service.fetchSparklines(symbols)
   assert.equal(second.mode, 'daily')
   assert.equal(second.sparklines.length, 5)
   assert.deepEqual(second.deferred, [])
-  assert.equal(calls.filter(([name]) => name === 'ft_v4_stock_realtime_minute_kline').length, 1)
+  assert.equal(calls.filter(([name]) => name === 'ft_v4_stock_realtime_minute_kline').length, 0)
   assert.equal(calls.filter(([name]) => name === 'ft_v1_stock_candlesticks').length, 5)
 
   const third = await service.fetchSparklines(symbols)
@@ -89,12 +90,42 @@ test('v1-only keys degrade to at most three new daily requests per request, then
   assert.equal(calls.filter(([name]) => name === 'ft_v1_stock_candlesticks').length, 5)
 })
 
-test('v1 daily budget caps new symbols per day and cached entries survive a new request', async () => {
+test('a saved free key gets its whole visible batch of daily sparklines without the anonymous three-item cap', async () => {
+  const calls = []
+  const service = createSparklineService({
+    clock: () => NOW,
+    resolveKey: () => 'free-key',
+    getData: () => ({
+      async call(name) {
+        calls.push(name)
+        if (name === 'ft_v4_stock_realtime_minute_kline') return { ok: false, state: 'denied', rows: [], notice: { code: '403', message: '订阅未开通该接口' } }
+        return { ok: true, state: 'available', rows: dailyRows(20 + calls.length) }
+      },
+    }),
+  })
+  const symbols = ['600000.SH', '600001.SH', '600002.SH', '600003.SH', '600004.SH']
+  const first = await service.fetchSparklines(symbols)
+  assert.equal(first.ok, true)
+  assert.equal(first.mode, 'daily')
+  assert.equal(first.tier, 'keyed')
+  assert.equal(first.sparklines.length, 5)
+  assert.deepEqual(first.attempted, symbols)
+  assert.deepEqual(first.deferred, [])
+  assert.equal(calls.filter(name => name === 'ft_v4_stock_realtime_minute_kline').length, 1)
+  assert.equal(calls.filter(name => name === 'ft_v1_stock_candlesticks').length, 5)
+  const second = await service.fetchSparklines(symbols)
+  assert.equal(second.sparklines.length, 5)
+  assert.equal(calls.filter(name => name === 'ft_v4_stock_realtime_minute_kline').length, 1)
+  assert.equal(calls.filter(name => name === 'ft_v1_stock_candlesticks').length, 5)
+})
+
+test('keyed daily budget is only a defensive daily cap and cached entries survive later requests', async () => {
   let dailyCalls = 0
   const service = createSparklineService({
     clock: () => NOW,
-    maxDailyNewPerRequest: 3,
-    maxDailyNewPerDay: 4,
+    resolveKey: () => 'free-key',
+    maxKeyedNewPerRequest: 20,
+    maxKeyedNewPerDay: 4,
     getData: () => ({
       async call(name) {
         if (name === 'ft_v4_stock_realtime_minute_kline') return { ok: false, state: 'denied', rows: [] }
@@ -105,7 +136,7 @@ test('v1 daily budget caps new symbols per day and cached entries survive a new 
   })
   const symbols = ['600000.SH', '600001.SH', '600002.SH', '600003.SH', '600004.SH']
   const first = await service.fetchSparklines(symbols)
-  assert.equal(first.sparklines.length, 3)
+  assert.equal(first.sparklines.length, 4)
   const second = await service.fetchSparklines(symbols.slice(3))
   assert.equal(second.sparklines.length, 1)
   assert.equal(second.deferred.length, 0)
