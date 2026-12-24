@@ -189,4 +189,77 @@ describe('agent guidance', () => {
     assert.match(text, /\[Background\]/u)
     assert.match(text, /\[What I suggest\]/u)
   })
+
+  it('tells the Agent the card rechecks automatically instead of pointing at an absent button', () => {
+    const zh = build({ phase: 'missing', code: '未记录', message: '' })
+    assert.match(zh, /卡片会自动重新检测/u)
+    assert.doesNotMatch(zh, /点「重新检测」/u)
+    const en = build({ zh: false, phase: 'missing', code: 'x', message: '' })
+    assert.match(en, /the card rechecks automatically/iu)
+    assert.doesNotMatch(en, /press "Check again"/u)
+  })
+})
+
+describe('K-line diagnosis guidance', () => {
+  const paths = {
+    cacheDir: '/cache/dsh_kline',
+    venv: '/cache/dsh_kline/venv',
+    hostPid: '4242',
+    backendStatusPath: '/cache/dsh_kline/logs/backend-4242.json',
+    backendLogPath: '/cache/dsh_kline/logs/backend-4242.log',
+    servicesDir: '/cache/dsh_kline/runtime/services',
+    bootstrapLog: '/cache/dsh_kline/bootstrap.log',
+  }
+  const status = { python: { version: '3.12.14', path: paths.venv }, deps: { count: 42, talib: '0.8.2' } }
+
+  function build(input) {
+    const spec = loadClient(input.zh === false ? 'en-US' : 'zh-CN')
+    const exportsObject = spec.factory(id => {
+      if (id === 'react') return fakeReact()
+      throw new Error(`unexpected require: ${id}`)
+    })
+    return exportsObject.buildDebugGuidance({
+      cacheDir: paths.cacheDir,
+      venv: paths.venv,
+      hostPid: paths.hostPid,
+      statusPath: paths.backendStatusPath,
+      logPath: paths.backendLogPath,
+      servicesDir: paths.servicesDir,
+      bootstrapLog: paths.bootstrapLog,
+      pythonVersion: status.python.version,
+      depsCount: status.deps.count,
+      talib: status.deps.talib,
+      ...input,
+    })
+  }
+
+  it('is a self-contained read-only brief with the host-confirmed paths and PID', () => {
+    const text = build({ zh: true })
+    assert.match(text, /【背景】/u)
+    assert.match(text, /Python 3\.12\.14/u)
+    assert.match(text, /42 个包（含 TA-Lib 0\.8\.2）/u)
+    assert.match(text, /不代表 K 线服务正常/u)
+    assert.match(text, /PID：4242/u)
+    assert.match(text, /backend-4242\.json/u)
+    assert.match(text, /backend-4242\.log/u)
+    assert.match(text, /bootstrap\.log/u)
+    assert.match(text, /service_url/u)
+    assert.match(text, /不要假定固定端口/u)
+    assert.doesNotMatch(text, /端口 8765|listening on port/u)
+    assert.match(text, /只读检查/u)
+    assert.match(text, /不要自动结束进程/u)
+    assert.match(text, /不要输出 API Key、Token 或完整环境变量/u)
+    assert.match(text, /结论 \/ 证据 \/ 建议动作/u)
+  })
+
+  it('speaks English with the same evidence and boundary', () => {
+    const text = build({ zh: false })
+    assert.match(text, /\[Background\]/u)
+    assert.match(text, /read-only/iu)
+    assert.match(text, /host PID: 4242/iu)
+    assert.match(text, /backend-4242\.json/u)
+    assert.match(text, /do not assume a fixed port/iu)
+    assert.match(text, /service_url/u)
+    assert.match(text, /Conclusion \/ Evidence \/ Recommended actions/u)
+  })
 })

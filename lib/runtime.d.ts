@@ -33,7 +33,7 @@ export declare const PYTHON_ASSETS: Readonly<Record<string, {
     readonly target: string;
     readonly sha256: string;
 }>>;
-type RuntimePhase = 'missing' | 'installing' | 'starting' | 'ready' | 'failed' | 'cancelled';
+type RuntimePhase = 'missing' | 'installing' | 'ready' | 'failed' | 'cancelled';
 /** One read of the runtime card's state. */
 export interface RuntimeStatus {
     phase: RuntimePhase;
@@ -55,11 +55,6 @@ export interface RuntimeStatus {
     deps?: {
         count?: number;
         talib?: string;
-    };
-    service?: {
-        status: string;
-        address?: string;
-        checkedAt?: string;
     };
     /** Short current sub-operation shown under the single status line. */
     detail?: string;
@@ -138,6 +133,13 @@ export declare function runtimePaths(baseUrl: string): {
     cacheDir: string;
     venv: string;
     packageRoot?: string;
+    hostPid: string;
+    logsDir: string;
+    servicesDir: string;
+    runtimeDir: string;
+    backendStatusPath: string;
+    backendLogPath: string;
+    bootstrapLog: string;
 };
 /**
  * Requirements the chart package pulls straight from GitHub.

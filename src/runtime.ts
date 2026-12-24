@@ -18,7 +18,7 @@
 
 import { spawn, type ChildProcess } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
-import { createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { mkdtemp, rename, rm, stat } from 'node:fs/promises'
 import { once } from 'node:events'
 import { homedir } from 'node:os'
@@ -63,7 +63,7 @@ export const PYTHON_ASSETS: Readonly<Record<string, { readonly target: string; r
   'win32-arm64': { target: 'aarch64-pc-windows-msvc', sha256: '11508ee8375b8b8381a1fe148b4ee5d07d747c41ea0de78df561ef0cdc502ed0' },
 }
 
-type RuntimePhase = 'missing' | 'installing' | 'starting' | 'ready' | 'failed' | 'cancelled'
+type RuntimePhase = 'missing' | 'installing' | 'ready' | 'failed' | 'cancelled'
 
 /** One read of the runtime card's state. */
 export interface RuntimeStatus {
@@ -79,7 +79,6 @@ export interface RuntimeStatus {
   python?: { version: string; path: string }
   venv?: { path: string }
   deps?: { count?: number; talib?: string }
-  service?: { status: string; address?: string; checkedAt?: string }
   /** Short current sub-operation shown under the single status line. */
   detail?: string
   /** Optional 0..1 progress when the current download reports a total. */
@@ -700,57 +699,6 @@ async function bootstrapKline(
   logger?.info('runtime.deps.install.result', { runId, venv: klineVenvDirectory() })
 }
 
-/** Read the latest backend status the chart shim persists for this host. */
-function readBackendStatus(): { ok?: boolean; phase?: string; error?: string; message?: string; updatedAt?: string } | undefined {
-  const directory = join(klineStateDirectory(), 'logs')
-  if (!existsSync(directory)) return undefined
-  const hostPid = String(process.env.DSH_KLINE_HOST_PID || process.pid)
-  const preferred = `backend-${hostPid}.json`
-  let selected: { at: number; value: Record<string, unknown> } | undefined
-  for (const name of readdirSync(directory)) {
-    if (!name.startsWith('backend-') || !name.endsWith('.json')) continue
-    if (name !== preferred && existsSync(join(directory, preferred))) continue
-    const path = join(directory, name)
-    try {
-      const value = parseJson<Record<string, unknown>>(readFileSync(path, 'utf8'))
-      if (value === undefined) continue
-      // A file written by another host process is the previous session: this
-      // process cannot reach that service, so its `ok` must not turn the card
-      // green after a restart.
-      if (value.host_process_id !== undefined && String(value.host_process_id) !== String(hostPid)) continue
-      const at = Number(value.updated_at) || statSync(path).mtimeMs
-      if (selected === undefined || at > selected.at) selected = { at, value }
-    } catch { /* one unreadable status file must not hide the others */ }
-  }
-  if (selected === undefined) return undefined
-  return {
-    ok: typeof selected.value.ok === 'boolean' ? selected.value.ok : undefined,
-    phase: typeof selected.value.phase === 'string' ? selected.value.phase : undefined,
-    error: typeof selected.value.error === 'string' ? selected.value.error : undefined,
-    message: typeof selected.value.message === 'string' ? selected.value.message : undefined,
-    updatedAt: Number.isFinite(selected.at) ? new Date(selected.at).toISOString() : undefined,
-  }
-}
-
-/** Read one locator file for the local chart service, when it exists. */
-function readServiceAddress(): string | undefined {
-  const directory = join(klineStateDirectory(), 'runtime', 'services')
-  if (!existsSync(directory)) return undefined
-  let selected: { at: number; url?: string } | undefined
-  for (const name of readdirSync(directory)) {
-    if (!name.endsWith('.json')) continue
-    const path = join(directory, name)
-    try {
-      const value = parseJson<{ service_url?: string }>(readFileSync(path, 'utf8'))
-      const at = statSync(path).mtimeMs
-      if (value?.service_url !== undefined && (selected === undefined || at > selected.at)) {
-        selected = { at, url: value.service_url }
-      }
-    } catch { /* ignore malformed locators */ }
-  }
-  return selected?.url
-}
-
 /** Probe the venv metadata without importing the chart package into the host. */
 async function probeVenv(venv: string): Promise<NonNullable<RuntimeStatus['python']> & { deps: NonNullable<RuntimeStatus['deps']> }> {
   const python = venvPython(venv)
@@ -776,7 +724,18 @@ async function probeVenv(venv: string): Promise<NonNullable<RuntimeStatus['pytho
 }
 
 /** Paths the card and the guidance prompt must agree on. */
-export function runtimePaths(baseUrl: string): { cacheDir: string; venv: string; packageRoot?: string } {
+export function runtimePaths(baseUrl: string): {
+  cacheDir: string
+  venv: string
+  packageRoot?: string
+  hostPid: string
+  logsDir: string
+  servicesDir: string
+  runtimeDir: string
+  backendStatusPath: string
+  backendLogPath: string
+  bootstrapLog: string
+} {
   let packageRoot: string | undefined
   try {
     packageRoot = klineRoot(baseUrl)
@@ -784,10 +743,22 @@ export function runtimePaths(baseUrl: string): { cacheDir: string; venv: string;
     // A missing chart package is reported by preparation, not by a path read.
     packageRoot = undefined
   }
+  const cacheDir = klineStateDirectory()
+  const logsDir = join(cacheDir, 'logs')
+  const hostPid = String(process.env.DSH_KLINE_HOST_PID || process.pid)
+  const explicitRuntimeDir = String(process.env.DSH_KLINE_RUNTIME_DIR ?? '').trim()
+  const runtimeDir = explicitRuntimeDir === '' ? join(cacheDir, 'runtime') : resolve(explicitRuntimeDir)
   return {
-    cacheDir: klineStateDirectory(),
+    cacheDir,
     venv: klineVenvDirectory(),
     ...(packageRoot === undefined ? {} : { packageRoot }),
+    hostPid,
+    logsDir,
+    servicesDir: join(runtimeDir, 'services'),
+    runtimeDir,
+    backendStatusPath: join(logsDir, `backend-${hostPid}.json`),
+    backendLogPath: join(logsDir, `backend-${hostPid}.log`),
+    bootstrapLog: join(cacheDir, 'bootstrap.log'),
   }
 }
 
@@ -871,16 +842,6 @@ async function verifyVenv(venv: string): Promise<string | undefined> {
   return value
 }
 
-/** Whether the chart service accepts a connection on its locator address. */
-async function serviceAnswers(address: string): Promise<boolean> {
-  try {
-    await fetch(address, { signal: AbortSignal.timeout(1_200) })
-    return true
-  } catch {
-    return false
-  }
-}
-
 /**
  * Marker the chart launcher writes while its own bootstrap owns the venv.
  *
@@ -914,20 +875,23 @@ function klineBootstrapRunning(venv: string): boolean {
   }
 }
 
-/** Build one observation from the filesystem and the chart's persisted status. */
+/**
+ * Build one observation of the Python environment only.
+ *
+ * Whether the K-line backend or its chart service is running is deliberately
+ * out of scope: those processes have their own lifecycle and surface. The card
+ * is ready exactly when its interpreter exists, is new enough, and the venv
+ * can import the chart stack.
+ */
 async function observe(): Promise<RuntimeStatus> {
   const venv = klineVenvDirectory()
   const python = venvPython(venv)
-  const backend = readBackendStatus()
-  const service = readServiceAddress()
   const updatedAt = new Date().toISOString()
   if (!existsSync(python)) {
     return {
       phase: 'missing', step: 0, totalSteps: TOTAL_STEPS,
       message: 'Python 运行环境尚未配置。',
       updatedAt,
-      ...(backend?.error === undefined ? {} : { errorCode: backend.error }),
-      service: { status: backend?.phase ?? 'missing', ...(service === undefined ? {} : { address: service }) },
     }
   }
   const base = venvBaseVersion(venv)
@@ -937,7 +901,7 @@ async function observe(): Promise<RuntimeStatus> {
       message: `venv 的解释器是 Python ${base.major}.${base.minor}，低于 3.11。`,
       errorCode: 'PYTHON_VERSION',
       errorHint: '用 3.11 以上的解释器重建 venv；不要使用宿主自带的 Python。',
-      updatedAt, venv: { path: venv }, service: { status: backend?.phase ?? 'unknown' },
+      updatedAt, venv: { path: venv },
     }
   }
   let observed: Awaited<ReturnType<typeof probeVenv>>
@@ -952,7 +916,6 @@ async function observe(): Promise<RuntimeStatus> {
       errorCode: 'VENV_PROBE_FAILED',
       updatedAt,
       venv: { path: venv },
-      service: { status: 'unknown' },
     }
   }
   const broken = await verifyVenv(venv)
@@ -967,7 +930,6 @@ async function observe(): Promise<RuntimeStatus> {
         python: { version: observed.version, path: observed.path },
         venv: { path: venv },
         deps: observed.deps,
-        service: { status: backend?.phase ?? 'unknown', ...(service === undefined ? {} : { address: service }) },
       }
     }
     return {
@@ -979,37 +941,17 @@ async function observe(): Promise<RuntimeStatus> {
       python: { version: observed.version, path: observed.path },
       venv: { path: venv },
       deps: observed.deps,
-      service: { status: backend?.phase ?? 'unknown', ...(service === undefined ? {} : { address: service }) },
-    }
-  }
-  const ready = backend?.ok === true
-  if (ready && service !== undefined && !(await serviceAnswers(service))) {
-    return {
-      phase: 'failed', step: 2, totalSteps: TOTAL_STEPS,
-      message: '运行服务没有响应。',
-      errorCode: 'SERVICE_UNREACHABLE',
-      errorHint: '重开 DSH 后重新检测；解释器和依赖不用重装。',
-      updatedAt,
-      python: { version: observed.version, path: observed.path },
-      venv: { path: venv },
-      deps: observed.deps,
-      service: { status: 'unreachable', address: service },
     }
   }
   return {
-    phase: ready ? 'ready' : 'starting',
-    step: ready ? TOTAL_STEPS : 2,
+    phase: 'ready',
+    step: TOTAL_STEPS,
     totalSteps: TOTAL_STEPS,
-    message: ready ? '运行环境已就绪。' : (backend?.message ?? '正在等待运行服务。'),
+    message: '运行环境已就绪。',
     updatedAt,
     python: { version: observed.version, path: observed.path },
     venv: { path: venv },
     deps: observed.deps,
-    service: {
-      status: ready ? 'running' : (backend?.phase ?? 'starting'),
-      ...(service === undefined ? {} : { address: service }),
-      ...(backend?.updatedAt === undefined ? {} : { checkedAt: backend.updatedAt }),
-    },
   }
 }
 

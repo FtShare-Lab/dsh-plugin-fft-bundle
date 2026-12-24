@@ -262,7 +262,6 @@ window.__ModuleLoader__.load({
     const RUNTIME_TEXT = {
       missing: pick('未就绪', 'Not ready'),
       installing: pick('正在配置', 'Preparing'),
-      starting: pick('等待服务', 'Starting'),
       ready: pick('已就绪', 'Ready'),
       failed: pick('需要处理', 'Needs attention'),
       cancelled: pick('已取消', 'Cancelled'),
@@ -402,21 +401,90 @@ window.__ModuleLoader__.load({
           `Some dependencies are fetched straight from GitHub, and no package mirror can serve them:\n${github.map(line => `   - ${line}`).join('\n')}`,
         )
       return t(
-        `【背景】FT 金融工作台是 DSH 里的一个插件，其中 K 线图表的后端是 Python。它需要一套只属于自己的 Python 3.11+ 环境：venv 里装着图表后端用到的第三方包（TA-Lib、ftshare 等）。DSH 本体是 Node 应用，不带这些包，所以每台机器要单独准备一次；准备好以后，设置页的「运行环境」会显示就绪，K 线助手才能用。\n\n【现在的情况】${situation}\n\n【宿主已经确认的位置】\n- 图表后端包目录：${where.packageRoot}\n- K 线缓存目录：${where.cacheDir}\n- 环境位置（venv）：${where.venv}\n\n【我建议】用你选的 Python 3.11+ 执行\n   DSH_KLINE_PYTHON=<python 路径> \\\n   DSH_KLINE_CACHE_DIR=${where.cacheDir} \\\n   node ${where.packageRoot}/scripts/run-dsh-kline.mjs --bootstrap-runtime\n这条命令会创建上面的 venv 并安装依赖。\n\n${direct}\n\n【算成功】命令退出码 0，并且 ${where.venv}/bin/python -c "import talib, ftshare; print(talib.__version__)" 成功。\n\n【完成后】提示用户完成状态，并在 DSH 设置页的「运行环境」点「重新检测」；显示就绪就能直接打开 K 线助手，不需要重装插件。\n\n回复里请带上解释器路径与版本、命令退出码，以及你为此改过的任何配置。`,
-        `[Background] FT Finance Workbench is a plugin for DSH. Its K-line chart feature has a Python backend, so it needs a Python 3.11+ environment of its own: a venv holding the third-party packages that backend imports (TA-Lib, ftshare, and others). DSH itself is a Node application and does not ship those packages, so each machine prepares this once. When it is ready, the "Runtime" section in Settings turns ready and the K-line assistant can run.\n\n[Current situation] ${situation}\n\n[Paths the host confirmed]\n- chart backend package directory: ${where.packageRoot}\n- K-line cache directory: ${where.cacheDir}\n- environment (venv): ${where.venv}\n\n[What I suggest] Run it with a Python 3.11+ of your choice:\n   DSH_KLINE_PYTHON=<python path> \\\n   DSH_KLINE_CACHE_DIR=${where.cacheDir} \\\n   node ${where.packageRoot}/scripts/run-dsh-kline.mjs --bootstrap-runtime\nThis creates the venv above and installs its dependencies.\n\n${direct}\n\n[What counts as done] The command exits 0, and ${where.venv}/bin/python -c "import talib, ftshare; print(talib.__version__)" succeeds.\n\n[After that] Tell the user the outcome, then press "Check again" in the DSH Settings "Runtime" section; once it reads ready the K-line assistant can be opened directly — no reinstall is needed.\n\nIn your reply include the interpreter path and version, the command exit code, and any configuration you changed for this.`,
+        `【背景】FT 金融工作台是 DSH 里的一个插件，其中 K 线图表的后端是 Python。它需要一套只属于自己的 Python 3.11+ 环境：venv 里装着图表后端用到的第三方包（TA-Lib、ftshare 等）。DSH 本体是 Node 应用，不带这些包，所以每台机器要单独准备一次；准备好以后，设置页的「运行环境」会显示就绪，K 线助手才能用。\n\n【现在的情况】${situation}\n\n【宿主已经确认的位置】\n- 图表后端包目录：${where.packageRoot}\n- K 线缓存目录：${where.cacheDir}\n- 环境位置（venv）：${where.venv}\n\n【我建议】用你选的 Python 3.11+ 执行\n   DSH_KLINE_PYTHON=<python 路径> \\\n   DSH_KLINE_CACHE_DIR=${where.cacheDir} \\\n   node ${where.packageRoot}/scripts/run-dsh-kline.mjs --bootstrap-runtime\n这条命令会创建上面的 venv 并安装依赖。\n\n${direct}\n\n【算成功】命令退出码 0，并且 ${where.venv}/bin/python -c "import talib, ftshare; print(talib.__version__)" 成功。\n\n【完成后】提示用户完成状态，并在 DSH 设置页的「运行环境」查看结果；卡片会自动重新检测，显示就绪后就能直接使用 K 线助手，不需要重装插件。\n\n回复里请带上解释器路径与版本、命令退出码，以及你为此改过的任何配置。`,
+        `[Background] FT Finance Workbench is a plugin for DSH. Its K-line chart feature has a Python backend, so it needs a Python 3.11+ environment of its own: a venv holding the third-party packages that backend imports (TA-Lib, ftshare, and others). DSH itself is a Node application and does not ship those packages, so each machine prepares this once. When it is ready, the "Runtime" section in Settings turns ready and the K-line assistant can run.\n\n[Current situation] ${situation}\n\n[Paths the host confirmed]\n- chart backend package directory: ${where.packageRoot}\n- K-line cache directory: ${where.cacheDir}\n- environment (venv): ${where.venv}\n\n[What I suggest] Run it with a Python 3.11+ of your choice:\n   DSH_KLINE_PYTHON=<python path> \\\n   DSH_KLINE_CACHE_DIR=${where.cacheDir} \\\n   node ${where.packageRoot}/scripts/run-dsh-kline.mjs --bootstrap-runtime\nThis creates the venv above and installs its dependencies.\n\n${direct}\n\n[What counts as done] The command exits 0, and ${where.venv}/bin/python -c "import talib, ftshare; print(talib.__version__)" succeeds.\n\n[After that] Tell the user the outcome and check the DSH Settings "Runtime" section; the card rechecks automatically, and once it reads ready the K-line assistant can be used directly — no reinstall is needed.\n\nIn your reply include the interpreter path and version, the command exit code, and any configuration you changed for this.`,
       )
     }
 
-    function RuntimeCard() {
+    /**
+     * Build the read-only diagnosis brief for an Agent when K-line is unusable
+     * after the Python environment itself is ready. It carries the paths and PID
+     * only the host knows; the Agent inspects live status and logs itself.
+     */
+    function buildDebugGuidance({
+      zh,
+      hostPid,
+      statusPath,
+      logPath,
+      servicesDir,
+      bootstrapLog,
+      cacheDir,
+      venv,
+      pythonVersion,
+      depsCount,
+      talib,
+    }) {
+      const t = (zhText, enText) => (zh ? zhText : enText)
+      const unknown = t('（未知）', '(unknown)')
+      const pid = hostPid || unknown
+      const stateDir = cacheDir || unknown
+      const venvPath = venv || unknown
+      const serviceDir = servicesDir || unknown
+      const status = statusPath || t('（未知的后端状态文件）', '(unknown backend status file)')
+      const log = logPath || t('（未知的后端日志）', '(unknown backend log)')
+      const bootstrap = bootstrapLog || t('（未知的 bootstrap 日志）', '(unknown bootstrap log)')
+      const python = pythonVersion ? `Python ${pythonVersion}` : t('Python（版本未知）', 'Python (version unknown)')
+      const packageCount = depsCount === undefined ? t('若干', 'several') : String(depsCount)
+      const tang = talib === undefined ? '' : t(`（含 TA-Lib ${talib}）`, ` (including TA-Lib ${talib})`)
+      const tangEn = talib === undefined ? '' : ` (including TA-Lib ${talib})`
+
+      return t(
+        `【背景】\n我在 DSH 的「运行环境」里看到 Python 环境已就绪：${python}，venv 位于 ${venvPath}，已安装 ${packageCount} 个包${tang}。这只代表 Python 环境可用，不代表 K 线服务正常。现在我使用 K 线时不可用（打不开、一直等待，或提示服务不可用）。\n\n【请先只读排查】\n当前 DSH 宿主进程 PID：${pid}；K 线状态目录：${stateDir}。\n1. 读取 ${status}：它是否存在？记录 ok、phase、error、runtime.stage、failure_code、updated_at、launcher_process_id。\n2. 检查记录中的启动器进程和后端进程是否存活；查看 ${serviceDir} 下归属于当前宿主的服务定位记录，从 service_url 读取实际监听地址（端口可能是随机或被回退的，不要假定固定端口），并确认该地址是否有服务在监听。\n3. 查看 ${log} 和 ${bootstrap} 的末尾，寻找端口占用、权限不足、Python 导入失败、依赖安装失败、启动超时等证据。\n4. 判断最符合哪一类：正常启动中 / 启动器没有起来 / 后端崩溃或恢复循环 / 依赖或版本口径不一致 / 图表 HTTP 服务异常 / Key 或网络问题。\n5. 给我一个结论和下一步：如果只需重启 DSH，请明确说；如果需要我改配置、重装或查看日志，请给出具体操作和对应证据。\n\n【边界】\n只读检查，不要自动结束进程、重装依赖或修改环境；需要写入的操作先征得我同意。不要输出 API Key、Token 或完整环境变量，引用日志时去掉敏感内容。\n用中文回答，最后给出「结论 / 证据 / 建议动作」三部分。`,
+        `[Background]\nThe "Runtime" card in DSH reports that the Python environment is ready: ${python}, venv at ${venvPath}, ${packageCount} packages installed${tangEn}. This only means the Python environment is usable, not that the K-line service is healthy. The K-line feature is currently unavailable for me (it will not open, keeps waiting, or reports that the service is unavailable).\n\n[Read-only diagnosis first]\nCurrent DSH host PID: ${pid}; K-line state directory: ${stateDir}.\n1. Read ${status}: does it exist? Record ok, phase, error, runtime.stage, failure_code, updated_at and launcher_process_id.\n2. Check whether the launcher process and backend process recorded there are alive; inspect the service locator for this host under ${serviceDir}, read the actual listening address from its service_url (the port may be random or fall back, so do not assume a fixed port), and confirm whether anything is listening there.\n3. Inspect the end of ${log} and ${bootstrap} for evidence of port conflicts, permission errors, Python import failures, dependency installation failures or startup timeouts.\n4. Classify what best fits: normal startup / launcher never started / backend crash-recovery loop / dependency or version mismatch / chart HTTP service unhealthy / Key or network issue.\n5. Give me a conclusion and next step: say clearly if restarting DSH is enough; if I need to change configuration, reinstall or inspect logs, give the exact action and supporting evidence.\n\n[Boundaries]\nRead-only: do not terminate processes, reinstall dependencies or modify the environment; ask for my consent before any write operation. Do not print API keys, tokens or full environment variables; redact secrets when quoting logs.\nAnswer in English with three parts: Conclusion / Evidence / Recommended actions.`,
+      )
+    }
+
+    /** Open a fresh finance-mode conversation with its composer prefilled; never auto-send. */
+    function openFinanceConversation(workspace, prompt) {
+      if (workspace === undefined || workspace === null || typeof workspace.startSession !== 'function') return false
+      try {
+        workspace.startSession(undefined, {
+          agentPreset: FINANCE_PRESET_ID,
+          prompt,
+          clearPreviousDraft: false,
+        })
+        return true
+      } catch (error) {
+        console.warn('dsh-fft: could not open a finance conversation', error)
+        return false
+      }
+    }
+
+    function createRuntimeCard(getWorkspace) {
+      return function RuntimeCard({ close } = {}) {
       const [state, setState] = useState({ phase: 'loading', busy: false })
       const [message, setMessage] = useState(undefined)
       const [detailsOpen, setDetailsOpen] = useState(false)
       // A card that was visible while the runtime was not ready stays open
       // after it becomes ready; a card that mounts already ready starts closed.
       const wasNotReady = useRef(false)
+      // Stays true for the mounted card after this session finishes configuring,
+      // so the completion tip and entry animation share the first ready render.
+      const completedHere = useRef(false)
       const load = useCallback(async (fresh = false) => {
         try {
           const body = await readRuntime(undefined, fresh)
+          const phase = body.status?.phase
+          if (phase === 'ready') {
+            if (wasNotReady.current) {
+              wasNotReady.current = false
+              completedHere.current = true
+              setDetailsOpen(true)
+            }
+          } else if (phase !== undefined) {
+            wasNotReady.current = true
+            completedHere.current = false
+          }
           setState({
             phase: 'ready',
             status: body.status,
@@ -425,6 +493,7 @@ window.__ModuleLoader__.load({
             configError: body.configError,
             paths: body.paths,
             requirements: body.requirements,
+            justConfigured: completedHere.current,
             busy: false,
           })
         } catch (error) {
@@ -445,7 +514,7 @@ window.__ModuleLoader__.load({
       useEffect(() => {
         if (state.phase !== 'ready') return undefined
         const phase = state.status?.phase
-        const interval = phase === 'installing' || phase === 'starting'
+        const interval = phase === 'installing'
           ? 1000
           : phase === 'missing' ? 3000 : phase === 'failed' ? 8000 : 0
         if (interval === 0) return undefined
@@ -458,8 +527,6 @@ window.__ModuleLoader__.load({
       useEffect(() => {
         const phase = state.status?.phase
         if (phase === undefined) return
-        if (phase !== 'ready') wasNotReady.current = true
-        else if (wasNotReady.current) setDetailsOpen(true)
         try {
           if (phase === 'ready') globalThis.sessionStorage?.setItem('dsh-fft:runtime-ready', '1')
           else globalThis.sessionStorage?.removeItem('dsh-fft:runtime-ready')
@@ -510,24 +577,46 @@ window.__ModuleLoader__.load({
       }, [])
 
 
-    const guide = useCallback(async () => {
-      const status = state.status
-      const paths = state.paths ?? {}
-      const prompt = buildGuidance({
-        zh: ZH,
-        phase: status?.phase ?? 'missing',
-        code: status?.errorCode ?? pick('未记录', 'not recorded'),
-        message: (status?.message ?? '').replace(/[。.]$/, ''),
-        packageRoot: paths.packageRoot,
-        cacheDir: paths.cacheDir,
-        venv: paths.venv,
-        github: state.requirements?.github ?? [],
-      })
-      // Copy first: it is the safe path when a draft is waiting, and the
-      // new-session API gives no draft snapshot to inspect from this card.
-      await copy(prompt)
-      setMessage(pick('指引已复制，请粘贴到 Agent 对话。', 'Guidance copied; paste it into an Agent conversation.'))
-    }, [copy, state.paths, state.requirements, state.status])
+      const startChat = useCallback(prompt => {
+        if (!openFinanceConversation(getWorkspace(), prompt)) return false
+        if (typeof close === 'function') close()
+        return true
+      }, [close])
+      const guide = useCallback(() => {
+        const status = state.status
+        const paths = state.paths ?? {}
+        const prompt = buildGuidance({
+          zh: ZH,
+          phase: status?.phase ?? 'missing',
+          code: status?.errorCode ?? pick('未记录', 'not recorded'),
+          message: (status?.message ?? '').replace(/[。.]$/, ''),
+          packageRoot: paths.packageRoot,
+          cacheDir: paths.cacheDir,
+          venv: paths.venv,
+          github: state.requirements?.github ?? [],
+        })
+        // Same tested startSession path as the preset questions: the prompt is
+        // prefilled in a fresh finance-mode composer and never auto-sent.
+        if (!startChat(prompt)) setMessage(pick('当前宿主无法打开新对话。', 'This host could not open a new conversation.'))
+      }, [startChat, state.paths, state.requirements, state.status])
+      const debug = useCallback(() => {
+        const status = state.status
+        const paths = state.paths ?? {}
+        const prompt = buildDebugGuidance({
+          zh: ZH,
+          hostPid: paths.hostPid,
+          statusPath: paths.backendStatusPath,
+          logPath: paths.backendLogPath,
+          servicesDir: paths.servicesDir,
+          bootstrapLog: paths.bootstrapLog,
+          cacheDir: paths.cacheDir,
+          venv: paths.venv,
+          pythonVersion: status?.python?.version,
+          depsCount: status?.deps?.count,
+          talib: status?.deps?.talib,
+        })
+        if (!startChat(prompt)) setMessage(pick('当前宿主无法打开新对话。', 'This host could not open a new conversation.'))
+      }, [startChat, state.paths, state.status])
       if (state.phase === 'loading') {
         return h('section', { className: 'ftshare-settings ftr', 'data-ft-runtime-card': '', 'aria-busy': 'true' },
           h('style', null, RUNTIME_CSS),
@@ -549,7 +638,6 @@ window.__ModuleLoader__.load({
       const python = status?.python
       const venv = status?.venv
       const deps = status?.deps
-      const service = status?.service
       const detailRows = [
         h(RuntimeRow, {
           key: 'python', label: pick('解释器', 'Interpreter'),
@@ -567,17 +655,11 @@ window.__ModuleLoader__.load({
           status: deps === undefined ? (phase === 'installing' ? pick('安装中', 'Installing') : pick('未配置', 'Not configured')) : pick('已安装', 'Installed'),
           onCopy: venv?.path === undefined ? undefined : () => void copy(venv.path),
         }),
-        h(RuntimeRow, {
-          key: 'service', label: pick('运行服务', 'Service'),
-          value: service?.address ?? (phase === 'ready' ? pick('运行中', 'Running') : pick('未配置', 'Not configured')),
-          meta: service?.checkedAt === undefined ? undefined : pick('最近检查：', 'Checked: ') + new Date(service.checkedAt).toLocaleString(),
-          tone: phase === 'ready' ? 'ok' : phase === 'failed' ? 'warn' : 'muted',
-          status: phase === 'ready' ? pick('运行中', 'Running') : phase === 'failed' ? pick('需要处理', 'Needs attention') : pick('未配置', 'Not configured'),
-        }),
       ]
       const progressPercent = status?.progress === undefined
         ? Math.min(100, ((status?.step ?? 0) + 1) / (status?.totalSteps ?? 3) * 100)
         : Math.min(100, status.progress * 100)
+      const justConfigured = state.justConfigured === true
       return h('section', { className: 'ftshare-settings ftr', 'data-ft-runtime-card': '', 'aria-busy': state.busy || phase === 'installing' },
         h('style', null, RUNTIME_CSS),
         h('header', { className: 'ftr-head' },
@@ -589,6 +671,16 @@ window.__ModuleLoader__.load({
           h('span', { className: 'ftr-name' }, pick('Python 环境', 'Python environment')),
           phase === 'ready' ? h('span', { className: `ftr-value ftr-${tone}` }, python?.version ?? '') : null,
         ),
+        phase === 'ready' && justConfigured ? h('p', { className: 'ftr-just-hint', role: 'status' },
+          h('svg', { viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: '1.5', strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' },
+            h('circle', { cx: '8', cy: '8', r: '6.2' }),
+            h('path', { d: 'm5.2 8.1 1.9 1.9 3.7-3.9' }),
+          ),
+          h('span', null, pick(
+            'Python 环境已配置完成。若 K 线不可用，请退出并重新打开 DSH',
+            'The Python environment is ready. If K-line is unavailable, quit and reopen DSH.',
+          )),
+        ) : null,
         phase === 'missing' || phase === 'failed' || phase === 'cancelled' ? h('p', { className: 'ftr-notice' },
           pick('K 线助手需要 Python 3.11 或更新版本。安装后若 K 线无法恢复，重开 DSH 即可。',
             'The K-line assistant needs Python 3.11+. Data tools, paper trading and the gallery remain available. It rechecks automatically; reinstall is not required. If the runtime connection stopped, reopen DSH.'),
@@ -607,22 +699,38 @@ window.__ModuleLoader__.load({
           h('div', { className: 'ftr-hint' }, status?.apiKeyConfigured === false
             ? pick('安装期间可以离开此页面。可继续配置 FtShare Key 使用 K 线助手之外的其他功能', 'You can leave this page during installation; you can also configure an FtShare Key while everything except the K-line assistant keeps working.')
             : pick('安装期间可以离开此页面，使用 K 线助手之外的其他功能', 'You can leave this page during installation and use everything except the K-line assistant.')),
-        ) : phase === 'starting' ? h('div', { className: 'ftr-status-line ftr-starting' },
-          h('span', { className: 'ftr-spinner', 'aria-hidden': 'true' }),
-          h('span', null, status.message),
         ) : null,
         phase === 'failed' && status.errorCode ? h('p', { className: 'ftr-error', role: 'alert' }, `${status.errorCode} · ${status.message}`) : null,
         phase === 'failed' && status.errorHint ? h('p', { className: 'ftr-hint ftr-hint-error' }, status.errorHint) : null,
         phase === 'cancelled' ? h('p', { className: 'ftr-hint' }, status.errorHint ?? pick('已取消，可继续。', 'Cancelled; you can continue.')) : null,
         phase === 'ready'
-          ? h('details', {
-              className: 'ftr-details',
-              open: detailsOpen,
-              onToggle: event => setDetailsOpen(event.currentTarget.open),
-            },
-            h('summary', null, pick('运行详情', 'Runtime details')),
-            h('div', { className: 'ftr-rows' }, detailRows),
-          )
+          ? h('div', { className: 'ftr-ready-details' },
+              h('div', { className: 'ftr-ready-head' },
+                h('button', {
+                  type: 'button',
+                  className: 'ftr-details-toggle',
+                  'aria-expanded': detailsOpen,
+                  'aria-controls': 'ftr-runtime-rows',
+                  onClick: () => setDetailsOpen(open => !open),
+                }, pick('运行详情', 'Runtime details')),
+                h('button', {
+                  type: 'button',
+                  className: `ftr-diagnose${justConfigured ? ' is-entering' : ''}`,
+                  onClick: debug,
+                },
+                  h('svg', { className: 'ftr-question-icon', viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: '1.4', strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' },
+                    h('circle', { cx: '8', cy: '8', r: '6.2' }),
+                    h('path', { d: 'M6.16 6.12a1.9 1.9 0 1 1 3.06 1.52c-.72.48-1.22.88-1.22 1.72' }),
+                    h('circle', { cx: '8', cy: '11.62', r: '.62', fill: 'currentColor', stroke: 'none' }),
+                  ),
+                  h('span', null, pick('K 线不可用？点此让 Agent 排查', 'K-line unavailable? Ask an Agent to diagnose')),
+                  h('svg', { className: 'ftr-diagnose-arrow', viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: '1.6', strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' },
+                    h('path', { d: 'M2.5 8h11M9.5 4l4 4-4 4' }),
+                  ),
+                ),
+              ),
+              h('div', { id: 'ftr-runtime-rows', className: 'ftr-rows', hidden: !detailsOpen }, detailRows),
+            )
           : h('div', { className: 'ftr-rows' }, detailRows),
         phase === 'ready' ? null : h('div', { className: 'ftr-actions' },
           phase === 'installing'
@@ -633,9 +741,14 @@ window.__ModuleLoader__.load({
                 state.busy ? pick('正在启动…', 'Starting…') : phase === 'cancelled' ? pick('继续配置', 'Continue') : pick('自动配置', 'Configure automatically'))
             : null,
           phase === 'missing' || phase === 'failed' || phase === 'cancelled'
-            ? h('button', { type: 'button', className: 'ftr-btn', onClick: () => void guide() }, pick('复制指引给 Agent', 'Copy guidance for Agent'))
+            ? h('button', { type: 'button', className: 'ftr-btn', onClick: () => guide() },
+                pick('让 Agent 帮助配置', 'Let an Agent help configure'),
+                h('svg', { viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: '1.6', strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' },
+                  h('path', { d: 'M2.5 8h11M9.5 4l4 4-4 4' }),
+                ),
+              )
             : null,
-          phase === 'starting' || phase === 'failed' || phase === 'cancelled'
+          phase === 'failed' || phase === 'cancelled'
             ? h('button', { type: 'button', className: 'ftr-link', onClick: () => void load(true), disabled: state.busy }, pick('重新检测', 'Check again'))
             : null,
         ),
@@ -647,6 +760,7 @@ window.__ModuleLoader__.load({
         }),
         message === undefined ? null : h('p', { className: 'ftr-message', role: 'status' }, message),
       )
+    }
     }
 
     const RUNTIME_CSS = `
@@ -665,6 +779,8 @@ window.__ModuleLoader__.load({
 .ftr .ftr-summary { display:flex; align-items:center; gap:9px; padding:11px 13px; border:1px solid var(--ftshare-border,#44464f); border-radius:9px; background:var(--ftshare-panel,#292a30); }
 .ftr .ftr-name { font-size:13px; color:var(--ftshare-text,#f4f4f5); }
 .ftr .ftr-value { margin-left:auto; font-size:12px; color:var(--ftshare-muted,#aeb2bd); }
+.ftr .ftr-just-hint { display:flex; align-items:flex-start; gap:8px; margin:10px 0 0; padding:10px 12px; border:1px solid color-mix(in srgb,var(--dsw-alias-state-success-primary,#4ea86b) 28%,var(--ftshare-border,#44464f)); border-radius:8px; background:color-mix(in srgb,var(--dsw-alias-state-success-primary,#4ea86b) 9%,transparent); color:var(--dsw-alias-state-success-primary,#4ea86b); font-size:12px; line-height:1.6; animation:ftr-fade-in .15s ease-out both; }
+.ftr .ftr-just-hint svg { flex:none; width:15px; height:15px; margin-top:2px; }
 .ftr .ftr-notice { margin:10px 0 0; padding:10px 12px; border:1px solid color-mix(in srgb,var(--dsw-alias-state-warn-primary,#d9a441) 26%,var(--ftshare-border,#44464f)); border-radius:8px; background:color-mix(in srgb,var(--dsw-alias-state-warn-primary,#d9a441) 10%,transparent); font-size:12px; line-height:1.65; }
 .ftr .ftr-progress { margin-top:12px; padding:12px 13px; border:1px solid var(--ftshare-border,#44464f); border-radius:9px; background:var(--ftshare-panel,#292a30); }
 .ftr .ftr-status-line { display:flex; align-items:center; gap:8px; min-height:20px; font-size:12px; color:var(--ftshare-text,#f4f4f5); }
@@ -685,14 +801,30 @@ window.__ModuleLoader__.load({
 .ftr .ftr-row-meta > span { min-width:0; overflow-wrap:anywhere; }
 .ftr .ftr-copy { flex:none; border:0; background:transparent; color:var(--ftshare-muted,#aeb2bd); cursor:pointer; padding:0 1px; }
 .ftr .ftr-copy:hover { color:var(--ftshare-text,#f4f4f5); }
+.ftr .ftr-ready-details { margin-top:12px; border-top:1px dashed var(--ftshare-border,#44464f); padding-top:9px; }
+.ftr .ftr-ready-head { display:flex; align-items:center; justify-content:space-between; gap:8px 12px; flex-wrap:wrap; }
+.ftr .ftr-details-toggle { display:inline-flex; align-items:center; padding:0; border:0; border-radius:5px; background:transparent; color:var(--ftshare-muted,#aeb2bd); font:inherit; font-size:11px; cursor:pointer; }
+.ftr .ftr-details-toggle::before { content:'›'; display:inline-block; margin-right:4px; transition:transform .15s ease; }
+.ftr .ftr-details-toggle[aria-expanded="true"]::before { transform:rotate(90deg); }
 .ftr .ftr-details { margin-top:12px; border-top:1px dashed var(--ftshare-border,#44464f); padding-top:9px; }
 .ftr .ftr-details summary { cursor:pointer; list-style:none; color:var(--ftshare-muted,#aeb2bd); font-size:11px; }
 .ftr .ftr-details summary::-webkit-details-marker { display:none; }
 .ftr .ftr-details summary::before { content:'›'; display:inline-block; margin-right:4px; transition:transform .15s ease; }
 .ftr .ftr-details[open] summary::before { transform:rotate(90deg); }
 .ftr .ftr-details .ftr-rows { margin-top:9px; }
+.ftr .ftr-ready-details > .ftr-rows { margin-top:9px; }
+.ftr .ftr-rows[hidden] { display:none; }
+.ftr .ftr-diagnose { flex:none; margin-left:auto; display:inline-flex; align-items:center; justify-content:center; gap:5px; height:28px; padding:0 10px; border:1px solid var(--ftshare-control,#696c77); border-radius:8px; background:var(--ftshare-panel,#292a30); color:var(--ftshare-text,#f4f4f5); font-size:12px; font-weight:400; line-height:1; cursor:pointer; transition:border-color .16s ease,background-color .16s ease; }
+.ftr .ftr-diagnose .ftr-question-icon,.ftr .ftr-diagnose .ftr-diagnose-arrow { flex:none; color:var(--ftshare-muted,#aeb2bd); transition:color .16s ease,transform .16s ease; }
+.ftr .ftr-diagnose .ftr-question-icon { width:14px; height:14px; }
+.ftr .ftr-diagnose .ftr-diagnose-arrow { width:15px; height:15px; }
+.ftr .ftr-diagnose:hover { border-color:var(--ftshare-accent-on-surface,#b09a4f); background:color-mix(in srgb,var(--ftshare-accent,#f0c433) 6%,var(--ftshare-panel,#292a30)); }
+.ftr .ftr-diagnose:hover .ftr-question-icon,.ftr .ftr-diagnose:hover .ftr-diagnose-arrow,.ftr .ftr-diagnose:focus-visible .ftr-question-icon,.ftr .ftr-diagnose:focus-visible .ftr-diagnose-arrow { color:var(--ftshare-accent-on-surface,#b09a4f); }
+.ftr .ftr-diagnose:hover .ftr-diagnose-arrow,.ftr .ftr-diagnose:focus-visible .ftr-diagnose-arrow { transform:translateX(2px); }
+.ftr .ftr-diagnose.is-entering { animation:ftr-fade-in .15s ease-out both; }
 .ftr .ftr-actions { display:flex; align-items:center; gap:8px; margin-top:12px; flex-wrap:wrap; }
-.ftr .ftr-btn { height:32px; padding:0 12px; border:1px solid var(--ftshare-control,#696c77); border-radius:8px; background:var(--ftshare-panel,#292a30); color:var(--ftshare-text,#f4f4f5); font-size:12px; cursor:pointer; }
+.ftr .ftr-btn { display:inline-flex; align-items:center; justify-content:center; gap:6px; height:32px; padding:0 12px; border:1px solid var(--ftshare-control,#696c77); border-radius:8px; background:var(--ftshare-panel,#292a30); color:var(--ftshare-text,#f4f4f5); font-size:12px; font-weight:400; line-height:1; cursor:pointer; }
+.ftr .ftr-btn svg { flex:none; width:14px; height:14px; }
 .ftr .ftr-btn:hover { border-color:var(--ftshare-accent-on-surface,#b09a4f); }
 .ftr .ftr-primary { background:var(--ftshare-accent,#f0c433); border-color:var(--ftshare-accent,#f0c433); color:var(--ftshare-accent-ink,#171717); font-weight:600; }
 .ftr .ftr-btn:disabled { opacity:.5; cursor:default; }
@@ -708,9 +840,9 @@ window.__ModuleLoader__.load({
 .ftr .ftr-source-form input[type=number] { width:84px; }
 .ftr .ftr-source-actions { display:flex; align-items:center; gap:8px; }
 .ftr .ftr-source-actions small { color:var(--ftshare-muted,#aeb2bd); }
-.ftr .ftr-starting { margin-top:10px; padding:10px 12px; border:1px solid var(--ftshare-border,#44464f); border-radius:8px; }
 @keyframes ftr-spin { to { transform:rotate(360deg); } }
-@media(prefers-reduced-motion:reduce) { .ftr .ftr-spinner { animation:none; } }
+@keyframes ftr-fade-in { from { opacity:0; } to { opacity:1; } }
+@media(prefers-reduced-motion:reduce) { .ftr .ftr-spinner { animation:none; } .ftr .ftr-just-hint,.ftr .ftr-diagnose.is-entering { animation:none; } }
 `
 
     const CSS = `
@@ -1448,11 +1580,12 @@ window.__ModuleLoader__.load({
 
     /** Browser context this card requires: the slots service plus the page's fetch. */
     function apply(ctx) {
+      let workspaceScope
       ctx.slots.inject(CARD_SLOT, () => ctx.slots.register({
         name: CARD_SLOT,
         id: 'runtime',
         order: 0,
-      }, RuntimeCard))
+      }, createRuntimeCard(() => workspaceScope?.uiWorkspace)))
       ctx.slots.inject(CARD_SLOT, () => ctx.slots.register({
         name: CARD_SLOT,
         id: CARD_ID,
@@ -1469,6 +1602,7 @@ window.__ModuleLoader__.load({
       // older hosts lack uiWorkspace. Either absence simply keeps the generic
       // success view from the base package.
       ctx.inject(['slots', 'uiWorkspace'], scope => {
+        workspaceScope = scope
         scope.slots.inject(KEY_READY_SLOT, () => scope.slots.register({
           name: KEY_READY_SLOT,
           id: KEY_READY_ID,
@@ -1487,6 +1621,7 @@ window.__ModuleLoader__.load({
     exports.landingSeen = landingSeen
     exports.markLandingSeen = markLandingSeen
     exports.buildGuidance = buildGuidance
+    exports.buildDebugGuidance = buildDebugGuidance
     exports.landingRuntimePhase = landingRuntimePhase
     exports.landingPrompt = landingPrompt
     return module.exports
