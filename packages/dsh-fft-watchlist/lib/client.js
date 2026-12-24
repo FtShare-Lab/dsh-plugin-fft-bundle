@@ -635,16 +635,23 @@ window.__ModuleLoader__.load({
       }
     }
 
-    function openInKline(item) {
-      const service = klineNavigationService
-      if (service === undefined || typeof service.openSymbol !== 'function') return false
+    function hasKlineNavigation() {
       try {
-        const opened = service.openSymbol(item.symbol, item.name)
-        if (opened === false) showMessage('SuperKline 当前不可用')
-        return opened !== false
-      } catch (error) {
-        console.warn('dsh-fft-watchlist: could not open symbol in SuperKline', error)
-        showMessage('无法在 SuperKline 中打开该标的')
+        return typeof klineNavigationService?.openSymbol === 'function'
+      } catch {
+        return false
+      }
+    }
+
+    function openInKline(item) {
+      try {
+        if (!hasKlineNavigation()) return false
+        const result = klineNavigationService.openSymbol(item.symbol, item.name)
+        if (result !== null && (typeof result === 'object' || typeof result === 'function') && typeof result.then === 'function') {
+          void Promise.resolve(result).catch(() => {})
+        }
+        return result !== false
+      } catch {
         return false
       }
     }
@@ -1329,7 +1336,7 @@ window.__ModuleLoader__.load({
           'aria-pressed': viewSort === 'change_desc' || viewSort === 'change_asc',
           onClick: () => { void applySort(viewSort === 'change_desc' ? 'change_asc' : 'change_desc') },
         }, h(SortChangeIcon, { ascending: viewSort === 'change_asc' })))
-      const canOpenKline = typeof klineNavigationService?.openSymbol === 'function'
+      const canOpenKline = hasKlineNavigation()
       return h('div', { className: 'ftw-tab' },
         h('div', { className: 'ftw-toolbar' },
           h('span', { className: 'ftw-title' }, '自选'),
