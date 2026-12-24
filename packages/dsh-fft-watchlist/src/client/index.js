@@ -82,6 +82,9 @@ window.__ModuleLoader__.load({
 .ftw-error { color: var(--dsw-alias-state-error-primary, #e11d48); padding: 8px 0; }
 .ftw-bar { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; overflow: hidden; border-top: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.1)); background-color: var(--dsw-alias-bg-layer-2, #fff); color: var(--dsw-alias-label-primary, #1f2329); font-size: 12px; cursor: pointer; white-space: nowrap; }
 .ftw-bar-label { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; flex: 0 0 auto; }
+.ftw-bar-refresh { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; padding: 2px; border: 0; border-radius: 4px; background: transparent; color: var(--dsw-alias-label-tertiary, #9ca3af); cursor: pointer; line-height: 0; }
+.ftw-bar-refresh svg { display: block; }
+.ftw-bar-refresh:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary, #4f7cff); outline-offset: 1px; }
 .ftw-bar-sep { width: 1px; height: 12px; flex: 0 0 auto; background: var(--dsw-alias-border-l2, rgba(0,0,0,.14)); }
 .ftw-bar-items { display: flex; align-items: center; gap: 10px; flex: 1 1 auto; min-width: 0; overflow-x: auto; }
 .ftw-bar-item { display: inline-flex; align-items: center; gap: 2px; flex: 0 0 auto; cursor: pointer; margin: -4px -7px; padding: 4px 7px; border: 1px solid transparent; border-radius: 8px; transition: border-color .16s ease, background-color .16s ease; }
@@ -648,9 +651,16 @@ window.__ModuleLoader__.load({
           tabIndex: 0,
           title: '打开自选行情',
           onClick: () => openWatchlistTab(),
-          onKeyDown: event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openWatchlistTab() } },
+          onKeyDown: event => { if (event.target !== event.currentTarget) return; if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openWatchlistTab() } },
         },
           h('span', { className: 'ftw-bar-label', title: '打开自选行情' }, '自选行情'),
+          h('button', {
+            type: 'button',
+            className: 'ftw-bar-refresh',
+            title: '刷新行情',
+            'aria-label': '刷新行情',
+            onClick: event => { event.stopPropagation(); void loadState(); void refreshQuotes(true) },
+          }, h(RefreshIcon)),
           h('span', { className: 'ftw-bar-sep', 'aria-hidden': 'true' }),
           h('span', { className: error === '' ? 'ftw-bar-time' : 'ftw-error' }, error === '' ? '加载中…' : error),
           uiMessage === '' || quoteTabMounts > 0 ? null : h('span', { className: 'ftw-toast', role: 'status' }, uiMessage))
@@ -677,9 +687,16 @@ window.__ModuleLoader__.load({
         title: barEmpty ? `打开自选行情：${emptyText === '' ? '去添加' : emptyText}` : '打开自选行情',
         'aria-label': barEmpty ? `打开自选行情，${emptyText === '' ? '去添加' : emptyText}` : '打开自选行情',
         onClick: openBar,
-        onKeyDown: event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openBar() } },
+        onKeyDown: event => { if (event.target !== event.currentTarget) return; if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openBar() } },
       },
         h('span', { className: 'ftw-bar-label', title: '打开自选行情' }, '自选行情'),
+        h('button', {
+          type: 'button',
+          className: 'ftw-bar-refresh',
+          title: `刷新行情（上次成功刷新 ${formatQuoteTime(quotesFetchedAt)}）`,
+          'aria-label': '刷新行情',
+          onClick: event => { event.stopPropagation(); void loadState(); void refreshQuotes(true) },
+        }, h(RefreshIcon)),
         h('span', { className: 'ftw-bar-sep', 'aria-hidden': 'true' }),
         barEmpty
           ? h('span', { className: 'ftw-bar-empty' },
