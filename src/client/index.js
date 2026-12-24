@@ -25,18 +25,19 @@ window.__ModuleLoader__.load({
     const KEY_READY_ID = 'finance-questions'
     const FINANCE_PRESET_ID = 'ft-finance'
     /**
-     * The first questions a freshly configured workbench offers. The first two
-     * were verified against the real tool history to use only v1 interfaces
-     * (free tier); the paid two unlock when validation confirms the paid
-     * interface, otherwise they stay visible with a lock instead of the
-     * open-conversation action.
+     * The first questions a freshly configured workbench offers. The first one
+     * turns the user's own market insight into a paper-trading position with
+     * 1,000,000 initial cash; the second was verified against the real tool
+     * history to use only v1 interfaces (free tier). The paid two unlock when
+     * validation confirms the paid interface, otherwise they stay visible with
+     * a lock instead of the open-conversation action.
      */
     const KEY_READY_QUESTIONS = [
       {
-        id: 'lhb',
-        title: '游资龙虎榜',
+        id: 'paper-trade',
+        title: '模拟交易',
         tier: 'free',
-        prompt: '看最近一个交易日的龙虎榜：净买入最多的 3 只股票分别是谁在买？机构和游资有何共识？画出净买入前 10 的个股。',
+        prompt: '找到我认知中的价值。先问我几个关键问题：你做什么职业，感受到什么变贵、变多或变少了？你比大多数人更懂、或更早看到的是什么？把我对市场最独到的看法挖出来，磨成一套简单、可执行的投资策略，并在模拟交易里用 100 万初始资金建仓。最后问我要不要定时检查。',
       },
       {
         id: 'mood',

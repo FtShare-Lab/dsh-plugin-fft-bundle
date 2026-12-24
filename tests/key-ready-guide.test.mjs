@@ -74,16 +74,21 @@ describe('key-ready finance questions', () => {
   const isRow = node => actionClass(node).split(' ').includes('fts-q')
   const isAction = node => actionClass(node).includes('fts-q-action')
 
-  it('keeps the original title, questions and order', () => {
+  it('offers four unique questions: free first, paid last', () => {
     const { client, guide } = boot()
     const tree = guide.component({ mode: 'ready', paidAvailable: false, close: () => {} })
     const text = textOf(tree).join(' ')
     assert.match(text, /配置 Key 后，可以直接这样问/u)
-    for (const question of client.KEY_READY_QUESTIONS) {
+    const questions = client.KEY_READY_QUESTIONS
+    assert.equal(questions.length, 4)
+    assert.equal(new Set(questions.map(q => q.id)).size, questions.length)
+    for (const question of questions) {
+      assert.ok(question.title.trim().length > 0)
+      assert.ok(question.prompt.trim().length > 0)
       assert.ok(text.includes(question.title))
       assert.ok(text.includes(question.prompt))
     }
-    assert.deepEqual(client.KEY_READY_QUESTIONS.map(q => [q.id, q.tier]), [['lhb', 'free'], ['mood', 'free'], ['limit-up', 'paid'], ['minute-flow', 'paid']])
+    assert.deepEqual(questions.map(q => q.tier), ['free', 'free', 'paid', 'paid'])
     assert.equal(text.includes('试用'), false)
     assert.equal(text.includes('剩余'), false)
   })
