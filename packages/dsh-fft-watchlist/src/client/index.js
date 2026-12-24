@@ -42,10 +42,10 @@ window.__ModuleLoader__.load({
 .ftw-input { border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.12)); background: var(--dsw-alias-bg-layer-2, transparent); color: var(--dsw-alias-label-primary, #1f2329); border-radius: 6px; padding: 4px 7px; font: inherit; min-width: 0; }
 .ftw-tab input[type="radio"], .ftw-settings input[type="checkbox"] { accent-color: var(--ftw-accent-text); }
 .ftw-input::placeholder, .ftw-textarea::placeholder { color: var(--dsw-alias-label-tertiary, currentColor); opacity: 1; }
-.ftw-addrow { display: flex; gap: 6px; padding: 8px 0; }
-.ftw-search-wrap { position: relative; flex: 1 1 180px; min-width: 0; display: flex; }
+.ftw-addrow { display: flex; align-items: center; gap: 6px; padding: 8px 0; }
+.ftw-search-wrap { position: relative; flex: 1 1 160px; min-width: 120px; max-width: 360px; display: flex; }
 .ftw-search-wrap .ftw-input { width: 100%; padding-right: 30px; }
-.ftw-search-clear { position: absolute; right: 3px; top: 3px; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--dsw-alias-label-tertiary, #9ca3af); cursor: pointer; }
+.ftw-search-clear { position: absolute; right: 3px; top: 50%; transform: translateY(-50%); width: 26px; height: calc(100% - 6px); display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--dsw-alias-label-tertiary, #9ca3af); line-height: 0; cursor: pointer; }
 .ftw-search-clear:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,.05)); color: var(--dsw-alias-label-primary, #1f2329); }
 .ftw-groups { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; padding: 8px 0 4px; min-width: 0; }
 .ftw-group-chips { display: flex; align-items: center; gap: 6px; flex: 1 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
@@ -66,12 +66,10 @@ window.__ModuleLoader__.load({
 .ftw-row-actions { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
 .ftw-row.is-drop-target { box-shadow: inset 0 2px 0 var(--ftw-accent-text); }
 .ftw-chip.is-drop-target { box-shadow: inset 0 2px 0 var(--ftw-accent-text); }
-.ftw-list-head { display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-height: 22px; padding: 4px 2px 2px; color: var(--dsw-alias-label-tertiary, #9ca3af); font-size: 11px; }
-.ftw-sort-group { display: flex; align-items: center; gap: 2px; }
+.ftw-sort-group { display: flex; align-items: center; gap: 2px; flex: 0 0 auto; }
 .ftw-sort-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 22px; padding: 0 4px; color: var(--dsw-alias-label-tertiary, #9ca3af); }
 .ftw-sort-btn:hover { color: var(--dsw-alias-label-primary, #1f2329); }
 .ftw-sort-btn.is-on { color: var(--ftw-accent-text); background: var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,.04)); }
-.ftw-empty .ftw-btn { margin-top: 8px; }
 .ftw-mini { border: 0; background: transparent; color: var(--dsw-alias-label-secondary, #6b7280); cursor: pointer; padding: 2px 4px; border-radius: 4px; font: inherit; }
 .ftw-mini:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,.05)); }
 .ftw-mini.is-on { color: var(--ftw-accent-text); }
@@ -81,7 +79,8 @@ window.__ModuleLoader__.load({
 .ftw-bar:hover { background-image: linear-gradient(var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,.03)), var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,.03))); }
 .ftw-bar-label { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; flex: 0 0 auto; }
 .ftw-bar-items { display: flex; align-items: center; gap: 10px; flex: 1 1 auto; min-width: 0; overflow-x: auto; }
-.ftw-bar-item { display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto; }
+.ftw-bar-item { display: inline-flex; align-items: center; gap: 2px; flex: 0 0 auto; }
+.ftw-bar-item .ftw-sparkle { padding: 0 1px; font-size: 11px; }
 .ftw-bar-empty { display: inline-flex; align-items: center; gap: 4px; color: var(--dsw-alias-label-tertiary, #9ca3af); font-size: 12px; }
 .ftw-bar-add { color: var(--ftw-accent-text); font-weight: 600; }
 .ftw-bar:hover .ftw-bar-add { text-decoration: underline; }
@@ -111,12 +110,12 @@ window.__ModuleLoader__.load({
 .ftw-group-menu { position: absolute; top: calc(100% + 4px); right: 0; z-index: 9998; min-width: 138px; padding: 5px; border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.14)); border-radius: 8px; background: var(--dsw-alias-bg-layer-2, #fff); color: var(--dsw-alias-label-primary, #1f2329); box-shadow: 0 10px 30px rgba(0,0,0,.24); }
 .ftw-mini svg { display: block; }
 .ftw-search-panel { display: flex; flex-direction: column; gap: 2px; padding: 2px 0 6px; }
-.ftw-search-result { display: flex; align-items: center; gap: 8px; width: 100%; border-radius: 7px; padding: 7px 8px; box-sizing: border-box; color: inherit; font: inherit; transition: background-color .14s ease, opacity .14s ease, transform .14s ease; animation: ftw-result-in .16s ease forwards; }
+.ftw-search-result { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; border-radius: 7px; padding: 7px 8px; box-sizing: border-box; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background-color .14s ease, opacity .14s ease, transform .14s ease; animation: ftw-result-in .16s ease forwards; }
 .ftw-search-result .ftw-name { flex: 1 1 auto; min-width: 0; }
 .ftw-search-result .ftw-code { flex: 0 0 auto; }
-.ftw-search-result.is-added { opacity: .55; animation: none; }
+.ftw-search-result.is-added { opacity: .55; animation: none; cursor: default; }
 .ftw-search-result.is-active { background: var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,.04)); }
-.ftw-search-add { flex: 0 0 auto; min-width: 20px; font-size: 15px; line-height: 1; }
+.ftw-search-add { flex: 0 0 auto; min-width: 20px; font-size: 15px; line-height: 1; color: var(--ftw-accent-text); text-align: center; }
 .ftw-search-spinner { width: 12px; height: 12px; border: 1.5px solid color-mix(in srgb, var(--ftw-accent-text) 30%, transparent); border-top-color: var(--ftw-accent-text); border-radius: 50%; animation: ftw-spin .7s linear infinite; }
 .ftw-mini:disabled { opacity: .3; cursor: default; }
 .ftw-modal .ftw-input { width: 100%; box-sizing: border-box; }
@@ -548,6 +547,10 @@ window.__ModuleLoader__.load({
       return h(StrokeIcon, null, h('path', { d: 'M3 4.8h10M6.2 4.8V3.6c0-.4.3-.7.7-.7h2.2c.4 0 .7.3.7.7v1.2M4.4 4.8l.6 8.2c.1.7.6 1.1 1.3 1.1h3.4c.7 0 1.2-.4 1.3-1.1l.6-8.2M6.7 7.3v4.2M9.3 7.3v4.2' }))
     }
 
+    function CloseIcon() {
+      return h(StrokeIcon, null, h('path', { d: 'M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6' }))
+    }
+
     function BarIcon({ active }) {
       return h(StrokeIcon, null,
         h('path', { d: 'M1.3 6.7C2.9 4.3 5.3 3 8 3s5.1 1.3 6.7 3.7c-1.6 2.4-4 3.7-6.7 3.7S2.9 9.1 1.3 6.7Z' }),
@@ -846,10 +849,22 @@ window.__ModuleLoader__.load({
           setSearchErrorDetail('')
           return
         }
-        next.items.push({ symbol: result.symbol.toUpperCase(), name: result.name || result.symbol, groupId })
+        const normalized = result.symbol.toUpperCase()
+        next.items.push({ symbol: normalized, name: result.name || result.symbol, groupId })
         setBusy(true)
         await saveState(next)
+        const currentBar = barSelection(groupId, items)
+        let barFull = false
+        if (!currentBar.includes(normalized)) {
+          if (currentBar.length < MAX_BAR_ITEMS) {
+            const groups = { ...(prefs.bottomBar.groups ?? {}), [groupId]: [...currentBar, normalized] }
+            await savePrefs({ ...prefs, bottomBar: { ...prefs.bottomBar, groups } })
+          } else {
+            barFull = true
+          }
+        }
         setSearchError(''); setSearchErrorDetail(''); setBusy(false)
+        if (barFull) showMessage('底栏该分组已满 12 只，未自动显示')
       }
       const clearSearch = () => {
         setSymbol('')
@@ -991,6 +1006,31 @@ window.__ModuleLoader__.load({
         ? undefined
         : state.groups.find(group => group.id === deleteGroupTarget)
       const noSearchResults = !composing && !searchBusy && searchError === '' && symbol.trim().length >= 2 && searchResults.length === 0
+      const sortControls = h('div', { className: 'ftw-sort-group', role: 'group', 'aria-label': '排序方式' },
+        h('button', {
+          type: 'button',
+          className: `ftw-mini ftw-sort-btn${viewSort === 'manual' ? ' is-on' : ''}`,
+          title: viewSort === 'manual' ? '手动排序（拖拽调整顺序）' : '切换为手动排序',
+          'aria-label': '手动排序',
+          'aria-pressed': viewSort === 'manual',
+          onClick: () => { void applySort('manual') },
+        }, h(SortGripIcon)),
+        h('button', {
+          type: 'button',
+          className: `ftw-mini ftw-sort-btn${nameSort !== '' ? ' is-on' : ''}`,
+          title: viewSort === 'name_asc' ? '名称升序（点击切换降序）' : viewSort === 'name_desc' ? '名称降序（点击切换升序）' : '按名称升序',
+          'aria-label': viewSort === 'name_desc' ? '按名称降序，点击切换升序' : '按名称升序',
+          'aria-pressed': nameSort !== '',
+          onClick: () => { void applySort(viewSort === 'name_asc' ? 'name_desc' : 'name_asc') },
+        }, h(SortNameIcon, { descending: viewSort === 'name_desc' })),
+        h('button', {
+          type: 'button',
+          className: `ftw-mini ftw-sort-btn${viewSort === 'change_desc' || viewSort === 'change_asc' ? ' is-on' : ''}`,
+          title: viewSort === 'change_desc' ? '涨幅降序（点击切换升序）' : viewSort === 'change_asc' ? '涨幅升序（点击切换降序）' : '按涨幅降序',
+          'aria-label': viewSort === 'change_asc' ? '按涨幅升序，点击切换降序' : '按涨幅降序',
+          'aria-pressed': viewSort === 'change_desc' || viewSort === 'change_asc',
+          onClick: () => { void applySort(viewSort === 'change_desc' ? 'change_asc' : 'change_desc') },
+        }, h(SortChangeIcon, { ascending: viewSort === 'change_asc' })))
       return h('div', { className: 'ftw-tab' },
         h('div', { className: 'ftw-toolbar' },
           h('span', { className: 'ftw-title' }, '自选'),
@@ -1124,63 +1164,34 @@ window.__ModuleLoader__.load({
               }
               },
             }),
-            symbol === '' ? null : h('button', { type: 'button', className: 'ftw-search-clear', onMouseDown: event => event.preventDefault(), onClick: () => { clearSearch(); searchInputRef.current?.focus() }, 'aria-label': '清除搜索' }, '×'))),
+            symbol === '' ? null : h('button', { type: 'button', className: 'ftw-search-clear', title: '清除搜索', onMouseDown: event => event.preventDefault(), onClick: () => { clearSearch(); searchInputRef.current?.focus() }, 'aria-label': '清除搜索' }, h(CloseIcon))),
+          sortControls),
         searchBusy || searchError !== '' || searchResults.length > 0 || noSearchResults ? h('div', { className: 'ftw-search-panel', id: 'ftw-search-results' },
           searchBusy ? h('div', { className: 'ftw-settings-note', role: 'status' }, h('span', { className: 'ftw-search-spinner', 'aria-hidden': 'true' }), ' 搜索中…') : null,
           searchError === '' ? null : h('div', { className: 'ftw-settings-note', title: searchErrorDetail }, searchError),
           noSearchResults ? h('div', { className: 'ftw-settings-note' }, '没有找到匹配标的') : null,
           searchResults.map((result, index) => {
             const added = items.some(item => item.symbol.toUpperCase() === result.symbol.toUpperCase())
-            return h('div', {
+            return h('button', {
               key: result.symbol,
+              type: 'button',
               id: `ftw-search-result-${index}`,
               className: `ftw-search-result${added ? ' is-added' : ''}${searchActiveIndex === index ? ' is-active' : ''}`,
-              title: added ? '已在当前分组' : result.name,
+              disabled: added || busy,
+              title: added ? '已在当前分组' : `添加 ${result.name}`,
+              'aria-label': added ? `已在当前分组：${result.name}` : `添加 ${result.name} 到当前分组`,
               onMouseEnter: () => setSearchActiveIndex(index),
+              onClick: () => { void addSearchHit(result) },
             },
               h('span', { className: 'ftw-name' }, result.name),
               h('span', { className: 'ftw-code' }, result.symbol),
-              h('button', {
-                type: 'button',
-                className: 'ftw-mini ftw-search-add',
-                disabled: added || busy,
-                title: added ? '已添加' : `添加 ${result.name}`,
-                'aria-label': added ? `已添加 ${result.name}` : `添加 ${result.name} 到当前分组`,
-                onClick: () => { void addSearchHit(result) },
-              }, added ? '✓' : '+'))
+              h('span', { className: 'ftw-search-add', 'aria-hidden': 'true' }, added ? '✓' : '+'))
           })) : null,
         error === '' ? null : h('div', { className: 'ftw-error' }, error),
         h('div', { className: 'ftw-list' },
-          items.length > 0 ? h('div', { className: 'ftw-list-head' },
-            h('div', { className: 'ftw-sort-group', role: 'group', 'aria-label': '排序方式' },
-              h('button', {
-                type: 'button',
-                className: `ftw-mini ftw-sort-btn${viewSort === 'manual' ? ' is-on' : ''}`,
-                title: viewSort === 'manual' ? '手动排序（拖拽调整顺序）' : '切换为手动排序',
-                'aria-label': '手动排序',
-                'aria-pressed': viewSort === 'manual',
-                onClick: () => { void applySort('manual') },
-              }, h(SortGripIcon)),
-              h('button', {
-                type: 'button',
-                className: `ftw-mini ftw-sort-btn${nameSort !== '' ? ' is-on' : ''}`,
-                title: viewSort === 'name_asc' ? '名称升序（点击切换降序）' : viewSort === 'name_desc' ? '名称降序（点击切换升序）' : '按名称升序',
-                'aria-label': viewSort === 'name_desc' ? '按名称降序，点击切换升序' : '按名称升序',
-                'aria-pressed': nameSort !== '',
-                onClick: () => { void applySort(viewSort === 'name_asc' ? 'name_desc' : 'name_asc') },
-              }, h(SortNameIcon, { descending: viewSort === 'name_desc' })),
-              h('button', {
-                type: 'button',
-                className: `ftw-mini ftw-sort-btn${viewSort === 'change_desc' || viewSort === 'change_asc' ? ' is-on' : ''}`,
-                title: viewSort === 'change_desc' ? '涨幅降序（点击切换升序）' : viewSort === 'change_asc' ? '涨幅升序（点击切换降序）' : '按涨幅降序',
-                'aria-label': viewSort === 'change_asc' ? '按涨幅升序，点击切换降序' : '按涨幅降序',
-                'aria-pressed': viewSort === 'change_desc' || viewSort === 'change_asc',
-                onClick: () => { void applySort(viewSort === 'change_desc' ? 'change_asc' : 'change_desc') },
-              }, h(SortChangeIcon, { ascending: viewSort === 'change_asc' })))) : null,
           items.length === 0
             ? h('div', { className: 'ftw-empty' },
-              h('div', null, '该分组还没有标的'),
-              h('button', { type: 'button', className: 'ftw-btn', onClick: () => searchInputRef.current?.focus() }, '搜索添加'))
+              h('div', null, '该分组还没有标的'))
             : displayItems.map(item => {
                 const inBar = barSelection(groupId, items).includes(item.symbol)
                 const key = `${item.groupId}:${item.symbol}`
@@ -1442,8 +1453,8 @@ window.__ModuleLoader__.load({
 
     function WatchlistGlyph({ size, active = false, className }) {
       const edge = Number(size) > 0 ? Number(size) : 16
-      const upColor = 'var(--dsw-alias-state-error-primary, #e11d48)'
-      const downColor = 'var(--dsw-alias-state-success-primary, #16a34a)'
+      const upColor = '#c47070'
+      const downColor = '#639c84'
       return h('svg', {
         width: edge,
         height: edge,
