@@ -47,6 +47,7 @@ export function defaultPreferences() {
   return {
     version: 1,
     viewSort: '',
+    aiResearchTarget: 'new',
     bottomBar: {
       enabled: true,
       refreshSec: 300,
@@ -143,6 +144,7 @@ export function normalizePreferences(raw) {
   const refreshSec = [0, 60, 300, 900, 3600].includes(raw.bottomBar.refreshSec)
     ? raw.bottomBar.refreshSec : base.bottomBar.refreshSec
   const viewSort = ['', 'name_asc', 'name_desc'].includes(raw.viewSort) ? raw.viewSort : base.viewSort
+  const aiResearchTarget = ['new', 'current'].includes(raw.aiResearchTarget) ? raw.aiResearchTarget : base.aiResearchTarget
   const groups = {}
   if (isRecord(raw.bottomBar.groups)) {
     for (const [groupId, symbols] of Object.entries(raw.bottomBar.groups)) {
@@ -158,7 +160,7 @@ export function normalizePreferences(raw) {
       groups[groupId] = clean
     }
   }
-  return { version: 1, viewSort, bottomBar: { enabled, refreshSec, groups } }
+  return { version: 1, viewSort, aiResearchTarget, bottomBar: { enabled, refreshSec, groups } }
 }
 
 async function readJsonFile(path) {

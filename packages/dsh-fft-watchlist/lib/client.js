@@ -25,12 +25,14 @@ window.__ModuleLoader__.load({
     const MAX_BAR_ITEMS = 12
     const DEFAULT_BAR_ITEMS = 3
     const SETTINGS_LABEL = '自选行情'
+    const FINANCE_PRESET_ID = 'ft-finance'
 
     const CSS = `
 .ftw-tab, .ftw-settings, .ftw-bar { --ftw-accent-text: color-mix(in srgb, var(--dsw-alias-brand-primary, #4f7cff) 72%, var(--dsw-alias-label-primary, #1f2329)); --ftw-accent-hover: color-mix(in srgb, var(--dsw-alias-brand-primary, #4f7cff) 48%, var(--dsw-alias-label-primary, #1f2329)); --ftw-ai-purple: #8b5cf6; }
 .ftw-tab { display: flex; flex-direction: column; height: 100%; min-height: 0; padding: 12px; box-sizing: border-box; color: var(--dsw-alias-label-primary, #1f2329); font-size: 12px; }
 .ftw-toolbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding-bottom: 8px; border-bottom: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,.08)); }
 .ftw-title { font-size: 14px; font-weight: 600; margin-right: auto; }
+.ftw-refreshed-at { color: var(--dsw-alias-label-tertiary, #9ca3af); font-size: 11px; white-space: nowrap; }
 .ftw-btn { min-height: 32px; border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.12)); background-color: var(--dsw-alias-bg-layer-2, transparent); color: var(--dsw-alias-label-primary, #1f2329); border-radius: 8px; padding: 5px 10px; font: inherit; cursor: pointer; transition: background-color .16s ease, border-color .16s ease, color .16s ease, transform .16s ease; }
 .ftw-btn:hover { background-image: linear-gradient(var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,.04)), var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,.04))); }
 .ftw-btn-danger { color: var(--dsw-alias-state-error-primary, #e11d48); border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary, #e11d48) 42%, var(--dsw-alias-border-l2, rgba(0,0,0,.12))); }
@@ -41,7 +43,7 @@ window.__ModuleLoader__.load({
 .ftw-select { border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.12)); background: var(--dsw-alias-bg-layer-2, transparent); color: var(--dsw-alias-label-primary, #1f2329); border-radius: 6px; padding: 3px 6px; font: inherit; max-width: 110px; }
 .ftw-input { border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.12)); background: var(--dsw-alias-bg-layer-2, transparent); color: var(--dsw-alias-label-primary, #1f2329); border-radius: 6px; padding: 4px 7px; font: inherit; min-width: 0; }
 .ftw-tab input[type="radio"], .ftw-settings input[type="checkbox"] { accent-color: var(--ftw-accent-text); }
-.ftw-input::placeholder, .ftw-textarea::placeholder { color: var(--dsw-alias-label-tertiary, currentColor); opacity: 1; }
+.ftw-input::placeholder { color: var(--dsw-alias-label-tertiary, currentColor); opacity: 1; }
 .ftw-addrow { display: flex; align-items: center; gap: 6px; padding: 8px 0; }
 .ftw-search-wrap { position: relative; flex: 1 1 160px; min-width: 120px; max-width: 360px; display: flex; }
 .ftw-search-wrap .ftw-input { width: 100%; padding-right: 30px; }
@@ -66,7 +68,7 @@ window.__ModuleLoader__.load({
 .ftw-row-actions { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
 .ftw-row.is-drop-target { box-shadow: inset 0 2px 0 var(--ftw-accent-text); }
 .ftw-chip.is-drop-target { box-shadow: inset 0 2px 0 var(--ftw-accent-text); }
-.ftw-sort-group { display: flex; align-items: center; gap: 2px; flex: 0 0 auto; }
+.ftw-sort-group { display: flex; align-items: center; gap: 2px; flex: 0 0 auto; margin-left: auto; }
 .ftw-sort-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 22px; padding: 0 4px; color: var(--dsw-alias-label-tertiary, #9ca3af); }
 .ftw-sort-btn:hover { color: var(--dsw-alias-label-primary, #1f2329); }
 .ftw-sort-btn.is-on { color: var(--ftw-accent-text); background: var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,.04)); }
@@ -94,6 +96,8 @@ window.__ModuleLoader__.load({
 .ftw-settings { display: flex; flex-direction: column; gap: 12px; padding: 4px 0; color: var(--dsw-alias-label-primary, #1f2329); font-size: 13px; }
 .ftw-settings-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .ftw-settings-row label { font-size: 13px; }
+.ftw-settings-ai-label { display: inline-flex; align-items: center; gap: 4px; }
+.ftw-settings-ai-star { color: color-mix(in srgb, var(--ftw-ai-purple) 72%, var(--dsw-alias-label-primary, #1f2329)); font-size: 13px; line-height: 1; }
 .ftw-settings-note { color: var(--dsw-alias-label-tertiary, #9ca3af); font-size: 11px; }
 .ftw-drag-handle { flex: 0 0 auto; color: var(--dsw-alias-label-tertiary, #9ca3af); cursor: grab; user-select: none; font-size: 12px; line-height: 1; }
 .ftw-group-sort-row { display: flex; align-items: center; gap: 5px; min-height: 28px; }
@@ -123,10 +127,6 @@ window.__ModuleLoader__.load({
 .ftw-modal { width: min(560px, 100%); max-height: min(80vh, 640px); overflow: auto; box-sizing: border-box; border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.14)); border-radius: 14px; background: var(--dsw-alias-bg-layer-2, #fff); color: var(--dsw-alias-label-primary, #1f2329); box-shadow: 0 18px 60px rgba(0,0,0,.28); padding: 16px; display: flex; flex-direction: column; gap: 12px; animation: ftw-modal-in .2s cubic-bezier(.22,.61,.36,1) both; }
 .ftw-modal-head { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; }
 .ftw-modal-close { margin-left: auto; }
-.ftw-modal-targets { max-height: 90px; overflow: auto; color: var(--dsw-alias-label-secondary, #6b7280); font-size: 12px; line-height: 1.6; }
-.ftw-textarea { width: 100%; min-height: 150px; resize: vertical; box-sizing: border-box; border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.14)); border-radius: 8px; padding: 9px 10px; background: var(--dsw-alias-bg-layer-1, transparent); color: var(--dsw-alias-label-primary, #1f2329); font: inherit; font-size: 13px; line-height: 1.55; }
-.ftw-modal-destination { display: flex; align-items: center; gap: 12px; font-size: 12px; color: var(--dsw-alias-label-secondary, #6b7280); }
-.ftw-modal-destination label { display: inline-flex; align-items: center; gap: 4px; }
 .ftw-modal-foot { display: flex; justify-content: flex-end; gap: 8px; }
 .ftw-modal-error { color: var(--dsw-alias-state-error-primary, #e11d48); font-size: 12px; }
 .ftw-toast { position: fixed; right: 16px; bottom: 48px; z-index: 10000; max-width: min(360px, calc(100vw - 32px)); padding: 9px 12px; border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.14)); border-radius: 9px; background: var(--dsw-alias-bg-layer-2, #fff); color: var(--dsw-alias-label-primary, #1f2329); box-shadow: 0 10px 30px rgba(0,0,0,.2); animation: ftw-toast-in .2s ease both; }
@@ -151,7 +151,7 @@ window.__ModuleLoader__.load({
     // ----------------------------------------------------------------- state
     let watchlist = null
     let loadError = ''
-    let prefs = { version: 1, viewSort: '', bottomBar: { enabled: true, refreshSec: 300, groups: {} } }
+    let prefs = { version: 1, viewSort: '', aiResearchTarget: 'new', bottomBar: { enabled: true, refreshSec: 300, groups: {} } }
     let prefsError = ''
     let quotes = {}
     let quotesFetchedAt = ''
@@ -164,8 +164,6 @@ window.__ModuleLoader__.load({
     let quoteBackoffUntil = 0
     let quoteFailureCount = 0
     let quoteTabMounts = 0
-    let aiDialog = null
-    let aiDialogSeq = 0
     let searchFocusSeq = 0
     let uiMessage = ''
     let uiMessageTimer = null
@@ -188,7 +186,7 @@ window.__ModuleLoader__.load({
         listeners.add(listener)
         return () => { listeners.delete(listener) }
       }, [])
-      return { watchlist, loadError, prefs, prefsError, quotes, quotesFetchedAt, quotesError, quotesErrorDetail, aiDialog, searchFocusSeq, uiMessage }
+      return { watchlist, loadError, prefs, prefsError, quotes, quotesFetchedAt, quotesError, quotesErrorDetail, searchFocusSeq, uiMessage }
     }
 
     function showMessage(message) {
@@ -458,59 +456,50 @@ window.__ModuleLoader__.load({
       }
     }
 
-    function researchPrompt(items, groupName) {
-      const list = items.map(item => `${item.name}（${item.symbol}）`).join('、')
-      if (items.length === 1) {
-        return `请研究自选中的 ${list}：结合行情、K 线、基本面和近期信息，给出分析结论。`
+    function researchPrompt(item) {
+      return `请研究自选中的 ${item.name}（${item.symbol}）：结合行情、K 线、基本面和近期信息，给出分析结论。`
+    }
+
+    function startAiResearch(item) {
+      const prompt = researchPrompt(item)
+      if (prefs.aiResearchTarget === 'current') {
+        const sessionId = currentSessionId()
+        if (sessionId !== undefined) {
+          try {
+            const binding = sessionsService?.binding?.(sessionId)
+            const input = conversationService?.input
+            if (binding !== undefined && typeof input?.requestDraftInitialization === 'function') {
+              const result = input.requestDraftInitialization(binding, { prompt, clearPreviousDraft: false })
+              if (result === 'applied') return
+              if (result === 'preserved') {
+                showMessage('当前对话已有草稿，未覆盖；可清空草稿或改用新对话')
+                return
+              }
+              if (result === 'blocked') {
+                showMessage('当前对话暂时不可用，请稍后重试或改用新对话')
+                return
+              }
+            }
+          } catch (error) {
+            console.warn('dsh-fft-watchlist: could not fill current conversation', error)
+          }
+          showMessage('当前对话不可用，请稍后重试或改用新对话')
+          return
+        }
       }
-      return `请研究自选分组「${groupName}」中的以下 ${items.length} 只标的：${list}。请结合行情、K 线和基本面做对比或巡检，给出结论。`
-    }
-
-    function openAiDialog({ symbols, groupId }) {
-      const state = watchlist
-      if (state === null) return
-      const group = state.groups.find(item => item.id === groupId)
-      const wanted = new Set(symbols)
-      const items = state.items
-        .filter(item => item.groupId === groupId && wanted.has(item.symbol))
-        .map(item => ({ symbol: item.symbol, name: item.name, groupId }))
-      if (items.length === 0) return
-      aiDialog = {
-        id: ++aiDialogSeq,
-        items,
-        groupName: group?.name ?? '',
-        prompt: researchPrompt(items, group?.name ?? ''),
-        currentAvailable: currentSessionId() !== undefined,
+      if (!workspaceService || typeof workspaceService.startSession !== 'function') {
+        showMessage('无法打开新对话')
+        return
       }
-      notify()
-    }
-
-    function closeAiDialog() {
-      if (aiDialog === null) return
-      aiDialog = null
-      notify()
-    }
-
-    function sendToCurrent(prompt) {
-      const sessionId = currentSessionId()
-      if (sessionId === undefined) return false
       try {
-        const binding = sessionsService?.binding?.(sessionId)
-        const input = conversationService?.input
-        if (binding === undefined || typeof input?.requestDraftInitialization !== 'function') return false
-        return input.requestDraftInitialization(binding, { prompt, clearPreviousDraft: true }) !== 'blocked'
-      } catch {
-        return false
-      }
-    }
-
-    function sendToNew(prompt) {
-      if (!workspaceService) return false
-      try {
-        workspaceService.startSession(undefined, { prompt, clearPreviousDraft: true })
-        return true
-      } catch {
-        return false
+        workspaceService.startSession(undefined, {
+          agentPreset: FINANCE_PRESET_ID,
+          prompt,
+          clearPreviousDraft: false,
+        })
+      } catch (error) {
+        console.warn('dsh-fft-watchlist: could not open a finance conversation', error)
+        showMessage('无法打开新对话')
       }
     }
 
@@ -523,7 +512,7 @@ window.__ModuleLoader__.load({
         'aria-label': `AI 分析 ${item.name}`,
         onClick: event => {
           event.stopPropagation()
-          openAiDialog({ symbols: [item.symbol], groupId: item.groupId })
+          startAiResearch(item)
         },
       }, '✦')
     }
@@ -549,6 +538,14 @@ window.__ModuleLoader__.load({
 
     function CloseIcon() {
       return h(StrokeIcon, null, h('path', { d: 'M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6' }))
+    }
+
+    function RefreshIcon() {
+      return h(StrokeIcon, { viewBox: '0 0 24 24', strokeWidth: 1.8 },
+        h('path', { d: 'M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8' }),
+        h('path', { d: 'M21 3v5h-5' }),
+        h('path', { d: 'M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16' }),
+        h('path', { d: 'M8 16H3v5' }))
     }
 
     function BarIcon({ active }) {
@@ -662,7 +659,7 @@ window.__ModuleLoader__.load({
     }
 
     function WatchlistTab() {
-      const { watchlist: state, loadError: error, prefs: currentPrefs, quotes, quotesError, searchFocusSeq, uiMessage } = useStore()
+      const { watchlist: state, loadError: error, prefs: currentPrefs, quotes, quotesFetchedAt, quotesError, quotesErrorDetail, searchFocusSeq, uiMessage } = useStore()
       const [symbol, setSymbol] = useState('')
       const [busy, setBusy] = useState(false)
       const [groupDialog, setGroupDialog] = useState(null)
@@ -1034,12 +1031,10 @@ window.__ModuleLoader__.load({
       return h('div', { className: 'ftw-tab' },
         h('div', { className: 'ftw-toolbar' },
           h('span', { className: 'ftw-title' }, '自选'),
-          h('button', {
-            type: 'button',
-            className: 'ftw-btn',
-            title: '重新读取自选并刷新当前分组行情',
-            onClick: () => { void loadState(); void refreshQuotes(true) },
-          }, '刷新行情')),
+          h('span', {
+            className: 'ftw-refreshed-at',
+            title: quotesError === '' ? `上次成功刷新：${quotesFetchedAt || '暂无'}` : `${quotesError}${quotesErrorDetail === '' ? '' : `：${quotesErrorDetail}`}`,
+          }, `上次刷新 ${formatQuoteTime(quotesFetchedAt)}${quotesError === '' ? '' : ' !'}`)),
         h('div', { className: 'ftw-groups' },
           h('div', { className: 'ftw-group-chips' },
             state.groups.map(group => h('button', {
@@ -1086,6 +1081,13 @@ window.__ModuleLoader__.load({
               onClick: event => openGroupDialog('create', undefined, event),
             }, h(PlusIcon)),
             h('button', {
+              type: 'button',
+              className: 'ftw-mini',
+              title: `刷新行情（上次成功刷新 ${formatQuoteTime(quotesFetchedAt)}）`,
+              'aria-label': '刷新行情',
+              onClick: () => { void loadState(); void refreshQuotes(true) },
+            }, h(RefreshIcon)),
+            h('button', {
               ref: groupMenuButtonRef,
               type: 'button',
               className: 'ftw-mini',
@@ -1122,11 +1124,10 @@ window.__ModuleLoader__.load({
                     setGroupSortOpen(true)
                   },
                 }, '分组排序'),
-                h('button', {
+                groupId === 'default' ? null : h('button', {
                   type: 'button',
                   role: 'menuitem',
                   className: 'ftw-context-item is-danger',
-                  disabled: groupId === 'default',
                   onClick: () => {
                     setGroupMenuOpen(false)
                     modalReturnFocusRef.current = groupMenuButtonRef.current
@@ -1367,71 +1368,12 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function AiDialog() {
-      const { aiDialog: dialog } = useStore()
-      const [prompt, setPrompt] = useState('')
-      const [destination, setDestination] = useState('new')
-      const [error, setError] = useState('')
-      useEffect(() => {
-        if (dialog === null) return
-        setPrompt(dialog.prompt)
-        setDestination(dialog.currentAvailable ? 'current' : 'new')
-        setError('')
-      }, [dialog?.id])
-      if (dialog === null) return null
-      const submit = () => {
-        const text = prompt.trim()
-        if (text === '') {
-          setError('请输入研究提示词')
-          return
-        }
-        const ok = destination === 'current' ? sendToCurrent(text) : sendToNew(text)
-        if (!ok) {
-          setError(destination === 'current' ? '当前对话不可用，请改为新对话' : '无法创建新对话')
-          return
-        }
-        closeAiDialog()
-      }
-      return h('div', {
-        className: 'ftw-modal-backdrop',
-        onClick: closeAiDialog,
-        onKeyDown: event => { if (event.key === 'Escape') closeAiDialog() },
-      }, h('div', {
-        className: 'ftw-modal',
-        role: 'dialog',
-        'aria-modal': 'true',
-        'aria-label': 'AI 研究',
-        onClick: event => event.stopPropagation(),
-      },
-        h('div', { className: 'ftw-modal-head' },
-          h('span', null, dialog.items.length === 1 ? 'AI 研究' : '批量 AI 研究'),
-          h('button', { type: 'button', className: 'ftw-btn ftw-modal-close', onClick: closeAiDialog, 'aria-label': '关闭' }, '×')),
-        h('div', { className: 'ftw-modal-targets' }, dialog.items.map(item => `${item.name}（${item.symbol}）`).join('、')),
-        h('textarea', {
-          className: 'ftw-textarea',
-          value: prompt,
-          'aria-label': '研究提示词',
-          onChange: event => setPrompt(event.target.value),
-        }),
-        h('div', { className: 'ftw-modal-destination' },
-          h('span', null, '发送到'),
-          h('label', null,
-            h('input', { type: 'radio', name: 'ftw-destination', checked: destination === 'current', disabled: !dialog.currentAvailable, onChange: () => setDestination('current') }),
-            '当前对话'),
-          h('label', null,
-            h('input', { type: 'radio', name: 'ftw-destination', checked: destination === 'new', onChange: () => setDestination('new') }),
-            '新对话')),
-        error === '' ? null : h('div', { className: 'ftw-modal-error' }, error),
-        h('div', { className: 'ftw-modal-foot' },
-          h('button', { type: 'button', className: 'ftw-btn', onClick: closeAiDialog }, '取消'),
-          h('button', { type: 'button', className: 'ftw-btn', onClick: submit }, '生成研究'))))
-    }
-
     function SettingsSection() {
       const { prefs: currentPrefs, prefsError: error } = useStore()
       const save = next => { void savePrefs(next) }
       const enabled = currentPrefs.bottomBar.enabled
       const refreshSec = currentPrefs.bottomBar.refreshSec
+      const aiTarget = currentPrefs.aiResearchTarget === 'current' ? 'current' : 'new'
       return h('div', { className: 'ftw-settings' },
         h('div', { className: 'ftw-settings-row' },
           h('label', null, '在窗口底部显示自选条'),
@@ -1447,6 +1389,21 @@ window.__ModuleLoader__.load({
             value: String(refreshSec),
             onChange: event => save({ ...currentPrefs, bottomBar: { ...currentPrefs.bottomBar, refreshSec: Number(event.target.value) } }),
           }, REFRESH_OPTIONS.map(([value, label]) => h('option', { key: value, value: String(value) }, label)))),
+        h('div', { className: 'ftw-settings-row' },
+          h('label', { className: 'ftw-settings-ai-label', htmlFor: 'ftw-ai-target' },
+            h('span', { className: 'ftw-settings-ai-star', 'aria-hidden': 'true' }, '✦'),
+            '点击 AI 四角星时'),
+          h('select', {
+            id: 'ftw-ai-target',
+            className: 'ftw-select',
+            value: aiTarget,
+            onChange: event => save({ ...currentPrefs, aiResearchTarget: event.target.value }),
+          },
+            h('option', { value: 'new' }, '新对话'),
+            h('option', { value: 'current' }, '当前对话'))),
+        h('div', { className: 'ftw-settings-note' }, aiTarget === 'current'
+          ? '当前对话只预填输入框，不会自动发送，也不覆盖已有草稿；普通对话可能拿不到行情、K 线等数据，需要完整工具请选择「新对话」。'
+          : '新对话会打开或复用空白金融模式会话并预填提示词，不会自动发送；普通对话可能拿不到行情、K 线等数据。'),
         h('div', { className: 'ftw-settings-note' }, '每个标的的「在底栏显示」开关在右侧栏自选列表里。'),
         error === '' ? null : h('div', { className: 'ftw-error' }, error))
     }
@@ -1514,11 +1471,6 @@ window.__ModuleLoader__.load({
         name: 'settings.section.icon',
         id: 'ft-watchlist',
       }, WatchlistGlyph))
-      ctx.slots.inject('shell.overlay', () => ctx.slots.register({
-        name: 'shell.overlay',
-        id: 'ft-watchlist-ai-dialog',
-      }, AiDialog))
-
       // Register the bar only while enabled; disabling releases shell.bottom so
       // the shipped inspector (if active) can render again.
       const slotCtx = ctx

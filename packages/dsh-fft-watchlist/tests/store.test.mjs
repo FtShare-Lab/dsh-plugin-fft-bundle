@@ -115,8 +115,11 @@ test('preferences keep per-group bar selections and supported intervals', async 
     assert.equal(prefs.viewSort, '')
     assert.equal(normalizePreferences({ ...prefs, viewSort: 'name_desc' }).viewSort, 'name_desc')
     assert.equal(normalizePreferences({ ...prefs, viewSort: 'change_desc' }).viewSort, '')
-    const saved = await store.savePreferences({ ...prefs, viewSort: 'name_desc' })
+    assert.equal(prefs.aiResearchTarget, 'new')
+    assert.equal(normalizePreferences({ ...prefs, aiResearchTarget: 'current' }).aiResearchTarget, 'current')
+    assert.equal(normalizePreferences({ ...prefs, aiResearchTarget: 'auto' }).aiResearchTarget, 'new')
+    const saved = await store.savePreferences({ ...prefs, viewSort: 'name_desc', aiResearchTarget: 'current' })
     assert.equal(saved.ok, true)
-    assert.deepEqual((await store.readPreferences()).preferences, { ...prefs, viewSort: 'name_desc' })
+    assert.deepEqual((await store.readPreferences()).preferences, { ...prefs, viewSort: 'name_desc', aiResearchTarget: 'current' })
   } finally { await cleanup() }
 })
