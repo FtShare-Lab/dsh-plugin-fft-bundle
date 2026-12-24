@@ -20,6 +20,7 @@ window.__ModuleLoader__.load({
     const STATE_ROUTE = '/api/ft-watchlist/state'
     const PREFS_ROUTE = '/api/ft-watchlist/preferences'
     const QUOTES_ROUTE = '/api/ft-watchlist/quotes'
+    const SPARKLINES_ROUTE = '/api/ft-watchlist/sparklines'
     const SEARCH_ROUTE = '/api/ft-watchlist/search'
     const PARTNER_SERVICE = 'ft.watchlist.partner.v1'
     const PARTNER_GROUPS_ROUTE = '/api/ft-watchlist/partner/groups'
@@ -65,9 +66,18 @@ window.__ModuleLoader__.load({
 .ftw-row.is-draggable { cursor: grab; user-select: none; }
 .ftw-row.is-draggable:active { cursor: grabbing; }
 .ftw-row-main { flex: 1 1 auto; min-width: 0; }
-.ftw-row-quote { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; flex: 0 0 auto; min-width: 54px; }
-.ftw-row-price { font-size: 12px; font-weight: 650; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.ftw-row-quote .ftw-change { margin-left: 0; }
+.ftw-row-quote { display: flex; flex-direction: row; align-items: baseline; justify-content: flex-end; gap: 6px; flex: 0 0 auto; min-width: 116px; }
+.ftw-row-price { min-width: 58px; text-align: right; font-size: 12px; font-weight: 650; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ftw-row-quote .ftw-change { margin-left: 0; min-width: 48px; text-align: right; }
+.ftw-spark-slot { position: relative; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: flex-end; gap: 3px; height: 30px; color: var(--dsw-alias-label-tertiary, #9ca3af); }
+.ftw-spark-slot.is-up { color: var(--dsw-alias-state-error-primary, #e11d48); }
+.ftw-spark-slot.is-down { color: var(--dsw-alias-state-success-primary, #16a34a); }
+.ftw-spark-slot svg { display: block; width: 78px; height: 30px; overflow: visible; }
+.ftw-spark-slot.is-daily svg { width: 66px; }
+.ftw-spark-tag { flex: 0 0 auto; color: var(--dsw-alias-label-tertiary, #9ca3af); font-size: 9px; line-height: 1; white-space: nowrap; }
+.ftw-spark-line { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: ftw-spark-draw .85s cubic-bezier(.3,.7,.3,1) forwards; }
+.ftw-spark-area { opacity: 0; animation: ftw-spark-area .65s .18s ease forwards; }
+.ftw-spark-dot { fill: currentColor; opacity: 0; animation: ftw-spark-dot .3s .42s ease forwards; }
 .ftw-quote-status { margin-left: 4px; color: var(--dsw-alias-label-tertiary, #9ca3af); font-size: 10px; }
 .ftw-name { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ftw-code { color: var(--dsw-alias-label-tertiary, #9ca3af); font-size: 11px; margin-top: 1px; }
@@ -169,7 +179,11 @@ window.__ModuleLoader__.load({
 @keyframes ftw-result-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
 @keyframes ftw-spin { to { transform: rotate(360deg); } }
 @keyframes ftw-refresh-spin { to { transform: rotate(360deg); } }
+@keyframes ftw-spark-draw { to { stroke-dashoffset: 0; } }
+@keyframes ftw-spark-area { to { opacity: 1; } }
+@keyframes ftw-spark-dot { to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .ftw-btn, .ftw-row, .ftw-modal-backdrop, .ftw-modal, .ftw-toast, .ftw-search-result, .ftw-search-spinner, .ftw-bar-item, .ftw-bar-refresh.is-spinning svg, .ftw-refresh-btn.is-spinning svg, .ftw-switch-track, .ftw-switch-thumb, .ftw-seg-btn { transition: none; animation: none; } }
+@media (prefers-reduced-motion: reduce) { .ftw-spark-line, .ftw-spark-area, .ftw-spark-dot { animation: none; opacity: 1; stroke-dashoffset: 0; } }
 `
 
     function ensureStyle() {
@@ -191,6 +205,9 @@ window.__ModuleLoader__.load({
     let quotesFetchedAt = ''
     let quotesError = ''
     let quotesErrorDetail = ''
+    let sparklines = {}
+    const sparklineRequested = new Set()
+    const sparklineInFlight = new Set()
     let quoteInFlight = null
     let quoteRefreshing = false
     let quoteRefreshSpinTimer = null
@@ -224,7 +241,7 @@ window.__ModuleLoader__.load({
         listeners.add(listener)
         return () => { listeners.delete(listener) }
       }, [])
-      return { watchlist, loadError, prefs, prefsError, quotes, quotesFetchedAt, quotesError, quotesErrorDetail, quoteRefreshing, searchFocusSeq, uiMessage }
+      return { watchlist, loadError, prefs, prefsError, quotes, quotesFetchedAt, quotesError, quotesErrorDetail, sparklines, quoteRefreshing, searchFocusSeq, uiMessage }
     }
 
     function showMessage(message) {
@@ -364,6 +381,42 @@ window.__ModuleLoader__.load({
     function formatChange(changePct) {
       if (typeof changePct !== 'number' || !Number.isFinite(changePct)) return '—'
       return `${changePct > 0 ? '+' : ''}${changePct.toFixed(2)}%`
+    }
+
+    function isAShareSymbol(symbol) {
+      return typeof symbol === 'string' && /^(?:SH|SZ|BJ)?\d{6}(?:\.(?:SH|SZ|BJ|XSHG|XSHE|BJSE))?$/iu.test(symbol.trim())
+    }
+
+    async function requestSparklines(rawSymbols) {
+      const candidates = [...new Set((Array.isArray(rawSymbols) ? rawSymbols : [])
+        .filter(isAShareSymbol)
+        .map(symbol => symbol.trim()))]
+        .filter(symbol => !sparklineRequested.has(symbol) && !sparklineInFlight.has(symbol))
+        .slice(0, 20)
+      if (candidates.length === 0) return
+      for (const symbol of candidates) sparklineInFlight.add(symbol)
+      try {
+        const body = await readJson(SPARKLINES_ROUTE, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ symbols: candidates }),
+        })
+        if (body.ok) {
+          const next = { ...sparklines }
+          for (const line of body.sparklines ?? []) {
+            if (line && typeof line.symbol === 'string' && Array.isArray(line.points) && line.points.length >= 2) next[line.symbol] = line
+          }
+          sparklines = next
+          for (const symbol of body.attempted ?? []) {
+            if (candidates.includes(symbol)) sparklineRequested.add(symbol)
+          }
+        }
+      } catch {
+        // Sparklines are an enhancement: failures stay silent and never block quotes.
+      } finally {
+        for (const symbol of candidates) sparklineInFlight.delete(symbol)
+        notify()
+      }
     }
 
     function formatPrice(price) {
@@ -640,6 +693,73 @@ window.__ModuleLoader__.load({
       }
     }
 
+    function RollingNumber({ value, format }) {
+      const formatted = format(value)
+      const [display, setDisplay] = useState(formatted)
+      const previousRef = useRef(value)
+      const frameRef = useRef(null)
+      useEffect(() => {
+        const previous = previousRef.current
+        previousRef.current = value
+        if (frameRef.current !== null) {
+          cancelAnimationFrame(frameRef.current)
+          frameRef.current = null
+        }
+        const finite = typeof value === 'number' && Number.isFinite(value)
+        const previousFinite = typeof previous === 'number' && Number.isFinite(previous)
+        const reduced = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        if (!finite || !previousFinite || previous === value || reduced || typeof requestAnimationFrame !== 'function') {
+          setDisplay(formatted)
+          return undefined
+        }
+        const started = performance.now()
+        const duration = 560
+        const tick = now => {
+          const progress = Math.min(1, (now - started) / duration)
+          const eased = 1 - Math.pow(1 - progress, 3)
+          setDisplay(format(previous + (value - previous) * eased))
+          if (progress < 1) {
+            frameRef.current = requestAnimationFrame(tick)
+          } else {
+            frameRef.current = null
+            setDisplay(format(value))
+          }
+        }
+        frameRef.current = requestAnimationFrame(tick)
+        return () => {
+          if (frameRef.current !== null) {
+            cancelAnimationFrame(frameRef.current)
+            frameRef.current = null
+          }
+        }
+      }, [value])
+      return h(React.Fragment, null, display)
+    }
+
+    function MiniSparkline({ line }) {
+      const points = Array.isArray(line.points) ? line.points.filter(value => typeof value === 'number' && Number.isFinite(value) && value > 0) : []
+      if (points.length < 2) return null
+      const minimum = Math.min(...points)
+      const maximum = Math.max(...points)
+      const span = maximum - minimum || 1
+      const coords = points.map((value, index) => ({
+        x: 2 + (86 * index) / (points.length - 1),
+        y: 26 - ((value - minimum) / span) * 21,
+      }))
+      const linePath = coords.map((point, index) => `${index === 0 ? 'M' : 'L'}${point.x.toFixed(2)} ${point.y.toFixed(2)}`).join(' ')
+      const last = coords[coords.length - 1]
+      const areaPath = `${linePath} L${last.x.toFixed(2)} 28 L2 28 Z`
+      const gradientId = `ftw-spark-${String(line.symbol).replace(/[^a-zA-Z0-9]/gu, '-')}-${line.kind === 'daily' ? 'd' : 'i'}`
+      const starPath = `M${last.x} ${(last.y - 2.3).toFixed(2)} L${(last.x + 0.65).toFixed(2)} ${(last.y - 0.65).toFixed(2)} L${(last.x + 2.3).toFixed(2)} ${last.y} L${(last.x + 0.65).toFixed(2)} ${(last.y + 0.65).toFixed(2)} L${last.x} ${(last.y + 2.3).toFixed(2)} L${(last.x - 0.65).toFixed(2)} ${(last.y + 0.65).toFixed(2)} L${(last.x - 2.3).toFixed(2)} ${last.y} L${(last.x - 0.65).toFixed(2)} ${(last.y - 0.65).toFixed(2)} Z`
+      return h('svg', { viewBox: '0 0 92 30', 'aria-hidden': 'true', focusable: 'false' },
+        h('defs', null, h('linearGradient', { id: gradientId, x1: '0', x2: '0', y1: '0', y2: '1' },
+          h('stop', { offset: '0', stopColor: 'currentColor', stopOpacity: 0.32 }),
+          h('stop', { offset: '1', stopColor: 'currentColor', stopOpacity: 0 }))),
+        h('path', { className: 'ftw-spark-area', d: areaPath, fill: `url(#${gradientId})` }),
+        h('path', { className: 'ftw-spark-line', d: linePath, pathLength: 1 }),
+        h('path', { className: 'ftw-spark-dot', d: starPath }))
+    }
+
     // ---------------------------------------------------------------- UI
     function Sparkle({ item }) {
       return h('button', {
@@ -802,7 +922,7 @@ window.__ModuleLoader__.load({
               return h('span', { key: item.symbol, className: 'ftw-bar-item' },
                 h(Sparkle, { item }),
                 h('span', null, item.name),
-                h('span', { className: `ftw-change ${changeTone(quote?.changePct)}`, title: quote?.daily ? `日线 ${formatQuoteTime(quote.asOf)}` : quote?.asOf ? `行情时间 ${formatQuoteTime(quote.asOf)}` : '' }, formatChange(quote?.changePct)))
+                h('span', { className: `ftw-change ${changeTone(quote?.changePct)}`, title: quote?.daily ? `日线 ${formatQuoteTime(quote.asOf)}` : quote?.asOf ? `行情时间 ${formatQuoteTime(quote.asOf)}` : '' }, h(RollingNumber, { value: quote?.changePct, format: formatChange })))
             })),
         barEmpty ? null : h('span', {
           className: `ftw-bar-time${quotesError === '' ? '' : ' ftw-error'}`,
@@ -814,7 +934,7 @@ window.__ModuleLoader__.load({
     function WatchlistTab({ useTabInfo } = {}) {
       const tabInfo = typeof useTabInfo === 'function' ? useTabInfo() : undefined
       const tabVisible = tabInfo?.tab?.visible !== false
-      const { watchlist: state, loadError: error, prefs: currentPrefs, quotes, quotesFetchedAt, quotesError, quotesErrorDetail, quoteRefreshing, searchFocusSeq, uiMessage } = useStore()
+      const { watchlist: state, loadError: error, prefs: currentPrefs, quotes, quotesFetchedAt, quotesError, quotesErrorDetail, sparklines, quoteRefreshing, searchFocusSeq, uiMessage } = useStore()
       const [symbol, setSymbol] = useState('')
       const [busy, setBusy] = useState(false)
       const [groupDialog, setGroupDialog] = useState(null)
@@ -844,6 +964,10 @@ window.__ModuleLoader__.load({
         ? `group:${groupDialog.mode}:${groupDialog.groupId ?? 'new'}`
         : groupSortOpen ? 'sort' : deleteGroupTarget === null ? '' : `delete:${deleteGroupTarget}`
       const listReady = state !== null
+      const sparklinePrefetchKey = state === null ? '' : (() => {
+        const activeId = state.groups.some(group => group.id === state.activeGroupId) ? state.activeGroupId : 'default'
+        return groupItems(state, activeId).map(item => item.symbol).filter(isAShareSymbol).slice(0, 20).join(',')
+      })()
       useEffect(() => {
         if (!tabVisible) return undefined
         quoteTabMounts += 1
@@ -853,6 +977,10 @@ window.__ModuleLoader__.load({
           syncQuotes()
         }
       }, [tabVisible])
+      useEffect(() => {
+        if (!tabVisible || sparklinePrefetchKey === '') return
+        void requestSparklines(sparklinePrefetchKey.split(','))
+      }, [tabVisible, sparklinePrefetchKey])
       useEffect(() => {
         if (searchFocusSeq > 0 && listReady) searchInputRef.current?.focus()
       }, [searchFocusSeq, listReady])
@@ -1370,6 +1498,12 @@ window.__ModuleLoader__.load({
                 const key = `${item.groupId}:${item.symbol}`
                 const quote = quotes[item.symbol]
                 const statusText = quoteStatusText(quote, quotesError)
+                const sparkline = sparklines[item.symbol]
+                const sparkPct = sparkline?.kind === 'daily' ? sparkline.changePct : quote?.changePct
+                const sparkTone = typeof sparkPct === 'number' && Number.isFinite(sparkPct) && sparkPct !== 0 ? (sparkPct > 0 ? 'is-up' : 'is-down') : 'is-flat'
+                const sparkTitle = sparkline?.kind === 'daily'
+                  ? `近 20 日收盘走势（日线）${typeof sparkline.changePct === 'number' ? ` · 区间 ${formatChange(sparkline.changePct)}` : ''}`
+                  : `今日分时走势${quote?.asOf ? ` · ${formatQuoteTime(quote.asOf)}` : ''}`
                 return h('div', {
                   key,
                   className: `ftw-row${canOpenKline ? ' is-linkable' : ''}${manualSort ? ' is-draggable' : ''}${dragOverKey === key ? ' is-drop-target' : ''}`,
@@ -1397,6 +1531,12 @@ window.__ModuleLoader__.load({
                     itemDragRef.current = null
                     setDragOverKey(null)
                   } : undefined,
+                  onMouseEnter: () => {
+                    if (sparklines[item.symbol] === undefined) void requestSparklines([item.symbol])
+                  },
+                  onFocusCapture: () => {
+                    if (sparklines[item.symbol] === undefined) void requestSparklines([item.symbol])
+                  },
                   onClick: canOpenKline ? event => {
                     if (event.target?.closest?.('button, input, select, textarea, a') !== null) return
                     void openInKline(item)
@@ -1439,12 +1579,18 @@ window.__ModuleLoader__.load({
                         className: 'ftw-quote-status',
                         title: quote?.asOf ? `${quote.daily ? '日线' : '行情'} ${formatQuoteTime(quote.asOf)}` : quotesErrorDetail || quotesError,
                       }, statusText))),
+                  sparkline === undefined ? null : h('span', {
+                    className: `ftw-spark-slot ${sparkTone}${sparkline.kind === 'daily' ? ' is-daily' : ''}`,
+                    title: sparkTitle,
+                    'aria-label': sparkTitle,
+                    role: 'img',
+                  }, h(MiniSparkline, { line: sparkline }), sparkline.kind === 'daily' ? h('span', { className: 'ftw-spark-tag' }, '日线') : null),
                   h('div', { className: 'ftw-row-quote' },
-                    h('div', { className: 'ftw-row-price' }, formatPrice(quote?.price)),
+                    h('div', { className: 'ftw-row-price' }, h(RollingNumber, { value: quote?.price, format: formatPrice })),
                     h('div', {
                       className: `ftw-change ${changeTone(quote?.changePct)}`,
                       title: quote?.daily ? `日线 ${formatQuoteTime(quote.asOf)}` : quote?.asOf ? `行情时间 ${formatQuoteTime(quote.asOf)}` : quotesErrorDetail || quotesError,
-                    }, formatChange(quote?.changePct))),
+                    }, h(RollingNumber, { value: quote?.changePct, format: formatChange }))),
                   h('div', { className: 'ftw-row-actions' },
                     h('button', {
                       type: 'button',

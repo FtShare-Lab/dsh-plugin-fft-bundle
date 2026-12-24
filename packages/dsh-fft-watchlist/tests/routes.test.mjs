@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { createPreferencesRoute, createQuotesRoute, createStateRoute } from '../lib/index.js'
+import { createPreferencesRoute, createQuotesRoute, createSparklinesRoute, createStateRoute } from '../lib/index.js'
 import { createWatchlistStore, defaultWatchlist } from '../lib/store.js'
 
 async function fixture() {
@@ -69,5 +69,20 @@ test('quotes route accepts one batch and rejects oversized requests', async () =
   assert.equal(body.ok, true)
   assert.deepEqual(seen, { symbols: ['600519.XSHG'], options: { force: true } })
   const tooMany = await route.fetch(request('POST', route.path, { symbols: Array.from({ length: 51 }, (_, i) => String(i)) }))
+  assert.equal(tooMany.status, 400)
+})
+
+test('sparklines route delegates bounded batches and rejects oversized requests', async () => {
+  let seen
+  const route = createSparklinesRoute({
+    async fetchSparklines(symbols) {
+      seen = symbols
+      return { ok: true, sparklines: [], attempted: [], deferred: symbols }
+    },
+  })
+  const response = await route.fetch(request('POST', route.path, { symbols: ['600519.XSHG'] }))
+  assert.equal(response.status, 200)
+  assert.deepEqual(seen, ['600519.XSHG'])
+  const tooMany = await route.fetch(request('POST', route.path, { symbols: Array.from({ length: 21 }, (_, i) => String(i)) }))
   assert.equal(tooMany.status, 400)
 })

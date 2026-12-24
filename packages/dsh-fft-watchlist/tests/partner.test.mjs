@@ -263,6 +263,7 @@ test('apply provides the narrow partner service beside the privileged service an
       '/api/ft-watchlist/preferences',
       '/api/ft-watchlist/quotes',
       '/api/ft-watchlist/search',
+      '/api/ft-watchlist/sparklines',
       '/api/ft-watchlist/state',
     ])
   } finally { await cleanup() }

@@ -1,0 +1,119 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { createSparklineService } from '../lib/sparklines.js'
+
+const NOW = 1_700_000_000_000
+
+function dailyRows(base) {
+  return Array.from({ length: 4 }, (_, index) => ({
+    ts_millis: Date.UTC(2026, 11, 10 + index),
+    close: String(base + index),
+  }))
+}
+
+test('v4-capable keys fetch one intraday batch for all requested A shares', async () => {
+  const calls = []
+  const service = createSparklineService({
+    clock: () => NOW,
+    getData: () => ({
+      async call(name, args) {
+        calls.push([name, args])
+        return {
+          ok: true,
+          state: 'available',
+          rows: [
+            { symbol: '600519.SH', ts_millis: NOW - 180_000, close: '1500.1' },
+            { symbol: '000001.SZ', ts_millis: NOW - 180_000, close: '10.1' },
+            { symbol: '600519.SH', ts_millis: NOW - 120_000, close: '1502.4' },
+            { symbol: '000001.SZ', ts_millis: NOW - 120_000, close: '10.2' },
+            { symbol: '600519.SH', ts_millis: NOW - 60_000, close: '1501.8' },
+            { symbol: '000001.SZ', ts_millis: NOW - 60_000, close: '10.05' },
+          ],
+        }
+      },
+    }),
+  })
+  const result = await service.fetchSparklines(['600519.XSHG', '000001.SZ', '600519.XSHG', '00700.HK'])
+  assert.equal(result.ok, true)
+  assert.equal(result.mode, 'intraday')
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0][0], 'ft_v4_stock_realtime_minute_kline')
+  assert.deepEqual(calls[0][1], { symbols: ['600519.XSHG', '000001.SZ'] })
+  assert.deepEqual(result.sparklines.map(line => [line.symbol, line.kind, line.label, line.points]), [
+    ['600519.XSHG', 'intraday', '分时', [1500.1, 1502.4, 1501.8]],
+    ['000001.SZ', 'intraday', '分时', [10.1, 10.2, 10.05]],
+  ])
+  assert.deepEqual(result.deferred, [])
+})
+
+test('v1-only keys degrade to at most three new daily requests per request, then cache and finish lazily', async () => {
+  const calls = []
+  const service = createSparklineService({
+    clock: () => NOW,
+    maxDailyNewPerRequest: 3,
+    maxDailyNewPerDay: 20,
+    getData: () => ({
+      async call(name, args) {
+        calls.push([name, args])
+        if (name === 'ft_v4_stock_realtime_minute_kline') {
+          return { ok: false, state: 'denied', rows: [], notice: { code: '403', message: '订阅未开通该接口' } }
+        }
+        assert.equal(name, 'ft_v1_stock_candlesticks')
+        assert.equal(args.interval_unit, 'Day')
+        assert.equal(args.adjust_kind, 'forward')
+        return { ok: true, state: 'available', rows: dailyRows(100 + calls.length) }
+      },
+    }),
+  })
+  const symbols = ['600000.SH', '600001.SH', '600002.SH', '600003.SH', '600004.SH']
+  const first = await service.fetchSparklines(symbols)
+  assert.equal(first.ok, true)
+  assert.equal(first.mode, 'daily')
+  assert.equal(first.sparklines.length, 3)
+  assert.ok(first.sparklines.every(line => line.kind === 'daily' && line.label === '日线' && line.points.length === 4))
+  assert.ok(first.sparklines[0].changePct > 0)
+  assert.deepEqual(first.attempted, symbols.slice(0, 3))
+  assert.deepEqual(first.deferred, symbols.slice(3))
+  assert.equal(calls.filter(([name]) => name === 'ft_v4_stock_realtime_minute_kline').length, 1)
+  assert.equal(calls.filter(([name]) => name === 'ft_v1_stock_candlesticks').length, 3)
+
+  const second = await service.fetchSparklines(symbols)
+  assert.equal(second.mode, 'daily')
+  assert.equal(second.sparklines.length, 5)
+  assert.deepEqual(second.deferred, [])
+  assert.equal(calls.filter(([name]) => name === 'ft_v4_stock_realtime_minute_kline').length, 1)
+  assert.equal(calls.filter(([name]) => name === 'ft_v1_stock_candlesticks').length, 5)
+
+  const third = await service.fetchSparklines(symbols)
+  assert.equal(third.sparklines.length, 5)
+  assert.equal(calls.filter(([name]) => name === 'ft_v1_stock_candlesticks').length, 5)
+})
+
+test('v1 daily budget caps new symbols per day and cached entries survive a new request', async () => {
+  let dailyCalls = 0
+  const service = createSparklineService({
+    clock: () => NOW,
+    maxDailyNewPerRequest: 3,
+    maxDailyNewPerDay: 4,
+    getData: () => ({
+      async call(name) {
+        if (name === 'ft_v4_stock_realtime_minute_kline') return { ok: false, state: 'denied', rows: [] }
+        dailyCalls += 1
+        return { ok: true, state: 'available', rows: dailyRows(10 + dailyCalls) }
+      },
+    }),
+  })
+  const symbols = ['600000.SH', '600001.SH', '600002.SH', '600003.SH', '600004.SH']
+  const first = await service.fetchSparklines(symbols)
+  assert.equal(first.sparklines.length, 3)
+  const second = await service.fetchSparklines(symbols.slice(3))
+  assert.equal(second.sparklines.length, 1)
+  assert.equal(second.deferred.length, 0)
+  assert.equal(dailyCalls, 4)
+  const third = await service.fetchSparklines(['600004.SH'])
+  assert.equal(third.sparklines.length, 0)
+  assert.equal(dailyCalls, 4)
+  const fourth = await service.fetchSparklines(['600000.SH', '600002.SH'])
+  assert.equal(fourth.sparklines.length, 2)
+  assert.equal(dailyCalls, 4)
+})

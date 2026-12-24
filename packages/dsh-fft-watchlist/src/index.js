@@ -4,6 +4,7 @@
  */
 import { createQuoteService } from './quotes.js'
 import { createSearchService } from './search.js'
+import { createSparklineService } from './sparklines.js'
 import { createWatchlistStore } from './store.js'
 import {
   createPartnerService,
@@ -18,6 +19,7 @@ export const WATCHLIST_SERVICE = 'ft.watchlist.v1'
 export const WATCHLIST_STATE_ROUTE = '/api/ft-watchlist/state'
 export const WATCHLIST_PREFERENCES_ROUTE = '/api/ft-watchlist/preferences'
 export const WATCHLIST_QUOTES_ROUTE = '/api/ft-watchlist/quotes'
+export const WATCHLIST_SPARKLINES_ROUTE = '/api/ft-watchlist/sparklines'
 export const WATCHLIST_SEARCH_ROUTE = '/api/ft-watchlist/search'
 export { WATCHLIST_PARTNER_ADD_ROUTE, WATCHLIST_PARTNER_GROUPS_ROUTE, WATCHLIST_PARTNER_SERVICE }
 
@@ -107,6 +109,33 @@ export function createQuotesRoute(quotes) {
         return json(400, { ok: false, error: 'too_many_symbols', message: '一次最多查询 50 个标的' })
       }
       return json(200, await quotes.fetchQuotes(body.symbols, { force: body.force === true }))
+    },
+  }
+}
+
+/** Route for lazy, bounded mini-sparkline data (v4 intraday or v1 daily fallback). */
+export function createSparklinesRoute(sparklines) {
+  return {
+    path: WATCHLIST_SPARKLINES_ROUTE,
+    methods: ['POST'],
+    requestBody: 'buffered',
+    async fetch(request) {
+      if (request.method !== 'POST') {
+        return json(405, { ok: false, error: 'method_not_allowed', message: '只支持 POST' })
+      }
+      let body
+      try {
+        body = await request.json()
+      } catch {
+        return json(400, { ok: false, error: 'invalid_body', message: '请求体不是 JSON' })
+      }
+      if (body === null || typeof body !== 'object' || !Array.isArray(body.symbols)) {
+        return json(400, { ok: false, error: 'invalid_body', message: '缺少 symbols' })
+      }
+      if (body.symbols.length > 20) {
+        return json(400, { ok: false, error: 'too_many_symbols', message: '一次最多查询 20 个标的' })
+      }
+      return json(200, await sparklines.fetchSparklines(body.symbols))
     },
   }
 }
@@ -228,12 +257,14 @@ export function apply(ctx, config = {}) {
   }
   const quotes = createQuoteService({ getData })
   const search = createSearchService({ getData })
+  const sparklines = createSparklineService({ getData })
   ctx.inject?.(['connection'], scope => {
     const connection = scope.get?.('connection') ?? scope.connection
     if (connection === undefined || typeof connection.fetch?.register !== 'function') return
     scope.effect?.(() => connection.fetch.register(createStateRoute(store)), 'dsh-fft-watchlist: state route')
     scope.effect?.(() => connection.fetch.register(createPreferencesRoute(store)), 'dsh-fft-watchlist: preferences route')
     scope.effect?.(() => connection.fetch.register(createQuotesRoute(quotes)), 'dsh-fft-watchlist: quotes route')
+    scope.effect?.(() => connection.fetch.register(createSparklinesRoute(sparklines)), 'dsh-fft-watchlist: sparklines route')
     scope.effect?.(() => connection.fetch.register(createSearchRoute(search)), 'dsh-fft-watchlist: search route')
     scope.effect?.(() => connection.fetch.register(createPartnerGroupsRoute(partner)), 'dsh-fft-watchlist: partner groups route')
     scope.effect?.(() => connection.fetch.register(createPartnerAddRoute(partner)), 'dsh-fft-watchlist: partner add route')
