@@ -85,9 +85,11 @@ window.__ModuleLoader__.load({
 .ftw-bar-refresh { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; padding: 2px; border: 0; border-radius: 4px; background: transparent; color: var(--dsw-alias-label-tertiary, #9ca3af); cursor: pointer; line-height: 0; }
 .ftw-bar-refresh svg { display: block; }
 .ftw-bar-refresh:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary, #4f7cff); outline-offset: 1px; }
+.ftw-bar-refresh.is-spinning svg, .ftw-refresh-btn.is-spinning svg { animation: ftw-refresh-spin .8s linear infinite; transform-origin: 50% 50%; }
 .ftw-bar-sep { width: 1px; height: 12px; flex: 0 0 auto; background: var(--dsw-alias-border-l2, rgba(0,0,0,.14)); }
-.ftw-bar-items { display: flex; align-items: center; gap: 10px; flex: 1 1 auto; min-width: 0; overflow-x: auto; }
-.ftw-bar-item { display: inline-flex; align-items: center; gap: 2px; flex: 0 0 auto; cursor: pointer; margin: -4px -7px; padding: 4px 7px; border: 1px solid transparent; border-radius: 8px; transition: border-color .16s ease, background-color .16s ease; }
+.ftw-bar-items { display: flex; align-items: center; gap: 2px; flex: 1 1 auto; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.ftw-bar-items::-webkit-scrollbar { display: none; }
+.ftw-bar-item { display: inline-flex; align-items: center; gap: 2px; flex: 0 0 auto; cursor: pointer; padding: 4px 7px; border: 1px solid transparent; border-radius: 8px; transition: border-color .16s ease, background-color .16s ease; }
 .ftw-bar-item:hover { border-color: color-mix(in srgb, var(--dsw-alias-label-primary, #1f2329) 10%, transparent); background-color: color-mix(in srgb, var(--dsw-alias-label-primary, #1f2329) 8%, transparent); }
 .ftw-bar-item .ftw-sparkle { padding: 0 1px; font-size: 11px; }
 .ftw-bar-item .ftw-sparkle:hover { color: color-mix(in srgb, var(--ftw-ai-purple) 72%, var(--dsw-alias-label-primary, #1f2329)); }
@@ -163,7 +165,8 @@ window.__ModuleLoader__.load({
 @keyframes ftw-toast-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @keyframes ftw-result-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
 @keyframes ftw-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .ftw-btn, .ftw-row, .ftw-modal-backdrop, .ftw-modal, .ftw-toast, .ftw-search-result, .ftw-search-spinner, .ftw-bar-item, .ftw-switch-track, .ftw-switch-thumb, .ftw-seg-btn { transition: none; animation: none; } }
+@keyframes ftw-refresh-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ftw-btn, .ftw-row, .ftw-modal-backdrop, .ftw-modal, .ftw-toast, .ftw-search-result, .ftw-search-spinner, .ftw-bar-item, .ftw-bar-refresh svg, .ftw-refresh-btn svg, .ftw-switch-track, .ftw-switch-thumb, .ftw-seg-btn { transition: none; animation: none; } }
 `
 
     function ensureStyle() {
@@ -186,6 +189,8 @@ window.__ModuleLoader__.load({
     let quotesError = ''
     let quotesErrorDetail = ''
     let quoteInFlight = null
+    let quoteRefreshing = false
+    let quoteRefreshSpinTimer = null
     let quoteTimer = null
     let quoteLastAt = 0
     let quoteLastKey = ''
@@ -215,7 +220,7 @@ window.__ModuleLoader__.load({
         listeners.add(listener)
         return () => { listeners.delete(listener) }
       }, [])
-      return { watchlist, loadError, prefs, prefsError, quotes, quotesFetchedAt, quotesError, quotesErrorDetail, searchFocusSeq, uiMessage }
+      return { watchlist, loadError, prefs, prefsError, quotes, quotesFetchedAt, quotesError, quotesErrorDetail, quoteRefreshing, searchFocusSeq, uiMessage }
     }
 
     function showMessage(message) {
@@ -371,6 +376,12 @@ window.__ModuleLoader__.load({
       const interval = prefs.bottomBar.refreshSec * 1000
       if (!force && key === quoteLastKey && quoteLastAt > 0 && (interval === 0 || Date.now() - quoteLastAt < interval)) return
       if (!force && Date.now() < quoteBackoffUntil) return
+      if (quoteRefreshSpinTimer !== null) {
+        clearTimeout(quoteRefreshSpinTimer)
+        quoteRefreshSpinTimer = null
+      }
+      quoteRefreshing = true
+      notify()
       quoteInFlight = (async () => {
         const retryAfterFailure = () => {
           quoteFailureCount += 1
@@ -405,6 +416,12 @@ window.__ModuleLoader__.load({
           quoteLastAt = Date.now()
           quoteLastKey = key
           quoteInFlight = null
+          if (quoteRefreshSpinTimer !== null) clearTimeout(quoteRefreshSpinTimer)
+          quoteRefreshSpinTimer = setTimeout(() => {
+            quoteRefreshSpinTimer = null
+            quoteRefreshing = false
+            notify()
+          }, 450)
           notify()
         }
       })()
@@ -643,7 +660,7 @@ window.__ModuleLoader__.load({
     }
 
     function BottomBar() {
-      const { watchlist: state, loadError: error, prefs: currentPrefs, quotes, quotesFetchedAt, quotesError, quotesErrorDetail, uiMessage } = useStore()
+      const { watchlist: state, loadError: error, prefs: currentPrefs, quotes, quotesFetchedAt, quotesError, quotesErrorDetail, quoteRefreshing, uiMessage } = useStore()
       if (state === null) {
         return h('div', {
           className: 'ftw-bar',
@@ -656,7 +673,7 @@ window.__ModuleLoader__.load({
           h('span', { className: 'ftw-bar-label', title: '打开自选行情' }, '自选行情'),
           h('button', {
             type: 'button',
-            className: 'ftw-bar-refresh',
+            className: `ftw-bar-refresh${quoteRefreshing ? ' is-spinning' : ''}`,
             title: '刷新行情',
             'aria-label': '刷新行情',
             onClick: event => { event.stopPropagation(); void loadState(); void refreshQuotes(true) },
@@ -692,7 +709,7 @@ window.__ModuleLoader__.load({
         h('span', { className: 'ftw-bar-label', title: '打开自选行情' }, '自选行情'),
         h('button', {
           type: 'button',
-          className: 'ftw-bar-refresh',
+          className: `ftw-bar-refresh${quoteRefreshing ? ' is-spinning' : ''}`,
           title: `刷新行情（上次成功刷新 ${formatQuoteTime(quotesFetchedAt)}）`,
           'aria-label': '刷新行情',
           onClick: event => { event.stopPropagation(); void loadState(); void refreshQuotes(true) },
@@ -718,7 +735,7 @@ window.__ModuleLoader__.load({
     }
 
     function WatchlistTab() {
-      const { watchlist: state, loadError: error, prefs: currentPrefs, quotes, quotesFetchedAt, quotesError, quotesErrorDetail, searchFocusSeq, uiMessage } = useStore()
+      const { watchlist: state, loadError: error, prefs: currentPrefs, quotes, quotesFetchedAt, quotesError, quotesErrorDetail, quoteRefreshing, searchFocusSeq, uiMessage } = useStore()
       const [symbol, setSymbol] = useState('')
       const [busy, setBusy] = useState(false)
       const [groupDialog, setGroupDialog] = useState(null)
@@ -1142,7 +1159,7 @@ window.__ModuleLoader__.load({
             }, h(PlusIcon)),
             h('button', {
               type: 'button',
-              className: 'ftw-mini',
+              className: `ftw-mini ftw-refresh-btn${quoteRefreshing ? ' is-spinning' : ''}`,
               title: `刷新行情（上次成功刷新 ${formatQuoteTime(quotesFetchedAt)}）`,
               'aria-label': '刷新行情',
               onClick: () => { void loadState(); void refreshQuotes(true) },
