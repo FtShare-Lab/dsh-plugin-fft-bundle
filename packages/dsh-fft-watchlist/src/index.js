@@ -5,6 +5,12 @@
 import { createQuoteService } from './quotes.js'
 import { createSearchService } from './search.js'
 import { createWatchlistStore } from './store.js'
+import {
+  createPartnerService,
+  WATCHLIST_PARTNER_ADD_ROUTE,
+  WATCHLIST_PARTNER_GROUPS_ROUTE,
+  WATCHLIST_PARTNER_SERVICE,
+} from './partner.js'
 
 export const name = '@dsh-ft/dsh-fft-watchlist'
 export const WATCHLIST_SERVICE = 'ft.watchlist.v1'
@@ -13,6 +19,7 @@ export const WATCHLIST_STATE_ROUTE = '/api/ft-watchlist/state'
 export const WATCHLIST_PREFERENCES_ROUTE = '/api/ft-watchlist/preferences'
 export const WATCHLIST_QUOTES_ROUTE = '/api/ft-watchlist/quotes'
 export const WATCHLIST_SEARCH_ROUTE = '/api/ft-watchlist/search'
+export { WATCHLIST_PARTNER_ADD_ROUTE, WATCHLIST_PARTNER_GROUPS_ROUTE, WATCHLIST_PARTNER_SERVICE }
 
 function json(status, payload) {
   return new Response(JSON.stringify(payload), {
@@ -131,6 +138,44 @@ export function createSearchRoute(search) {
   }
 }
 
+/** Read-only partner route: all groups and their { symbol, name } items. */
+export function createPartnerGroupsRoute(partner) {
+  return {
+    path: WATCHLIST_PARTNER_GROUPS_ROUTE,
+    methods: ['GET'],
+    async fetch(request) {
+      if (request.method !== 'GET') {
+        return json(405, { ok: false, error: 'method_not_allowed', message: '只支持 GET' })
+      }
+      return json(200, await partner.listGroups())
+    },
+  }
+}
+
+/** Add-only partner route; domain errors stay in the structured 200 envelope. */
+export function createPartnerAddRoute(partner) {
+  return {
+    path: WATCHLIST_PARTNER_ADD_ROUTE,
+    methods: ['POST'],
+    requestBody: 'buffered',
+    async fetch(request) {
+      if (request.method !== 'POST') {
+        return json(405, { ok: false, error: 'method_not_allowed', message: '只支持 POST' })
+      }
+      let body
+      try {
+        body = await request.json()
+      } catch {
+        return json(400, { ok: false, error: 'invalid_body', message: '请求体不是 JSON' })
+      }
+      if (body === null || typeof body !== 'object' || Array.isArray(body)) {
+        return json(400, { ok: false, error: 'invalid_body', message: '请求体无效' })
+      }
+      return json(200, await partner.addSymbol(body))
+    },
+  }
+}
+
 /** Create the host service offered to other plugins. */
 export function createWatchlistService(store) {
   return Object.freeze({
@@ -166,8 +211,10 @@ export function apply(ctx, config = {}) {
     stateFile: config.stateFile,
     preferencesFile: config.preferencesFile,
   })
+  const partner = createPartnerService(store)
   if (typeof ctx.provide === 'function') {
     ctx.provide(WATCHLIST_SERVICE, createWatchlistService(store))
+    ctx.provide(WATCHLIST_PARTNER_SERVICE, partner)
   }
   // Bundle-internal package: ftshare/settings are installed and mounted by
   // the root bundle. Do not add them as peer/dependencies until this package
@@ -188,5 +235,7 @@ export function apply(ctx, config = {}) {
     scope.effect?.(() => connection.fetch.register(createPreferencesRoute(store)), 'dsh-fft-watchlist: preferences route')
     scope.effect?.(() => connection.fetch.register(createQuotesRoute(quotes)), 'dsh-fft-watchlist: quotes route')
     scope.effect?.(() => connection.fetch.register(createSearchRoute(search)), 'dsh-fft-watchlist: search route')
+    scope.effect?.(() => connection.fetch.register(createPartnerGroupsRoute(partner)), 'dsh-fft-watchlist: partner groups route')
+    scope.effect?.(() => connection.fetch.register(createPartnerAddRoute(partner)), 'dsh-fft-watchlist: partner add route')
   })
 }

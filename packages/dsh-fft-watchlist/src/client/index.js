@@ -21,6 +21,9 @@ window.__ModuleLoader__.load({
     const PREFS_ROUTE = '/api/ft-watchlist/preferences'
     const QUOTES_ROUTE = '/api/ft-watchlist/quotes'
     const SEARCH_ROUTE = '/api/ft-watchlist/search'
+    const PARTNER_SERVICE = 'ft.watchlist.partner.v1'
+    const PARTNER_GROUPS_ROUTE = '/api/ft-watchlist/partner/groups'
+    const PARTNER_ADD_ROUTE = '/api/ft-watchlist/partner/add'
     const REFRESH_OPTIONS = [[0, '手动'], [60, '1 分钟'], [300, '5 分钟'], [900, '15 分钟'], [3600, '60 分钟']]
     const MAX_BAR_ITEMS = 12
     const DEFAULT_BAR_ITEMS = 3
@@ -1535,8 +1538,38 @@ window.__ModuleLoader__.load({
           h('rect', { x: 13.35, y: 8.15, width: 2.6, height: 4.8, rx: 0.45 })))
     }
 
+    function createPartnerClientService() {
+      return Object.freeze({
+        async listGroups() {
+          try {
+            const body = await readJson(PARTNER_GROUPS_ROUTE)
+            if (body === null || typeof body !== 'object') {
+              return { ok: false, error: 'invalid_response', message: '自选分组读取失败' }
+            }
+            return body
+          } catch (error) {
+            return { ok: false, error: 'read_failed', message: error instanceof Error ? error.message : String(error) }
+          }
+        },
+        async addSymbol(input) {
+          try {
+            const body = await readJson(PARTNER_ADD_ROUTE, {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify(input ?? {}),
+            })
+            if (body?.ok === true) await loadState()
+            return body
+          } catch (error) {
+            return { ok: false, error: 'request_failed', message: error instanceof Error ? error.message : String(error) }
+          }
+        },
+      })
+    }
+
     function apply(ctx) {
       ensureStyle()
+      if (typeof ctx.provide === 'function') ctx.provide(PARTNER_SERVICE, createPartnerClientService())
       ctx.inject(['sidebarRightTabs', 'sidebarRight'], scope => {
         const rightTabs = scope.get('sidebarRightTabs')
         const right = scope.get('sidebarRight')
