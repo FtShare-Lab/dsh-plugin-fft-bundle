@@ -84,10 +84,9 @@ window.__ModuleLoader__.load({
 .ftw-bar-label { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; flex: 0 0 auto; }
 .ftw-bar-sep { width: 1px; height: 12px; flex: 0 0 auto; background: var(--dsw-alias-border-l2, rgba(0,0,0,.14)); }
 .ftw-bar-items { display: flex; align-items: center; gap: 10px; flex: 1 1 auto; min-width: 0; overflow-x: auto; }
-.ftw-bar-item { display: inline-flex; align-items: center; gap: 2px; flex: 0 0 auto; cursor: pointer; transition: transform .16s ease; }
-.ftw-bar-item:hover { transform: translateY(-1px); }
-.ftw-bar-item .ftw-sparkle { padding: 0 1px; font-size: 11px; transition: transform .18s ease; }
-.ftw-bar-item:hover .ftw-sparkle { transform: scale(1.22) rotate(12deg); }
+.ftw-bar-item { display: inline-flex; align-items: center; gap: 2px; flex: 0 0 auto; cursor: pointer; margin: -4px -7px; padding: 4px 7px; border: 1px solid transparent; border-radius: 8px; transition: border-color .16s ease, background-color .16s ease; }
+.ftw-bar-item:hover { border-color: color-mix(in srgb, var(--dsw-alias-label-primary, #1f2329) 10%, transparent); background-color: color-mix(in srgb, var(--dsw-alias-label-primary, #1f2329) 8%, transparent); }
+.ftw-bar-item .ftw-sparkle { padding: 0 1px; font-size: 11px; }
 .ftw-bar-item .ftw-sparkle:hover { color: color-mix(in srgb, var(--ftw-ai-purple) 72%, var(--dsw-alias-label-primary, #1f2329)); }
 .ftw-bar-empty { display: inline-flex; align-items: center; gap: 4px; color: var(--dsw-alias-label-tertiary, #9ca3af); font-size: 12px; }
 .ftw-bar-add { color: var(--ftw-accent-text); font-weight: 600; }
@@ -98,22 +97,17 @@ window.__ModuleLoader__.load({
 .ftw-change-down { color: var(--dsw-alias-state-success-primary, #16a34a); }
 .ftw-change-flat { color: var(--dsw-alias-label-tertiary, #9ca3af); }
 .ftw-bar-time { flex: 0 0 auto; color: var(--dsw-alias-label-tertiary, #9ca3af); font-size: 11px; }
-.ftw-settings { display: flex; flex-direction: column; gap: 12px; max-width: 720px; padding: 2px 0 8px; color: var(--dsw-alias-label-primary, #1f2329); font-size: 13px; }
-.ftw-settings-hero { display: flex; flex-direction: column; gap: 3px; padding: 2px 2px 4px; }
-.ftw-settings-hero-title { font-size: 16px; font-weight: 600; letter-spacing: .01em; }
-.ftw-settings-hero-desc { color: var(--dsw-alias-label-tertiary, #9ca3af); font-size: 12px; line-height: 1.5; }
-.ftw-settings-card { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.12)); border-radius: 12px; background: var(--dsw-alias-bg-layer-2, #fff); box-sizing: border-box; }
-.ftw-settings-card-head { display: flex; align-items: flex-start; gap: 10px; }
-.ftw-settings-card-icon { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; flex: 0 0 auto; border-radius: 8px; border: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,.08)); background: var(--dsw-alias-bg-layer-1, transparent); color: var(--dsw-alias-label-secondary, #6b7280); }
-.ftw-settings-card-icon svg { display: block; width: 16px; height: 16px; }
-.ftw-settings-card-icon.is-ai .ftw-settings-ai-star { font-size: 15px; }
-.ftw-settings-card-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.ftw-settings-card-title { font-size: 13px; font-weight: 600; color: var(--dsw-alias-label-primary, #1f2329); }
-.ftw-settings-card-desc { font-size: 12px; line-height: 1.55; color: var(--dsw-alias-label-tertiary, #9ca3af); }
-.ftw-settings-card-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 10px; border-top: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,.08)); }
-.ftw-settings-row-label { font-size: 12px; font-weight: 500; color: var(--dsw-alias-label-secondary, #6b7280); }
-.ftw-settings-select { min-width: 132px; max-width: none; height: 30px; padding: 4px 8px; border-radius: 8px; }
-.ftw-settings-hint { color: var(--dsw-alias-label-tertiary, #9ca3af); font-size: 11px; line-height: 1.55; }
+.ftw-settings { display: flex; flex-direction: column; gap: 14px; max-width: 760px; padding: 2px 0 8px; color: var(--dsw-alias-label-primary, #1f2329); font-size: 13px; }
+.ftw-settings-hero { display: flex; flex-direction: column; gap: 4px; padding: 2px 2px 0; }
+.ftw-settings-hero-title { font-size: 17px; font-weight: 650; letter-spacing: -.005em; }
+.ftw-settings-hero-desc { margin: 0; color: var(--dsw-alias-label-tertiary, #9ca3af); font-size: 12px; line-height: 1.55; }
+.ftw-settings-cards { display: flex; flex-direction: column; gap: 8px; }
+.ftw-settings-card { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; padding: 11px 14px; border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.12)); border-radius: 10px; background: var(--dsw-alias-bg-layer-2, #fff); box-sizing: border-box; }
+.ftw-settings-card-copy { flex: 1 1 auto; min-width: 0; max-width: 610px; }
+.ftw-settings-card-title { display: flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; line-height: 1.4; color: var(--dsw-alias-label-primary, #1f2329); }
+.ftw-settings-card-desc { margin-top: 2px; font-size: 11.5px; line-height: 1.55; color: var(--dsw-alias-label-tertiary, #9ca3af); }
+.ftw-settings-control { display: flex; align-items: center; flex: 0 0 auto; padding-top: 1px; }
+.ftw-settings-select { min-width: 104px; max-width: none; height: 30px; padding: 4px 8px; border-radius: 7px; }
 .ftw-switch { position: relative; display: inline-flex; flex: 0 0 auto; cursor: pointer; }
 .ftw-switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .ftw-switch-track { display: inline-flex; align-items: center; width: 38px; height: 22px; padding: 2px; box-sizing: border-box; border-radius: 999px; border: 1px solid transparent; background: color-mix(in srgb, var(--dsw-alias-label-tertiary, #9ca3af) 36%, transparent); transition: background-color .16s ease, border-color .16s ease; }
@@ -122,19 +116,14 @@ window.__ModuleLoader__.load({
 .ftw-switch input:checked + .ftw-switch-track .ftw-switch-thumb { transform: translateX(16px); }
 .ftw-switch input:focus-visible + .ftw-switch-track { outline: 2px solid var(--dsw-alias-brand-primary, #4f7cff); outline-offset: 2px; }
 .ftw-settings-ai-star { color: color-mix(in srgb, var(--ftw-ai-purple) 72%, var(--dsw-alias-label-primary, #1f2329)); font-size: 13px; line-height: 1; }
-.ftw-ai-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.ftw-ai-option { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.12)); border-radius: 10px; background: transparent; cursor: pointer; transition: border-color .16s ease, background-color .16s ease; }
-.ftw-ai-option:hover { border-color: color-mix(in srgb, var(--ftw-ai-purple) 45%, var(--dsw-alias-border-l2, rgba(0,0,0,.12))); }
-.ftw-ai-option.is-selected { border-color: color-mix(in srgb, var(--ftw-ai-purple) 55%, var(--dsw-alias-border-l2, rgba(0,0,0,.12))); background: color-mix(in srgb, var(--ftw-ai-purple) 9%, transparent); }
-.ftw-ai-option:has(input:focus-visible) { outline: 2px solid var(--dsw-alias-brand-primary, #4f7cff); outline-offset: 2px; }
-.ftw-ai-option input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; }
-.ftw-ai-option-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.ftw-ai-option-title { font-size: 13px; font-weight: 600; color: var(--dsw-alias-label-primary, #1f2329); }
-.ftw-ai-option-desc { font-size: 11px; color: var(--dsw-alias-label-tertiary, #9ca3af); }
-.ftw-ai-option-check { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; flex: 0 0 auto; border-radius: 50%; border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.16)); color: transparent; font-size: 11px; line-height: 1; }
-.ftw-ai-option.is-selected .ftw-ai-option-check { border-color: var(--ftw-ai-purple); background: var(--ftw-ai-purple); color: #fff; }
-.ftw-settings-callout { display: flex; align-items: flex-start; gap: 7px; padding: 9px 10px; border-radius: 8px; background: color-mix(in srgb, var(--dsw-alias-label-tertiary, #9ca3af) 9%, transparent); color: var(--dsw-alias-label-secondary, #6b7280); font-size: 11px; line-height: 1.55; }
-.ftw-settings-callout-icon { flex: 0 0 auto; display: inline-flex; margin-top: 1px; }
+.ftw-seg { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.12)); border-radius: 8px; background: color-mix(in srgb, var(--dsw-alias-label-primary, #1f2329) 4%, transparent); }
+.ftw-seg-btn { border: 0; border-radius: 6px; padding: 4px 10px; background: transparent; color: var(--dsw-alias-label-tertiary, #9ca3af); cursor: pointer; white-space: nowrap; font: inherit; font-size: 12px; line-height: 1.4; transition: background-color .15s ease, color .15s ease; }
+.ftw-seg-btn:hover { color: var(--dsw-alias-label-primary, #1f2329); }
+.ftw-seg-btn.is-on { background: color-mix(in srgb, var(--dsw-alias-label-primary, #1f2329) 10%, var(--dsw-alias-bg-layer-2, #fff)); color: color-mix(in srgb, var(--ftw-ai-purple) 72%, var(--dsw-alias-label-primary, #1f2329)); box-shadow: 0 1px 4px rgba(0,0,0,.12); font-weight: 600; }
+.ftw-seg-btn:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary, #4f7cff); outline-offset: 1px; }
+.ftw-settings-inline-note { display: flex; align-items: flex-start; gap: 6px; margin-top: 5px; color: var(--dsw-alias-label-tertiary, #9ca3af); font-size: 11px; line-height: 1.5; }
+.ftw-settings-info { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 13px; height: 13px; margin-top: 2px; border: 1px solid currentColor; border-radius: 50%; font-size: 8px; font-weight: 700; line-height: 1; }
+@media (max-width: 560px) { .ftw-settings-card { gap: 10px; padding: 10px 12px; } .ftw-seg-btn { padding: 4px 8px; } .ftw-settings-select { min-width: 94px; } }
 .ftw-settings-note { color: var(--dsw-alias-label-tertiary, #9ca3af); font-size: 11px; }
 .ftw-group-sort-row { display: flex; align-items: center; gap: 5px; min-height: 28px; }
 .ftw-group-sort-row .ftw-name { flex: 1 1 auto; }
@@ -171,7 +160,7 @@ window.__ModuleLoader__.load({
 @keyframes ftw-toast-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @keyframes ftw-result-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
 @keyframes ftw-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .ftw-btn, .ftw-row, .ftw-modal-backdrop, .ftw-modal, .ftw-toast, .ftw-search-result, .ftw-search-spinner, .ftw-bar-item, .ftw-bar-item .ftw-sparkle, .ftw-switch-track, .ftw-switch-thumb, .ftw-ai-option { transition: none; animation: none; } .ftw-bar-item:hover, .ftw-bar-item:hover .ftw-sparkle { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .ftw-btn, .ftw-row, .ftw-modal-backdrop, .ftw-modal, .ftw-toast, .ftw-search-result, .ftw-search-spinner, .ftw-bar-item, .ftw-switch-track, .ftw-switch-thumb, .ftw-seg-btn { transition: none; animation: none; } }
 `
 
     function ensureStyle() {
@@ -597,18 +586,6 @@ window.__ModuleLoader__.load({
         h('path', { d: 'M21 3v5h-5' }),
         h('path', { d: 'M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16' }),
         h('path', { d: 'M8 16H3v5' }))
-    }
-
-    function BottomBarSettingIcon() {
-      return h(StrokeIcon, null,
-        h('rect', { x: 2, y: 2.8, width: 12, height: 10.4, rx: 2 }),
-        h('path', { d: 'M2 9.8h12M4.6 11.6h2.4M9.2 11.6h2.2' }))
-    }
-
-    function InfoIcon() {
-      return h(StrokeIcon, null,
-        h('circle', { cx: 8, cy: 8, r: 6.2 }),
-        h('path', { d: 'M8 7.2v4M8 4.9v.1' }))
     }
 
     function BarIcon({ active }) {
@@ -1448,65 +1425,57 @@ window.__ModuleLoader__.load({
         h('div', { className: 'ftw-settings-hero' },
           h('div', { className: 'ftw-settings-hero-title' }, '自选行情'),
           h('div', { className: 'ftw-settings-hero-desc' }, '控制底部行情条、刷新节奏，以及四角星 AI 研究的打开位置。')),
-        h('section', { className: 'ftw-settings-card', 'aria-labelledby': 'ftw-settings-bottom-title' },
-          h('div', { className: 'ftw-settings-card-head' },
-            h('span', { className: 'ftw-settings-card-icon', 'aria-hidden': 'true' }, h(BottomBarSettingIcon)),
+        h('div', { className: 'ftw-settings-cards' },
+          h('div', { className: 'ftw-settings-card' },
             h('div', { className: 'ftw-settings-card-copy' },
-              h('div', { className: 'ftw-settings-card-title', id: 'ftw-settings-bottom-title' }, '底部行情条'),
-              h('div', { className: 'ftw-settings-card-desc' }, '在窗口底部常驻显示当前分组的行情，点击可打开右侧自选面板。'))),
-          h('div', { className: 'ftw-settings-card-row' },
-            h('label', { className: 'ftw-settings-row-label', htmlFor: 'ftw-bottom-bar-enabled' }, '显示底部行情条'),
-            h('label', { className: 'ftw-switch' },
-              h('input', {
-                id: 'ftw-bottom-bar-enabled',
-                type: 'checkbox',
-                role: 'switch',
-                checked: enabled,
-                onChange: event => save({ ...currentPrefs, bottomBar: { ...currentPrefs.bottomBar, enabled: event.target.checked } }),
-              }),
-              h('span', { className: 'ftw-switch-track', 'aria-hidden': 'true' }, h('span', { className: 'ftw-switch-thumb' })))),
-          h('div', { className: 'ftw-settings-hint' }, '每个标的可在右侧栏自选中单独切换是否显示在底栏。')),
-        h('section', { className: 'ftw-settings-card', 'aria-labelledby': 'ftw-settings-refresh-title' },
-          h('div', { className: 'ftw-settings-card-head' },
-            h('span', { className: 'ftw-settings-card-icon', 'aria-hidden': 'true' }, h(RefreshIcon)),
+              h('div', { className: 'ftw-settings-card-title' }, '底部行情条'),
+              h('div', { className: 'ftw-settings-card-desc' }, '在窗口底部显示当前分组行情，点击打开右侧面板；逐标的开关在列表里。')),
+            h('div', { className: 'ftw-settings-control' },
+              h('label', { className: 'ftw-switch' },
+                h('input', {
+                  type: 'checkbox',
+                  role: 'switch',
+                  'aria-label': '显示底部行情条',
+                  checked: enabled,
+                  onChange: event => save({ ...currentPrefs, bottomBar: { ...currentPrefs.bottomBar, enabled: event.target.checked } }),
+                }),
+                h('span', { className: 'ftw-switch-track', 'aria-hidden': 'true' }, h('span', { className: 'ftw-switch-thumb' }))))),
+          h('div', { className: 'ftw-settings-card' },
             h('div', { className: 'ftw-settings-card-copy' },
-              h('div', { className: 'ftw-settings-card-title', id: 'ftw-settings-refresh-title' }, '行情刷新'),
-              h('div', { className: 'ftw-settings-card-desc' }, '控制行情自动刷新频率；右侧的刷新图标可随时手动刷新。'))),
-          h('div', { className: 'ftw-settings-card-row' },
-            h('label', { className: 'ftw-settings-row-label', htmlFor: 'ftw-refresh-interval' }, '自动刷新间隔'),
-            h('select', {
-              id: 'ftw-refresh-interval',
-              className: 'ftw-select ftw-settings-select',
-              value: String(refreshSec),
-              onChange: event => save({ ...currentPrefs, bottomBar: { ...currentPrefs.bottomBar, refreshSec: Number(event.target.value) } }),
-            }, REFRESH_OPTIONS.map(([value, label]) => h('option', { key: value, value: String(value) }, label))))),
-        h('section', { className: 'ftw-settings-card', 'aria-labelledby': 'ftw-settings-ai-title' },
-          h('div', { className: 'ftw-settings-card-head' },
-            h('span', { className: 'ftw-settings-card-icon is-ai', 'aria-hidden': 'true' }, h('span', { className: 'ftw-settings-ai-star' }, '✦')),
+              h('div', { className: 'ftw-settings-card-title' }, '行情刷新'),
+              h('div', { className: 'ftw-settings-card-desc' }, '自动刷新频率；右侧刷新图标可手动刷新并显示上次成功时间。')),
+            h('div', { className: 'ftw-settings-control' },
+              h('select', {
+                className: 'ftw-select ftw-settings-select',
+                'aria-label': '自动刷新间隔',
+                value: String(refreshSec),
+                onChange: event => save({ ...currentPrefs, bottomBar: { ...currentPrefs.bottomBar, refreshSec: Number(event.target.value) } }),
+              }, REFRESH_OPTIONS.map(([value, label]) => h('option', { key: value, value: String(value) }, label))))),
+          h('div', { className: 'ftw-settings-card' },
             h('div', { className: 'ftw-settings-card-copy' },
-              h('div', { className: 'ftw-settings-card-title', id: 'ftw-settings-ai-title' }, 'AI 研究'),
-              h('div', { className: 'ftw-settings-card-desc' }, '点击自选列表或底栏中的紫色四角星时，选择把研究提示词预填到哪里。'))),
-          h('div', { className: 'ftw-ai-options', role: 'radiogroup', 'aria-label': '点击 AI 四角星时' },
-            [
-              { value: 'new', title: '新对话', desc: '金融模式 · 工具完整' },
-              { value: 'current', title: '当前对话', desc: '沿用当前模式 · 不覆盖草稿' },
-            ].map(option => h('label', { key: option.value, className: `ftw-ai-option${aiTarget === option.value ? ' is-selected' : ''}` },
-              h('input', {
-                type: 'radio',
-                name: 'ftw-ai-target',
-                value: option.value,
-                checked: aiTarget === option.value,
-                onChange: () => save({ ...currentPrefs, aiResearchTarget: option.value }),
-              }),
-              h('span', { className: 'ftw-ai-option-copy' },
-                h('span', { className: 'ftw-ai-option-title' }, option.title),
-                h('span', { className: 'ftw-ai-option-desc' }, option.desc)),
-              h('span', { className: 'ftw-ai-option-check', 'aria-hidden': 'true' }, '✓')))),
-          h('div', { className: 'ftw-settings-callout' },
-            h('span', { className: 'ftw-settings-callout-icon', 'aria-hidden': 'true' }, h(InfoIcon)),
-            h('span', null, aiTarget === 'current'
-              ? '当前对话只预填输入框，不会自动发送，也不覆盖已有草稿；普通对话可能拿不到行情、K 线等数据，需要完整工具请选择「新对话」。'
-              : '新对话会打开或复用空白金融模式会话并预填提示词，不会自动发送；普通对话可能拿不到行情、K 线等数据。'))),
+              h('div', { className: 'ftw-settings-card-title' },
+                h('span', { className: 'ftw-settings-ai-star', 'aria-hidden': 'true' }, '✦'),
+                ' AI 研究入口'),
+              h('div', { className: 'ftw-settings-card-desc' }, '点击自选列表或底栏里的四角星时，把研究提示词预填到哪里。'),
+              h('div', { className: 'ftw-settings-inline-note' },
+                h('span', { className: 'ftw-settings-info', 'aria-hidden': 'true' }, 'i'),
+                h('span', null, aiTarget === 'current'
+                  ? '只预填当前输入框，不自动发送也不覆盖已有草稿；普通对话可能拿不到行情、K 线等数据，需要完整工具请选「新对话」。'
+                  : '新对话会打开或复用空白金融模式会话并预填，不自动发送；普通对话可能拿不到行情、K 线等数据。'))),
+            h('div', { className: 'ftw-settings-control' },
+              h('div', { className: 'ftw-seg', role: 'group', 'aria-label': '点击 AI 四角星时' },
+                h('button', {
+                  type: 'button',
+                  className: `ftw-seg-btn${aiTarget === 'new' ? ' is-on' : ''}`,
+                  'aria-pressed': aiTarget === 'new',
+                  onClick: () => save({ ...currentPrefs, aiResearchTarget: 'new' }),
+                }, '新对话'),
+                h('button', {
+                  type: 'button',
+                  className: `ftw-seg-btn${aiTarget === 'current' ? ' is-on' : ''}`,
+                  'aria-pressed': aiTarget === 'current',
+                  onClick: () => save({ ...currentPrefs, aiResearchTarget: 'current' }),
+                }, '当前对话'))))),
         error === '' ? null : h('div', { className: 'ftw-error' }, error))
     }
 
