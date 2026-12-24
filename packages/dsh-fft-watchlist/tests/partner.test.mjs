@@ -164,6 +164,37 @@ test('concurrent addSymbol calls are serialized without losing memberships', asy
   } finally { await cleanup() }
 })
 
+test('addSymbol retries up to three revision conflicts and reports a final conflict', async () => {
+  const { store, cleanup } = await fixture()
+  try {
+    let conflictsLeft = 3
+    let saves = 0
+    const wrapped = {
+      readState: () => store.readState(),
+      saveState: async (next, revision) => {
+        saves += 1
+        if (conflictsLeft > 0) {
+          conflictsLeft -= 1
+          return { ok: false, error: 'watchlist_conflict', message: 'conflict' }
+        }
+        return store.saveState(next, revision)
+      },
+    }
+    const service = createPartnerService(wrapped)
+    const added = await service.addSymbol({ symbol: '600106.XSHG' })
+    assert.equal(added.ok, true)
+    assert.equal(added.added, true)
+    assert.equal(saves, 4)
+
+    conflictsLeft = 99
+    saves = 0
+    const retried = await service.addSymbol({ symbol: '600519.XSHG' })
+    assert.equal(retried.ok, false)
+    assert.equal(retried.error, 'watchlist_conflict')
+    assert.equal(saves, 4)
+  } finally { await cleanup() }
+})
+
 function request(method, path, body) {
   return new Request(`http://localhost${path}`, {
     method,

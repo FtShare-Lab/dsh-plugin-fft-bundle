@@ -9,7 +9,7 @@ export const WATCHLIST_PARTNER_SERVICE = 'ft.watchlist.partner.v1'
 export const WATCHLIST_PARTNER_GROUPS_ROUTE = '/api/ft-watchlist/partner/groups'
 export const WATCHLIST_PARTNER_ADD_ROUTE = '/api/ft-watchlist/partner/add'
 
-const MAX_ATTEMPTS = 3
+const MAX_RETRIES = 3
 const characters = value => Array.from(value).length
 const updateQueues = new WeakMap()
 
@@ -65,7 +65,7 @@ export async function addPartnerSymbol(store, input) {
   const name = trimmedName === '' ? symbol : trimmedName
 
   return serializeUpdate(store, async () => {
-    for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
+    for (let attempt = 0; attempt <= MAX_RETRIES; attempt += 1) {
       const current = await store.readState()
       if (!current.ok) return failure(current.error, current.message)
       const watchlist = current.watchlist
