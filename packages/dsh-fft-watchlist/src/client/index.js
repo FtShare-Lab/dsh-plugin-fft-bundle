@@ -169,7 +169,7 @@ window.__ModuleLoader__.load({
 @keyframes ftw-result-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
 @keyframes ftw-spin { to { transform: rotate(360deg); } }
 @keyframes ftw-refresh-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .ftw-btn, .ftw-row, .ftw-modal-backdrop, .ftw-modal, .ftw-toast, .ftw-search-result, .ftw-search-spinner, .ftw-bar-item, .ftw-bar-refresh svg, .ftw-refresh-btn svg, .ftw-switch-track, .ftw-switch-thumb, .ftw-seg-btn { transition: none; animation: none; } }
+@media (prefers-reduced-motion: reduce) { .ftw-btn, .ftw-row, .ftw-modal-backdrop, .ftw-modal, .ftw-toast, .ftw-search-result, .ftw-search-spinner, .ftw-bar-item, .ftw-bar-refresh.is-spinning svg, .ftw-refresh-btn.is-spinning svg, .ftw-switch-track, .ftw-switch-thumb, .ftw-seg-btn { transition: none; animation: none; } }
 `
 
     function ensureStyle() {
@@ -203,6 +203,7 @@ window.__ModuleLoader__.load({
     let searchFocusSeq = 0
     let uiMessage = ''
     let uiMessageTimer = null
+    let prefsQueue = Promise.resolve()
     const listeners = new Set()
     let rightService
     let workspaceService
@@ -285,6 +286,7 @@ window.__ModuleLoader__.load({
     }
 
     async function saveState(next) {
+      let ok = false
       try {
         const body = await readJson(STATE_ROUTE, {
           method: 'POST',
@@ -297,33 +299,51 @@ window.__ModuleLoader__.load({
         } else {
           watchlist = body.watchlist
           loadError = ''
+          ok = true
         }
       } catch (error) {
         loadError = error instanceof Error ? error.message : String(error)
       }
       notify()
       syncQuotes()
+      return ok
     }
 
-    async function savePrefs(next) {
-      try {
-        const body = await readJson(PREFS_ROUTE, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ preferences: next }),
-        })
-        if (!body.ok) {
-          prefsError = body.message ?? body.error ?? '自选设置保存失败'
-        } else {
-          prefs = body.preferences
-          prefsError = ''
+    function savePrefs(updater) {
+      const run = prefsQueue.then(async () => {
+        let next
+        try {
+          next = typeof updater === 'function' ? updater(prefs) : updater
+        } catch (error) {
+          prefsError = error instanceof Error ? error.message : String(error)
+          notify()
+          return false
         }
-      } catch (error) {
-        prefsError = error instanceof Error ? error.message : String(error)
-      }
-      notify()
-      syncBottomBar()
-      syncQuotes()
+        if (next === prefs) return true
+        let ok = false
+        try {
+          const body = await readJson(PREFS_ROUTE, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ preferences: next }),
+          })
+          if (!body.ok) {
+            prefsError = body.message ?? body.error ?? '自选设置保存失败'
+          } else {
+            prefs = body.preferences
+            prefsError = ''
+            ok = true
+          }
+        } catch (error) {
+          prefsError = error instanceof Error ? error.message : String(error)
+        }
+        notify()
+        syncBottomBar()
+        syncQuotes()
+        return ok
+      })
+      prefsQueue = run.then(() => {}, () => {})
+      return run
     }
 
     function visibleQuoteSymbols() {
@@ -457,22 +477,66 @@ window.__ModuleLoader__.load({
       return state.items.filter(item => item.groupId === groupId)
     }
 
-    function barSelection(groupId, items) {
-      const explicit = prefs.bottomBar.groups?.[groupId]
-      if (Array.isArray(explicit)) return explicit.slice(0, MAX_BAR_ITEMS)
+    function barSelection(groupId, items, sourcePrefs = prefs) {
+      const explicit = sourcePrefs.bottomBar.groups?.[groupId]
+      if (Array.isArray(explicit)) {
+        const available = new Set(items.map(item => item.symbol))
+        const seen = new Set()
+        const selected = []
+        for (const symbol of explicit) {
+          if (typeof symbol !== 'string' || !available.has(symbol) || seen.has(symbol)) continue
+          seen.add(symbol)
+          selected.push(symbol)
+          if (selected.length >= MAX_BAR_ITEMS) break
+        }
+        return selected
+      }
       return items.slice(0, DEFAULT_BAR_ITEMS).map(item => item.symbol)
+    }
+
+    function sanitizeBarGroups(state, sourcePrefs) {
+      const sourceGroups = sourcePrefs.bottomBar.groups ?? {}
+      const validGroups = new Set(state.groups.map(group => group.id))
+      const result = {}
+      for (const [groupId, list] of Object.entries(sourceGroups)) {
+        if (!validGroups.has(groupId) || !Array.isArray(list)) continue
+        const available = new Set(groupItems(state, groupId).map(item => item.symbol))
+        const seen = new Set()
+        const clean = []
+        for (const symbol of list) {
+          if (typeof symbol !== 'string' || !available.has(symbol) || seen.has(symbol)) continue
+          seen.add(symbol)
+          clean.push(symbol)
+          if (clean.length >= MAX_BAR_ITEMS) break
+        }
+        result[groupId] = clean
+      }
+      return result
+    }
+
+    async function pruneBarPrefsForState(state) {
+      return savePrefs(latest => {
+        const currentGroups = latest.bottomBar.groups ?? {}
+        const cleanGroups = sanitizeBarGroups(state, latest)
+        if (JSON.stringify(currentGroups) === JSON.stringify(cleanGroups)) return latest
+        return { ...latest, bottomBar: { ...latest.bottomBar, groups: cleanGroups } }
+      })
     }
 
     function toggleBarSymbol(groupId, symbol) {
       const state = watchlist
       if (state === null) return
       const items = groupItems(state, groupId)
-      const current = barSelection(groupId, items)
-      const next = current.includes(symbol)
-        ? current.filter(item => item !== symbol)
-        : current.length < MAX_BAR_ITEMS ? [...current, symbol] : current
-      const groups = { ...(prefs.bottomBar.groups ?? {}), [groupId]: next }
-      void savePrefs({ ...prefs, bottomBar: { ...prefs.bottomBar, groups } })
+      void savePrefs(latest => {
+        const current = barSelection(groupId, items, latest)
+        if (!current.includes(symbol) && current.length >= MAX_BAR_ITEMS) {
+          showMessage(`底栏该分组已满 ${MAX_BAR_ITEMS} 只，请先隐藏其他标的`)
+          return latest
+        }
+        const next = current.includes(symbol) ? current.filter(item => item !== symbol) : [...current, symbol]
+        const groups = { ...(latest.bottomBar.groups ?? {}), [groupId]: next }
+        return { ...latest, bottomBar: { ...latest.bottomBar, groups } }
+      })
     }
 
     function openWatchlistTab({ focusSearch = false } = {}) {
@@ -484,15 +548,25 @@ window.__ModuleLoader__.load({
         showMessage('右侧栏暂不可用，请先打开一个会话。')
         return
       }
+      let mountedId
+      let hasMountedSnapshot = false
       try {
-        const sessionId = currentSessionId()
-        if (sessionId !== undefined && typeof rightService.openTabIn === 'function') {
-          rightService.openTabIn(sessionId, KIND, { revealIfOpened: true })
+        if (typeof rightService.mounted?.getSnapshot === 'function') {
+          hasMountedSnapshot = true
+          const mounted = rightService.mounted.getSnapshot()
+          if (typeof mounted === 'string' && mounted !== '') mountedId = mounted
+        }
+      } catch {}
+      if (hasMountedSnapshot && mountedId === undefined) return
+      try {
+        if (mountedId !== undefined && typeof rightService.openTabIn === 'function') {
+          rightService.openTabIn(mountedId, KIND, { revealIfOpened: true })
         } else {
           rightService.openTab(KIND, { revealIfOpened: true })
         }
       } catch (error) {
-        showMessage(error instanceof Error ? error.message : '无法打开自选面板，请重试。')
+        console.warn('dsh-fft-watchlist: could not open watchlist tab', error)
+        showMessage('暂时无法打开自选面板，请先打开一个会话。')
       }
     }
 
@@ -737,11 +811,14 @@ window.__ModuleLoader__.load({
         uiMessage === '' || quoteTabMounts > 0 ? null : h('span', { className: 'ftw-toast', role: 'status' }, uiMessage))
     }
 
-    function WatchlistTab() {
+    function WatchlistTab({ useTabInfo } = {}) {
+      const tabInfo = typeof useTabInfo === 'function' ? useTabInfo() : undefined
+      const tabVisible = tabInfo?.tab?.visible !== false
       const { watchlist: state, loadError: error, prefs: currentPrefs, quotes, quotesFetchedAt, quotesError, quotesErrorDetail, quoteRefreshing, searchFocusSeq, uiMessage } = useStore()
       const [symbol, setSymbol] = useState('')
       const [busy, setBusy] = useState(false)
       const [groupDialog, setGroupDialog] = useState(null)
+      const [groupComposing, setGroupComposing] = useState(false)
       const [groupError, setGroupError] = useState('')
       const [deleteGroupTarget, setDeleteGroupTarget] = useState(null)
       const [searchResults, setSearchResults] = useState([])
@@ -757,6 +834,7 @@ window.__ModuleLoader__.load({
       const [contextMenu, setContextMenu] = useState(null)
       const groupDragRef = useRef(null)
       const itemDragRef = useRef(null)
+      const dragPointerAllowedRef = useRef(true)
       const groupMenuButtonRef = useRef(null)
       const searchInputRef = useRef(null)
       const modalRef = useRef(null)
@@ -767,13 +845,14 @@ window.__ModuleLoader__.load({
         : groupSortOpen ? 'sort' : deleteGroupTarget === null ? '' : `delete:${deleteGroupTarget}`
       const listReady = state !== null
       useEffect(() => {
+        if (!tabVisible) return undefined
         quoteTabMounts += 1
         syncQuotes()
         return () => {
           quoteTabMounts -= 1
           syncQuotes()
         }
-      }, [])
+      }, [tabVisible])
       useEffect(() => {
         if (searchFocusSeq > 0 && listReady) searchInputRef.current?.focus()
       }, [searchFocusSeq, listReady])
@@ -796,6 +875,7 @@ window.__ModuleLoader__.load({
           target?.focus?.()
         })
         const onKeyDown = event => {
+          if (event.isComposing || event.keyCode === 229) return
           if (event.key === 'Escape') {
             event.preventDefault()
             if (groupDialog !== null) closeGroupDialog()
@@ -897,24 +977,26 @@ window.__ModuleLoader__.load({
             })
       const applySort = async next => {
         if (next === 'name_asc' || next === 'name_desc') {
-          if (currentPrefs.viewSort !== next) await savePrefs({ ...currentPrefs, viewSort: next })
+          await savePrefs(latest => latest.viewSort === next ? latest : { ...latest, viewSort: next })
           return
         }
         if (state.sort !== next) {
           const nextState = cloneState()
           nextState.sort = next
-          await saveState(nextState)
+          if (!(await saveState(nextState))) return
         }
-        if (currentPrefs.viewSort !== '') await savePrefs({ ...currentPrefs, viewSort: '' })
+        await savePrefs(latest => latest.viewSort === '' ? latest : { ...latest, viewSort: '' })
       }
       const openGroupDialog = (mode, group, trigger) => {
         setGroupError('')
+        setGroupComposing(false)
         modalReturnFocusRef.current = trigger?.currentTarget ?? document.activeElement
         setGroupDialog({ mode, groupId: group?.id, name: group?.name ?? '' })
       }
       const closeGroupDialog = () => {
         setGroupDialog(null)
         setGroupError('')
+        setGroupComposing(false)
       }
       const addSearchHit = async result => {
         if (busy) return
@@ -928,17 +1010,21 @@ window.__ModuleLoader__.load({
         const normalized = result.symbol.toUpperCase()
         next.items.push({ symbol: normalized, name: result.name || result.symbol, groupId })
         setBusy(true)
-        await saveState(next)
-        const currentBar = barSelection(groupId, items)
-        let barFull = false
-        if (!currentBar.includes(normalized)) {
-          if (currentBar.length < MAX_BAR_ITEMS) {
-            const groups = { ...(prefs.bottomBar.groups ?? {}), [groupId]: [...currentBar, normalized] }
-            await savePrefs({ ...prefs, bottomBar: { ...prefs.bottomBar, groups } })
-          } else {
-            barFull = true
-          }
+        if (!(await saveState(next))) {
+          setBusy(false)
+          return
         }
+        let barFull = false
+        await savePrefs(latest => {
+          const currentBar = barSelection(groupId, items, latest)
+          if (currentBar.includes(normalized)) return latest
+          if (currentBar.length >= MAX_BAR_ITEMS) {
+            barFull = true
+            return latest
+          }
+          const groups = { ...(latest.bottomBar.groups ?? {}), [groupId]: [...currentBar, normalized] }
+          return { ...latest, bottomBar: { ...latest.bottomBar, groups } }
+        })
         setSearchError(''); setSearchErrorDetail(''); setBusy(false)
         if (barFull) showMessage('底栏该分组已满 12 只，未自动显示')
       }
@@ -953,7 +1039,8 @@ window.__ModuleLoader__.load({
       const remove = async item => {
         const next = cloneState()
         next.items = next.items.filter(other => !(other.symbol === item.symbol && other.groupId === item.groupId))
-        await saveState(next)
+        if (!(await saveState(next))) return
+        void pruneBarPrefsForState(next)
         showMessage(`已移除 ${item.name}`)
       }
       const submitGroupDialog = async () => {
@@ -979,8 +1066,11 @@ window.__ModuleLoader__.load({
         } else {
           next.groups = next.groups.map(group => group.id === groupDialog.groupId ? { ...group, name: clean } : group)
         }
+        if (!(await saveState(next))) {
+          setGroupError(loadError === '' ? '保存分组失败，请重试' : loadError)
+          return
+        }
         closeGroupDialog()
-        await saveState(next)
       }
       const confirmDeleteGroup = async () => {
         if (deleteGroupTarget === null || deleteGroupTarget === 'default') return
@@ -989,7 +1079,8 @@ window.__ModuleLoader__.load({
         next.items = next.items.filter(item => item.groupId !== deleteGroupTarget)
         if (next.activeGroupId === deleteGroupTarget) next.activeGroupId = 'default'
         setDeleteGroupTarget(null)
-        await saveState(next)
+        if (!(await saveState(next))) return
+        void pruneBarPrefsForState(next)
       }
       const selectGroup = async id => {
         if (id === groupId) return
@@ -1004,8 +1095,7 @@ window.__ModuleLoader__.load({
         const targetIndex = next.groups.findIndex(group => group.id === targetId)
         if (sourceIndex < 0 || targetIndex < 0) return
         const [moved] = next.groups.splice(sourceIndex, 1)
-        const insertAt = sourceIndex < targetIndex ? targetIndex - 1 : targetIndex
-        next.groups.splice(insertAt, 0, moved)
+        next.groups.splice(targetIndex, 0, moved)
         await saveState(next)
       }
       const moveGroup = async (id, direction) => {
@@ -1033,8 +1123,9 @@ window.__ModuleLoader__.load({
           moved += 1
         }
         if (moved === 0) return
+        if (!(await saveState(next))) return
         setContextMenu(null)
-        await saveState(next)
+        void pruneBarPrefsForState(next)
       }
       const removeSymbols = async symbols => {
         if (symbols.length === 0) return
@@ -1042,7 +1133,8 @@ window.__ModuleLoader__.load({
         const next = cloneState()
         next.items = next.items.filter(item => !(item.groupId === groupId && removed.has(item.symbol)))
         setContextMenu(null)
-        await saveState(next)
+        if (!(await saveState(next))) return
+        void pruneBarPrefsForState(next)
         showMessage(`已移除 ${symbols.length} 只标的`)
       }
       const copyCodes = symbols => {
@@ -1058,8 +1150,7 @@ window.__ModuleLoader__.load({
         const targetIndex = groupItems.findIndex(item => item.symbol === targetSymbol)
         if (sourceIndex < 0 || targetIndex < 0) return
         const [moved] = groupItems.splice(sourceIndex, 1)
-        const insertAt = sourceIndex < targetIndex ? targetIndex - 1 : targetIndex
-        groupItems.splice(insertAt, 0, moved)
+        groupItems.splice(targetIndex, 0, moved)
         let cursor = 0
         next.items = next.items.map(item => item.groupId === groupId ? groupItems[cursor++] : item)
         await saveState(next)
@@ -1075,8 +1166,8 @@ window.__ModuleLoader__.load({
         groupItems.splice(target, 0, moved)
         let cursor = 0
         next.items = next.items.map(item => item.groupId === groupId ? groupItems[cursor++] : item)
+        if (!(await saveState(next))) return
         setContextMenu(null)
-        await saveState(next)
       }
       const deletingGroup = deleteGroupTarget === null
         ? undefined
@@ -1226,9 +1317,10 @@ window.__ModuleLoader__.load({
               placeholder: '代码、名称或拼音（至少两个字）',
               value: symbol,
               onChange: event => setSymbol(event.target.value),
-              onCompositionStart: () => setComposing(true),
-              onCompositionEnd: () => setComposing(false),
+            onCompositionStart: () => setComposing(true),
+            onCompositionEnd: () => setComposing(false),
             onKeyDown: event => {
+              if (event.nativeEvent?.isComposing || composing || event.keyCode === 229) return
               if (event.key === 'ArrowDown' && searchResults.length > 0) {
                 event.preventDefault()
                 setSearchActiveIndex(prev => prev < 0 ? 0 : (prev + 1) % searchResults.length)
@@ -1282,9 +1374,16 @@ window.__ModuleLoader__.load({
                   key,
                   className: `ftw-row${canOpenKline ? ' is-linkable' : ''}${manualSort ? ' is-draggable' : ''}${dragOverKey === key ? ' is-drop-target' : ''}`,
                   title: manualSort && canOpenKline ? `拖动调整顺序；点击在 SuperKline 中查看 ${item.name}` : manualSort ? '拖动调整顺序' : canOpenKline ? `在 SuperKline 中查看 ${item.name}` : undefined,
+                  role: canOpenKline ? 'link' : undefined,
+                  tabIndex: canOpenKline ? 0 : undefined,
+                  'aria-label': canOpenKline ? `在 SuperKline 中查看 ${item.name}` : undefined,
                   draggable: manualSort,
+                  onPointerDown: manualSort ? event => {
+                    dragPointerAllowedRef.current = event.target?.closest?.('button, input, select, textarea, a') === null
+                  } : undefined,
                   onDragStart: manualSort ? event => {
-                    if (event.target?.closest?.('button')) {
+                    if (!dragPointerAllowedRef.current || event.target?.closest?.('button')) {
+                      dragPointerAllowedRef.current = true
                       event.preventDefault()
                       return
                     }
@@ -1294,12 +1393,20 @@ window.__ModuleLoader__.load({
                     event.dataTransfer.setData('text/plain', item.symbol)
                   } : undefined,
                   onDragEnd: manualSort ? () => {
+                    dragPointerAllowedRef.current = true
                     itemDragRef.current = null
                     setDragOverKey(null)
                   } : undefined,
                   onClick: canOpenKline ? event => {
                     if (event.target?.closest?.('button, input, select, textarea, a') !== null) return
                     void openInKline(item)
+                  } : undefined,
+                  onKeyDown: canOpenKline ? event => {
+                    if (event.target !== event.currentTarget) return
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault()
+                      void openInKline(item)
+                    }
                   } : undefined,
                   onContextMenu: event => {
                     event.preventDefault()
@@ -1421,9 +1528,19 @@ window.__ModuleLoader__.load({
             'aria-label': '分组名称',
             placeholder: '分组名称',
             onChange: event => setGroupDialog(prev => prev === null ? prev : { ...prev, name: event.target.value }),
+            onCompositionStart: () => setGroupComposing(true),
+            onCompositionEnd: () => setGroupComposing(false),
             onKeyDown: event => {
-              if (event.key === 'Enter') void submitGroupDialog()
-              if (event.key === 'Escape') closeGroupDialog()
+              if (event.nativeEvent?.isComposing || groupComposing || event.keyCode === 229) return
+              if (event.key === 'Enter') {
+                event.preventDefault()
+                void submitGroupDialog()
+              }
+              if (event.key === 'Escape') {
+                event.preventDefault()
+                event.stopPropagation()
+                closeGroupDialog()
+              }
             },
           }),
           groupError === '' ? null : h('div', { className: 'ftw-modal-error' }, groupError),
@@ -1448,13 +1565,13 @@ window.__ModuleLoader__.load({
           h('div', { className: 'ftw-modal-foot' },
             h('button', { type: 'button', className: 'ftw-btn', onClick: () => setDeleteGroupTarget(null) }, '取消'),
              h('button', { type: 'button', className: 'ftw-btn ftw-btn-danger', onClick: () => { void confirmDeleteGroup() } }, '删除')))),
-         uiMessage === '' ? null : h('div', { className: 'ftw-toast', role: 'status' }, uiMessage)
+         uiMessage === '' || !tabVisible ? null : h('div', { className: 'ftw-toast', role: 'status' }, uiMessage)
       )
     }
 
     function SettingsSection() {
       const { prefs: currentPrefs, prefsError: error } = useStore()
-      const save = next => { void savePrefs(next) }
+      const save = update => { void savePrefs(update) }
       const enabled = currentPrefs.bottomBar.enabled
       const refreshSec = currentPrefs.bottomBar.refreshSec
       const aiTarget = currentPrefs.aiResearchTarget === 'current' ? 'current' : 'new'
@@ -1474,7 +1591,10 @@ window.__ModuleLoader__.load({
                   role: 'switch',
                   'aria-label': '显示底部行情条',
                   checked: enabled,
-                  onChange: event => save({ ...currentPrefs, bottomBar: { ...currentPrefs.bottomBar, enabled: event.target.checked } }),
+                  onChange: event => {
+                    const checked = event.target.checked
+                    save(latest => ({ ...latest, bottomBar: { ...latest.bottomBar, enabled: checked } }))
+                  },
                 }),
                 h('span', { className: 'ftw-switch-track', 'aria-hidden': 'true' }, h('span', { className: 'ftw-switch-thumb' }))))),
           h('div', { className: 'ftw-settings-card' },
@@ -1486,7 +1606,10 @@ window.__ModuleLoader__.load({
                 className: 'ftw-select ftw-settings-select',
                 'aria-label': '自动刷新间隔',
                 value: String(refreshSec),
-                onChange: event => save({ ...currentPrefs, bottomBar: { ...currentPrefs.bottomBar, refreshSec: Number(event.target.value) } }),
+                onChange: event => {
+                  const refreshSecValue = Number(event.target.value)
+                  save(latest => ({ ...latest, bottomBar: { ...latest.bottomBar, refreshSec: refreshSecValue } }))
+                },
               }, REFRESH_OPTIONS.map(([value, label]) => h('option', { key: value, value: String(value) }, label))))),
           h('div', { className: 'ftw-settings-card' },
             h('div', { className: 'ftw-settings-card-copy' },
@@ -1505,13 +1628,13 @@ window.__ModuleLoader__.load({
                   type: 'button',
                   className: `ftw-seg-btn${aiTarget === 'new' ? ' is-on' : ''}`,
                   'aria-pressed': aiTarget === 'new',
-                  onClick: () => save({ ...currentPrefs, aiResearchTarget: 'new' }),
+                  onClick: () => save(latest => ({ ...latest, aiResearchTarget: 'new' })),
                 }, '新对话'),
                 h('button', {
                   type: 'button',
                   className: `ftw-seg-btn${aiTarget === 'current' ? ' is-on' : ''}`,
                   'aria-pressed': aiTarget === 'current',
-                  onClick: () => save({ ...currentPrefs, aiResearchTarget: 'current' }),
+                  onClick: () => save(latest => ({ ...latest, aiResearchTarget: 'current' })),
                 }, '当前对话'))))),
         error === '' ? null : h('div', { className: 'ftw-error' }, error))
     }
@@ -1598,8 +1721,13 @@ window.__ModuleLoader__.load({
         conversationService = scope.get('conversation')
       })
       ctx.inject(['klineNavigation'], scope => {
-        klineNavigationService = scope.get('klineNavigation')
+        const service = scope.get('klineNavigation')
+        klineNavigationService = service
         notify()
+        scope.effect?.(() => () => {
+          if (klineNavigationService === service) klineNavigationService = undefined
+          notify()
+        }, 'dsh-fft-watchlist: kline navigation')
       })
       ctx.slots.inject('settings.section', () => ctx.slots.register({
         name: 'settings.section',
