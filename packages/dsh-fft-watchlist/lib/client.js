@@ -59,6 +59,8 @@ window.__ModuleLoader__.load({
 .ftw-row { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px; border-bottom: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,.06)); border-radius: 8px; transition: background-color .16s ease, box-shadow .16s ease, opacity .16s ease, transform .16s ease; }
 .ftw-row:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,.04)); }
 .ftw-row.is-linkable { cursor: pointer; }
+.ftw-row.is-draggable { cursor: grab; user-select: none; }
+.ftw-row.is-draggable:active { cursor: grabbing; }
 .ftw-row-main { flex: 1 1 auto; min-width: 0; }
 .ftw-row-quote { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; flex: 0 0 auto; min-width: 54px; }
 .ftw-row-price { font-size: 12px; font-weight: 650; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -134,7 +136,6 @@ window.__ModuleLoader__.load({
 .ftw-settings-callout { display: flex; align-items: flex-start; gap: 7px; padding: 9px 10px; border-radius: 8px; background: color-mix(in srgb, var(--dsw-alias-label-tertiary, #9ca3af) 9%, transparent); color: var(--dsw-alias-label-secondary, #6b7280); font-size: 11px; line-height: 1.55; }
 .ftw-settings-callout-icon { flex: 0 0 auto; display: inline-flex; margin-top: 1px; }
 .ftw-settings-note { color: var(--dsw-alias-label-tertiary, #9ca3af); font-size: 11px; }
-.ftw-drag-handle { flex: 0 0 auto; color: var(--dsw-alias-label-tertiary, #9ca3af); cursor: grab; user-select: none; font-size: 12px; line-height: 1; }
 .ftw-group-sort-row { display: flex; align-items: center; gap: 5px; min-height: 28px; }
 .ftw-group-sort-row .ftw-name { flex: 1 1 auto; }
 .ftw-context-backdrop { position: fixed; inset: 0; z-index: 9998; }
@@ -1265,10 +1266,25 @@ window.__ModuleLoader__.load({
                 const statusText = quoteStatusText(quote, quotesError)
                 return h('div', {
                   key,
-                  className: `ftw-row${canOpenKline ? ' is-linkable' : ''}${dragOverKey === key ? ' is-drop-target' : ''}`,
-                  title: canOpenKline ? `在 SuperKline 中查看 ${item.name}` : undefined,
+                  className: `ftw-row${canOpenKline ? ' is-linkable' : ''}${manualSort ? ' is-draggable' : ''}${dragOverKey === key ? ' is-drop-target' : ''}`,
+                  title: manualSort && canOpenKline ? `拖动调整顺序；点击在 SuperKline 中查看 ${item.name}` : manualSort ? '拖动调整顺序' : canOpenKline ? `在 SuperKline 中查看 ${item.name}` : undefined,
+                  draggable: manualSort,
+                  onDragStart: manualSort ? event => {
+                    if (event.target?.closest?.('button')) {
+                      event.preventDefault()
+                      return
+                    }
+                    itemDragRef.current = item.symbol
+                    setDragOverKey(null)
+                    event.dataTransfer.effectAllowed = 'move'
+                    event.dataTransfer.setData('text/plain', item.symbol)
+                  } : undefined,
+                  onDragEnd: manualSort ? () => {
+                    itemDragRef.current = null
+                    setDragOverKey(null)
+                  } : undefined,
                   onClick: canOpenKline ? event => {
-                    if (event.target?.closest?.('button, input, select, textarea, a, .ftw-drag-handle') !== null) return
+                    if (event.target?.closest?.('button, input, select, textarea, a') !== null) return
                     void openInKline(item)
                   } : undefined,
                   onContextMenu: event => {
@@ -1295,22 +1311,6 @@ window.__ModuleLoader__.load({
                     if (sourceSymbol && sourceSymbol !== item.symbol) void moveItemRelative(sourceSymbol, item.symbol)
                   },
                 },
-                  manualSort ? h('span', {
-                    className: 'ftw-drag-handle',
-                    draggable: true,
-                    title: '拖动排序',
-                    'aria-label': `拖动排序 ${item.name}`,
-                    onDragStart: event => {
-                      itemDragRef.current = item.symbol
-                      setDragOverKey(null)
-                      event.dataTransfer.effectAllowed = 'move'
-                      event.dataTransfer.setData('text/plain', item.symbol)
-                    },
-                    onDragEnd: () => {
-                      itemDragRef.current = null
-                      setDragOverKey(null)
-                    },
-                  }, '⠿') : null,
                   h('div', { className: 'ftw-row-main' },
                     h('div', { className: 'ftw-name' }, item.name),
                     h('div', { className: 'ftw-code' }, item.symbol,
