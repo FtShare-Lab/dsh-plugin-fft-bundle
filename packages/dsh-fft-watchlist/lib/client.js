@@ -27,7 +27,7 @@ window.__ModuleLoader__.load({
     const SETTINGS_LABEL = '自选行情'
 
     const CSS = `
-.ftw-tab, .ftw-settings, .ftw-bar { --ftw-accent-text: color-mix(in srgb, var(--dsw-alias-brand-primary, #4f7cff) 72%, var(--dsw-alias-label-primary, #1f2329)); --ftw-accent-hover: color-mix(in srgb, var(--dsw-alias-brand-primary, #4f7cff) 48%, var(--dsw-alias-label-primary, #1f2329)); }
+.ftw-tab, .ftw-settings, .ftw-bar { --ftw-accent-text: color-mix(in srgb, var(--dsw-alias-brand-primary, #4f7cff) 72%, var(--dsw-alias-label-primary, #1f2329)); --ftw-accent-hover: color-mix(in srgb, var(--dsw-alias-brand-primary, #4f7cff) 48%, var(--dsw-alias-label-primary, #1f2329)); --ftw-ai-purple: #8b5cf6; }
 .ftw-tab { display: flex; flex-direction: column; height: 100%; min-height: 0; padding: 12px; box-sizing: border-box; color: var(--dsw-alias-label-primary, #1f2329); font-size: 12px; }
 .ftw-toolbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding-bottom: 8px; border-bottom: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,.08)); }
 .ftw-title { font-size: 14px; font-weight: 600; margin-right: auto; }
@@ -40,7 +40,7 @@ window.__ModuleLoader__.load({
 .ftw-btn.is-active { border-color: var(--ftw-accent-text); color: var(--ftw-accent-text); }
 .ftw-select { border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.12)); background: var(--dsw-alias-bg-layer-2, transparent); color: var(--dsw-alias-label-primary, #1f2329); border-radius: 6px; padding: 3px 6px; font: inherit; max-width: 110px; }
 .ftw-input { border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.12)); background: var(--dsw-alias-bg-layer-2, transparent); color: var(--dsw-alias-label-primary, #1f2329); border-radius: 6px; padding: 4px 7px; font: inherit; min-width: 0; }
-.ftw-tab input[type="checkbox"], .ftw-tab input[type="radio"], .ftw-settings input[type="checkbox"] { accent-color: var(--ftw-accent-text); }
+.ftw-tab input[type="radio"], .ftw-settings input[type="checkbox"] { accent-color: var(--ftw-accent-text); }
 .ftw-input::placeholder, .ftw-textarea::placeholder { color: var(--dsw-alias-label-tertiary, currentColor); opacity: 1; }
 .ftw-addrow { display: flex; gap: 6px; padding: 8px 0; }
 .ftw-addrow .ftw-input:first-child { flex: 1 1 90px; }
@@ -52,7 +52,7 @@ window.__ModuleLoader__.load({
 .ftw-groups { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; padding: 8px 0 4px; min-width: 0; }
 .ftw-group-chips { display: flex; align-items: center; gap: 6px; flex: 1 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
 .ftw-group-chips::-webkit-scrollbar { display: none; }
-.ftw-group-actions { display: flex; align-items: center; gap: 1px; flex: 0 0 auto; }
+.ftw-group-actions { position: relative; display: flex; align-items: center; gap: 1px; flex: 0 0 auto; }
 .ftw-chip { flex: 0 0 auto; border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.12)); background: transparent; color: var(--dsw-alias-label-secondary, #6b7280); border-radius: 999px; padding: 3px 9px; font: inherit; cursor: pointer; }
 .ftw-chip.is-active { border-color: var(--ftw-accent-text); color: var(--ftw-accent-text); }
 .ftw-list { flex: 1 1 auto; min-height: 0; overflow: auto; padding-top: 4px; }
@@ -69,7 +69,6 @@ window.__ModuleLoader__.load({
 .ftw-row.is-drop-target { box-shadow: inset 0 2px 0 var(--ftw-accent-text); }
 .ftw-chip.is-drop-target { box-shadow: inset 0 2px 0 var(--ftw-accent-text); }
 .ftw-list-head { display: flex; align-items: center; gap: 6px; padding: 4px 4px 2px; color: var(--dsw-alias-label-tertiary, #9ca3af); font-size: 11px; }
-.ftw-list-head input { margin: 0; }
 .ftw-list-head .ftw-sort-select { margin-left: auto; max-width: 92px; height: 22px; padding: 0 4px; font-size: 11px; }
 .ftw-empty .ftw-btn { margin-top: 8px; }
 .ftw-mini { border: 0; background: transparent; color: var(--dsw-alias-label-secondary, #6b7280); cursor: pointer; padding: 2px 4px; border-radius: 4px; font: inherit; }
@@ -85,8 +84,8 @@ window.__ModuleLoader__.load({
 .ftw-bar-empty { display: inline-flex; align-items: center; gap: 4px; color: var(--dsw-alias-label-tertiary, #9ca3af); font-size: 12px; }
 .ftw-bar-add { color: var(--ftw-accent-text); font-weight: 600; }
 .ftw-bar:hover .ftw-bar-add { text-decoration: underline; }
-.ftw-sparkle { border: 0; background: transparent; color: var(--ftw-accent-text); cursor: pointer; padding: 0 3px; font-size: 13px; line-height: 1; }
-.ftw-sparkle:hover { color: var(--ftw-accent-hover); }
+.ftw-sparkle { border: 0; background: transparent; color: color-mix(in srgb, var(--ftw-ai-purple) 72%, var(--dsw-alias-label-primary, #1f2329)); cursor: pointer; padding: 0 3px; font-size: 13px; line-height: 1; transition: color .16s ease; }
+.ftw-sparkle:hover { color: color-mix(in srgb, var(--ftw-ai-purple) 55%, var(--dsw-alias-label-primary, #1f2329)); }
 .ftw-change { font-size: 11px; margin-left: 4px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ftw-change-up { color: var(--dsw-alias-state-error-primary, #e11d48); }
 .ftw-change-down { color: var(--dsw-alias-state-success-primary, #16a34a); }
@@ -96,7 +95,6 @@ window.__ModuleLoader__.load({
 .ftw-settings-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .ftw-settings-row label { font-size: 13px; }
 .ftw-settings-note { color: var(--dsw-alias-label-tertiary, #9ca3af); font-size: 11px; }
-.ftw-row-check { margin: 0; flex: 0 0 auto; }
 .ftw-drag-handle { flex: 0 0 auto; color: var(--dsw-alias-label-tertiary, #9ca3af); cursor: grab; user-select: none; font-size: 12px; line-height: 1; }
 .ftw-group-sort-row { display: flex; align-items: center; gap: 5px; min-height: 28px; }
 .ftw-group-sort-row .ftw-name { flex: 1 1 auto; }
@@ -105,9 +103,12 @@ window.__ModuleLoader__.load({
 .ftw-context-item { display: flex; align-items: center; gap: 6px; width: 100%; border: 0; border-radius: 5px; padding: 6px 8px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .ftw-context-item:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,.05)); }
 .ftw-context-item.is-danger { color: var(--dsw-alias-state-error-primary, #e11d48); }
+.ftw-context-item:disabled { opacity: .4; cursor: default; }
 .ftw-context-label { padding: 5px 8px 2px; color: var(--dsw-alias-label-tertiary, #9ca3af); font-size: 11px; }
 .ftw-context-sep { height: 1px; margin: 4px 2px; background: var(--dsw-alias-border-l1, rgba(0,0,0,.08)); }
-.ftw-batchbar { display: flex; align-items: center; gap: 8px; padding: 5px 2px; }
+.ftw-group-menu-backdrop { position: fixed; inset: 0; z-index: 9997; }
+.ftw-group-menu { position: absolute; top: calc(100% + 4px); right: 0; z-index: 9998; min-width: 138px; padding: 5px; border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.14)); border-radius: 8px; background: var(--dsw-alias-bg-layer-2, #fff); color: var(--dsw-alias-label-primary, #1f2329); box-shadow: 0 10px 30px rgba(0,0,0,.24); }
+.ftw-mini svg { display: block; }
 .ftw-search-panel { display: flex; flex-direction: column; gap: 2px; padding: 2px 0 6px; }
 .ftw-search-result { display: flex; align-items: center; gap: 8px; width: 100%; border-radius: 7px; padding: 7px 8px; box-sizing: border-box; color: inherit; font: inherit; transition: background-color .14s ease, opacity .14s ease, transform .14s ease; animation: ftw-result-in .16s ease forwards; }
 .ftw-search-result .ftw-name { flex: 1 1 auto; min-width: 0; }
@@ -116,7 +117,6 @@ window.__ModuleLoader__.load({
 .ftw-search-result.is-active { background: var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,.04)); }
 .ftw-search-add { flex: 0 0 auto; min-width: 20px; font-size: 15px; line-height: 1; }
 .ftw-search-spinner { width: 12px; height: 12px; border: 1.5px solid color-mix(in srgb, var(--ftw-accent-text) 30%, transparent); border-top-color: var(--ftw-accent-text); border-radius: 50%; animation: ftw-spin .7s linear infinite; }
-.ftw-batchbar .ftw-select { max-width: 140px; }
 .ftw-mini:disabled { opacity: .3; cursor: default; }
 .ftw-modal .ftw-input { width: 100%; box-sizing: border-box; }
 .ftw-modal-backdrop { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 16px; background: var(--dsw-alias-bg-mask-1, rgba(0,0,0,.38)); animation: ftw-fade-in .16s ease both; }
@@ -528,11 +528,30 @@ window.__ModuleLoader__.load({
       }, '✦')
     }
 
+    function StrokeIcon({ children }) {
+      return h('svg', { width: 14, height: 14, viewBox: '0 0 16 16', 'aria-hidden': 'true', fill: 'none', stroke: 'currentColor', strokeWidth: 1.3, strokeLinecap: 'round', strokeLinejoin: 'round' }, children)
+    }
+
+    function PlusIcon() {
+      return h(StrokeIcon, null, h('path', { d: 'M8 3.2v9.6M3.2 8h9.6' }))
+    }
+
+    function MoreIcon() {
+      return h(StrokeIcon, null,
+        h('circle', { cx: 3.3, cy: 8, r: 1.15, fill: 'currentColor', stroke: 'none' }),
+        h('circle', { cx: 8, cy: 8, r: 1.15, fill: 'currentColor', stroke: 'none' }),
+        h('circle', { cx: 12.7, cy: 8, r: 1.15, fill: 'currentColor', stroke: 'none' }))
+    }
+
+    function TrashIcon() {
+      return h(StrokeIcon, null, h('path', { d: 'M3 4.8h10M6.2 4.8V3.6c0-.4.3-.7.7-.7h2.2c.4 0 .7.3.7.7v1.2M4.4 4.8l.6 8.2c.1.7.6 1.1 1.3 1.1h3.4c.7 0 1.2-.4 1.3-1.1l.6-8.2M6.7 7.3v4.2M9.3 7.3v4.2' }))
+    }
+
     function BarIcon({ active }) {
-      return h('svg', { width: 14, height: 14, viewBox: '0 0 16 16', 'aria-hidden': 'true', fill: 'none', stroke: 'currentColor', strokeWidth: 1.3 },
-        h('rect', { x: 2, y: 2.5, width: 12, height: 11, rx: 1.5 }),
-        h('path', { d: 'M2 10.5h12', opacity: active ? 1 : 0.55 }),
-        h('path', { d: 'M5 12.5h6', opacity: active ? 1 : 0.35, strokeWidth: 2 }))
+      return h(StrokeIcon, null,
+        h('path', { d: 'M1.3 6.7C2.9 4.3 5.3 3 8 3s5.1 1.3 6.7 3.7c-1.6 2.4-4 3.7-6.7 3.7S2.9 9.1 1.3 6.7Z' }),
+        h('circle', { cx: 8, cy: 6.7, r: 1.65, fill: active ? 'currentColor' : 'none', strokeWidth: 1.25 }),
+        h('path', { d: 'M8 11.2v3.2M6 12.4L8 14.4l2-2' }))
     }
 
     function BottomBar() {
@@ -599,7 +618,6 @@ window.__ModuleLoader__.load({
       const [symbol, setSymbol] = useState('')
       const [name, setName] = useState('')
       const [busy, setBusy] = useState(false)
-      const [selected, setSelected] = useState([])
       const [groupDialog, setGroupDialog] = useState(null)
       const [groupError, setGroupError] = useState('')
       const [deleteGroupTarget, setDeleteGroupTarget] = useState(null)
@@ -612,9 +630,11 @@ window.__ModuleLoader__.load({
       const [dragOverGroupId, setDragOverGroupId] = useState(null)
       const [manualOpen, setManualOpen] = useState(false)
       const [groupSortOpen, setGroupSortOpen] = useState(false)
+      const [groupMenuOpen, setGroupMenuOpen] = useState(false)
       const [contextMenu, setContextMenu] = useState(null)
       const groupDragRef = useRef(null)
       const itemDragRef = useRef(null)
+      const groupMenuButtonRef = useRef(null)
       const searchInputRef = useRef(null)
       const modalRef = useRef(null)
       const modalReturnFocusRef = useRef(null)
@@ -799,12 +819,7 @@ window.__ModuleLoader__.load({
         setSearchError('')
         setSearchErrorDetail('')
       }
-      const toggleSelectAll = () => {
-        const allSelected = items.length > 0 && items.every(item => selected.includes(item.symbol))
-        setSelected(allSelected ? [] : items.map(item => item.symbol))
-      }
       const remove = async item => {
-        setSelected(prev => prev.filter(symbol => symbol !== item.symbol))
         const next = cloneState()
         next.items = next.items.filter(other => !(other.symbol === item.symbol && other.groupId === item.groupId))
         await saveState(next)
@@ -842,13 +857,11 @@ window.__ModuleLoader__.load({
         next.groups = next.groups.filter(group => group.id !== deleteGroupTarget)
         next.items = next.items.filter(item => item.groupId !== deleteGroupTarget)
         if (next.activeGroupId === deleteGroupTarget) next.activeGroupId = 'default'
-        setSelected([])
         setDeleteGroupTarget(null)
         await saveState(next)
       }
       const selectGroup = async id => {
         if (id === groupId) return
-        setSelected([])
         const next = cloneState()
         next.activeGroupId = id
         await saveState(next)
@@ -889,17 +902,14 @@ window.__ModuleLoader__.load({
           moved += 1
         }
         if (moved === 0) return
-        setSelected(prev => prev.filter(symbol => !symbols.includes(symbol)))
         setContextMenu(null)
         await saveState(next)
       }
-      const moveSelected = toGroupId => moveSymbolsToGroup(selected, toGroupId)
       const removeSymbols = async symbols => {
         if (symbols.length === 0) return
         const removed = new Set(symbols)
         const next = cloneState()
         next.items = next.items.filter(item => !(item.groupId === groupId && removed.has(item.symbol)))
-        setSelected(prev => prev.filter(symbol => !removed.has(symbol)))
         setContextMenu(null)
         await saveState(next)
         showMessage(`已移除 ${symbols.length} 只标的`)
@@ -947,14 +957,9 @@ window.__ModuleLoader__.load({
           h('button', {
             type: 'button',
             className: 'ftw-btn',
-            disabled: items.length === 0,
-            title: 'AI 研究当前分组或勾选的标的',
-            onClick: () => {
-              const chosen = items.filter(item => selected.includes(item.symbol)).map(item => item.symbol)
-              openAiDialog({ symbols: chosen.length > 0 ? chosen : items.map(item => item.symbol), groupId })
-            },
-          }, selected.length > 0 ? `批量研究 (${selected.length})` : '批量研究'),
-          h('button', { type: 'button', className: 'ftw-btn', onClick: () => { void loadState(); void refreshQuotes(true) } }, '刷新')),
+            title: '重新读取自选并刷新当前分组行情',
+            onClick: () => { void loadState(); void refreshQuotes(true) },
+          }, '刷新行情')),
         h('div', { className: 'ftw-groups' },
           h('div', { className: 'ftw-group-chips' },
             state.groups.map(group => h('button', {
@@ -999,52 +1004,55 @@ window.__ModuleLoader__.load({
               title: '新建分组',
               'aria-label': '新建分组',
               onClick: event => openGroupDialog('create', undefined, event),
-            }, '+'),
+            }, h(PlusIcon)),
             h('button', {
+              ref: groupMenuButtonRef,
               type: 'button',
               className: 'ftw-mini',
-              title: '重命名当前分组',
-              'aria-label': '重命名当前分组',
-              onClick: event => openGroupDialog('rename', currentGroup, event),
-            }, '✎'),
-            h('button', {
-              type: 'button',
-              className: 'ftw-mini',
-              title: '调整分组顺序',
-              'aria-label': '调整分组顺序',
-              onClick: () => setGroupSortOpen(true),
-            }, '⇅'),
-            h('button', {
-              type: 'button',
-              className: 'ftw-mini',
-              title: groupId === 'default' ? '默认分组不能删除' : '删除当前分组',
-              'aria-label': '删除当前分组',
-              disabled: groupId === 'default',
-              onClick: () => setDeleteGroupTarget(groupId),
-            }, '×'))),
-        selected.length > 0 ? h('div', { className: 'ftw-batchbar' },
-          h('span', { className: 'ftw-settings-note' }, `已选 ${selected.length}`),
-          h('button', {
-            type: 'button',
-            className: 'ftw-mini',
-            title: '取消选择',
-            'aria-label': '取消选择',
-            onClick: () => setSelected([]),
-          }, '×'),
-          h('select', {
-            className: 'ftw-select',
-            value: '',
-            'aria-label': '将所选标的移动到分组',
-            onChange: event => { if (event.target.value !== '') void moveSelected(event.target.value) },
-          },
-            h('option', { value: '' }, '移动到分组'),
-            state.groups.filter(group => group.id !== groupId).map(group => h('option', { key: group.id, value: group.id }, group.name))),
-          h('button', {
-            type: 'button',
-            className: 'ftw-btn',
-            title: '移除所选标的',
-            onClick: () => { void removeSymbols(selected) },
-          }, '移除所选')) : null,
+              title: '更多分组操作',
+              'aria-label': '更多分组操作',
+              'aria-haspopup': 'menu',
+              'aria-expanded': groupMenuOpen,
+              onClick: () => setGroupMenuOpen(open => !open),
+            }, h(MoreIcon)),
+            groupMenuOpen ? h(React.Fragment, null,
+              h('div', { className: 'ftw-group-menu-backdrop', onClick: () => setGroupMenuOpen(false) }),
+              h('div', {
+                className: 'ftw-group-menu',
+                role: 'menu',
+                onClick: event => event.stopPropagation(),
+                onKeyDown: event => { if (event.key === 'Escape') setGroupMenuOpen(false) },
+              },
+                h('button', {
+                  type: 'button',
+                  role: 'menuitem',
+                  className: 'ftw-context-item',
+                  onClick: () => {
+                    setGroupMenuOpen(false)
+                    openGroupDialog('rename', currentGroup, { currentTarget: groupMenuButtonRef.current })
+                  },
+                }, '重命名分组'),
+                h('button', {
+                  type: 'button',
+                  role: 'menuitem',
+                  className: 'ftw-context-item',
+                  onClick: () => {
+                    setGroupMenuOpen(false)
+                    modalReturnFocusRef.current = groupMenuButtonRef.current
+                    setGroupSortOpen(true)
+                  },
+                }, '分组排序'),
+                h('button', {
+                  type: 'button',
+                  role: 'menuitem',
+                  className: 'ftw-context-item is-danger',
+                  disabled: groupId === 'default',
+                  onClick: () => {
+                    setGroupMenuOpen(false)
+                    modalReturnFocusRef.current = groupMenuButtonRef.current
+                    setDeleteGroupTarget(groupId)
+                  },
+                }, '删除分组'))) : null)),
         quotesError === '' ? null : h('div', { className: 'ftw-settings-note', title: quotesErrorDetail }, quotesError),
         h('div', { className: 'ftw-addrow' },
           h('div', { className: 'ftw-search-wrap' },
@@ -1113,14 +1121,6 @@ window.__ModuleLoader__.load({
         error === '' ? null : h('div', { className: 'ftw-error' }, error),
         h('div', { className: 'ftw-list' },
           items.length > 0 ? h('div', { className: 'ftw-list-head' },
-            h('input', {
-              type: 'checkbox',
-              checked: selected.length > 0 && items.every(item => selected.includes(item.symbol)),
-              'aria-label': selected.length > 0 && items.every(item => selected.includes(item.symbol)) ? '取消全选当前分组' : '全选当前分组',
-              title: selected.length > 0 && items.every(item => selected.includes(item.symbol)) ? '取消全选' : '全选当前分组',
-              onChange: toggleSelectAll,
-            }),
-            h('span', null, selected.length > 0 ? `已选 ${selected.length} / ${items.length}` : `全选 · ${items.length} 只`),
             h('select', {
               className: 'ftw-select ftw-sort-select',
               value: state.sort,
@@ -1149,10 +1149,9 @@ window.__ModuleLoader__.load({
                   className: `ftw-row${dragOverKey === key ? ' is-drop-target' : ''}`,
                   onContextMenu: event => {
                     event.preventDefault()
-                    const symbols = selected.includes(item.symbol) ? selected : [item.symbol]
                     const x = Math.max(8, Math.min(event.clientX, window.innerWidth - 210))
                     const y = Math.max(8, Math.min(event.clientY, window.innerHeight - 280))
-                    setContextMenu({ x, y, symbol: item.symbol, symbols })
+                    setContextMenu({ x, y, symbol: item.symbol, symbols: [item.symbol] })
                   },
                   onDragOver: event => {
                     if (!manualSort || itemDragRef.current === null) return
@@ -1188,15 +1187,6 @@ window.__ModuleLoader__.load({
                       setDragOverKey(null)
                     },
                   }, '⠿') : null,
-                  h('input', {
-                    type: 'checkbox',
-                    className: 'ftw-row-check',
-                    checked: selected.includes(item.symbol),
-                    'aria-label': `选择 ${item.name} 进行批量研究`,
-                    onChange: event => setSelected(prev => event.target.checked
-                      ? [...new Set([...prev, item.symbol])]
-                      : prev.filter(symbol => symbol !== item.symbol)),
-                  }),
                   h('div', { className: 'ftw-row-main' },
                     h('div', { className: 'ftw-name' }, item.name),
                     h('div', { className: 'ftw-code' }, item.symbol,
@@ -1220,7 +1210,7 @@ window.__ModuleLoader__.load({
                       onClick: () => toggleBarSymbol(groupId, item.symbol),
                     }, h(BarIcon, { active: inBar })),
                     h(Sparkle, { item }),
-                    h('button', { type: 'button', className: 'ftw-mini', title: '移除', 'aria-label': `移除 ${item.name}`, onClick: () => { void remove(item) } }, '×')))
+                    h('button', { type: 'button', className: 'ftw-mini', title: '从当前分组移除', 'aria-label': `从当前分组移除 ${item.name}`, onClick: () => { void remove(item) } }, h(TrashIcon))))
               })),
         contextMenu === null ? null : h(React.Fragment, null,
           h('div', {
