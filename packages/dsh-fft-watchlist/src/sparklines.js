@@ -113,7 +113,7 @@ function roundPct(value) {
 }
 
 /**
- * @param {{getData: () => any, resolveKey?: () => Promise<string | undefined> | string | undefined, clock?: () => number, intradayTtlMs?: number, intradayFailureCooldownMs?: number, maxAnonymousNewPerRequest?: number, maxAnonymousNewPerDay?: number, maxKeyedNewPerRequest?: number, maxKeyedNewPerDay?: number, dailyLimit?: number}} options
+ * @param {{getData: () => any, resolveKey?: () => Promise<string | undefined> | string | undefined, clock?: () => number, intradayTtlMs?: number, intradayFailureCooldownMs?: number, intradayBatchSize?: number, maxAnonymousNewPerRequest?: number, maxAnonymousNewPerDay?: number, maxKeyedNewPerRequest?: number, maxKeyedNewPerDay?: number, dailyLimit?: number}} options
  */
 export function createSparklineService({
   getData,
@@ -121,6 +121,9 @@ export function createSparklineService({
   clock = Date.now,
   intradayTtlMs = 60_000,
   intradayFailureCooldownMs = 5 * 60_000,
+  // The live v4 gateway silently returns only the first five symbols of a
+  // larger batch even though its catalog advertises up to twenty.
+  intradayBatchSize = 5,
   maxAnonymousNewPerRequest = 3,
   maxAnonymousNewPerDay = 20,
   maxKeyedNewPerRequest = 20,
@@ -314,26 +317,28 @@ export function createSparklineService({
       const intradayDenied = intradayDisabledDay === day && intradayDisabledKeyId === keyId
       const intradayCoolingDown = intradayRetryAfter > now && intradayRetryKeyId === keyId
       if (remaining.length > 0 && !anonymous && !intradayDenied && !intradayCoolingDown) {
-        const batch = remaining.slice(0, 20)
-        const wanted = new Set(batch.map(symbol => aShareCode(symbol)))
-        const result = await fetchIntraday(batch, wanted, day, now)
-        if (result.denied) {
-          intradayDisabledDay = day
-          intradayDisabledKeyId = keyId
-        } else if (result.ok) {
+        for (let offset = 0; offset < remaining.length && offset < 20; offset += intradayBatchSize) {
+          const batch = remaining.slice(offset, offset + intradayBatchSize)
+          const wanted = new Set(batch.map(symbol => aShareCode(symbol)))
+          const result = await fetchIntraday(batch, wanted, day, now)
+          if (result.denied) {
+            intradayDisabledDay = day
+            intradayDisabledKeyId = keyId
+            break
+          }
+          if (!result.ok) {
+            intradayRetryAfter = now + intradayFailureCooldownMs
+            intradayRetryKeyId = keyId
+            break
+          }
           intradayRetryAfter = 0
           intradayRetryKeyId = ''
           intradayWorked = true
-          for (const line of result.lines) {
-            lines.push(line)
-          }
-          // A successful batch is authoritative: symbols without minute bars
+          for (const line of result.lines) lines.push(line)
+          // A successful chunk is authoritative: symbols without minute bars
           // stay hidden instead of triggering single-symbol daily fallbacks.
           for (const symbol of batch) attempted.add(symbol)
           mode = 'intraday'
-        } else {
-          intradayRetryAfter = now + intradayFailureCooldownMs
-          intradayRetryKeyId = keyId
         }
       }
       if (!intradayWorked) {

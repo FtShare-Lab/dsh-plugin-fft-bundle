@@ -48,6 +48,35 @@ test('v4-capable keys fetch one intraday batch for all requested A shares', asyn
   assert.deepEqual(result.deferred, [])
 })
 
+test('v4 minute requests are chunked by five so the gateway does not silently drop later symbols', async () => {
+  const batches = []
+  const service = createSparklineService({
+    clock: () => NOW,
+    resolveKey: () => 'paid-key',
+    getData: () => ({
+      async call(name, args) {
+        assert.equal(name, 'ft_v4_stock_realtime_minute_kline')
+        batches.push(args.symbols)
+        return {
+          ok: true,
+          state: 'available',
+          rows: args.symbols.flatMap((symbol, index) => [
+            { symbol, ts_millis: NOW - 120_000, close: 10 + index },
+            { symbol, ts_millis: NOW - 60_000, close: 10.1 + index },
+          ]),
+        }
+      },
+    }),
+  })
+  const symbols = ['002060.XSHE', '600025.XSHG', '600292.XSHG', '600106.XSHG', '601669.XSHG', '000027.XSHE']
+  const result = await service.fetchSparklines(symbols)
+  assert.equal(result.mode, 'intraday')
+  assert.deepEqual(batches, [symbols.slice(0, 5), symbols.slice(5)])
+  assert.deepEqual(result.sparklines.map(line => line.symbol).sort(), symbols.slice().sort())
+  assert.deepEqual(result.attempted, symbols)
+  assert.deepEqual(result.deferred, [])
+})
+
 test('anonymous callers never probe v4, fetch at most three new dailies per request and lazy-load the rest', async () => {
   const calls = []
   const service = createSparklineService({
