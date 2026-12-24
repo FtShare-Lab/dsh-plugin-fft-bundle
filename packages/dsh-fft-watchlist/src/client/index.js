@@ -58,6 +58,7 @@ window.__ModuleLoader__.load({
 .ftw-list { flex: 1 1 auto; min-height: 0; overflow: auto; padding-top: 4px; }
 .ftw-row { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px; border-bottom: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,.06)); border-radius: 8px; transition: background-color .16s ease, box-shadow .16s ease, opacity .16s ease, transform .16s ease; }
 .ftw-row:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,.04)); }
+.ftw-row.is-linkable { cursor: pointer; }
 .ftw-row-main { flex: 1 1 auto; min-width: 0; }
 .ftw-row-quote { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; flex: 0 0 auto; min-width: 54px; }
 .ftw-row-price { font-size: 12px; font-weight: 650; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -204,6 +205,7 @@ window.__ModuleLoader__.load({
     const listeners = new Set()
     let rightService
     let workspaceService
+    let klineNavigationService
     let uiSessionService
     let sessionsService
     let conversationService
@@ -487,6 +489,20 @@ window.__ModuleLoader__.load({
         return typeof snapshot?.key === 'string' && snapshot.key !== '' ? snapshot.key : undefined
       } catch {
         return undefined
+      }
+    }
+
+    function openInKline(item) {
+      const service = klineNavigationService
+      if (service === undefined || typeof service.openSymbol !== 'function') return false
+      try {
+        const opened = service.openSymbol(item.symbol, item.name)
+        if (opened === false) showMessage('SuperKline 当前不可用')
+        return opened !== false
+      } catch (error) {
+        console.warn('dsh-fft-watchlist: could not open symbol in SuperKline', error)
+        showMessage('无法在 SuperKline 中打开该标的')
+        return false
       }
     }
 
@@ -1076,6 +1092,7 @@ window.__ModuleLoader__.load({
           'aria-pressed': viewSort === 'change_desc' || viewSort === 'change_asc',
           onClick: () => { void applySort(viewSort === 'change_desc' ? 'change_asc' : 'change_desc') },
         }, h(SortChangeIcon, { ascending: viewSort === 'change_asc' })))
+      const canOpenKline = typeof klineNavigationService?.openSymbol === 'function'
       return h('div', { className: 'ftw-tab' },
         h('div', { className: 'ftw-toolbar' },
           h('span', { className: 'ftw-title' }, '自选'),
@@ -1248,7 +1265,12 @@ window.__ModuleLoader__.load({
                 const statusText = quoteStatusText(quote, quotesError)
                 return h('div', {
                   key,
-                  className: `ftw-row${dragOverKey === key ? ' is-drop-target' : ''}`,
+                  className: `ftw-row${canOpenKline ? ' is-linkable' : ''}${dragOverKey === key ? ' is-drop-target' : ''}`,
+                  title: canOpenKline ? `在 SuperKline 中查看 ${item.name}` : undefined,
+                  onClick: canOpenKline ? event => {
+                    if (event.target?.closest?.('button, input, select, textarea, a, .ftw-drag-handle') !== null) return
+                    void openInKline(item)
+                  } : undefined,
                   onContextMenu: event => {
                     event.preventDefault()
                     const x = Math.max(8, Math.min(event.clientX, window.innerWidth - 210))
@@ -1538,6 +1560,10 @@ window.__ModuleLoader__.load({
       ctx.inject(['sessions', 'conversation'], scope => {
         sessionsService = scope.get('sessions')
         conversationService = scope.get('conversation')
+      })
+      ctx.inject(['klineNavigation'], scope => {
+        klineNavigationService = scope.get('klineNavigation')
+        notify()
       })
       ctx.slots.inject('settings.section', () => ctx.slots.register({
         name: 'settings.section',
