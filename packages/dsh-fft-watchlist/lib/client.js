@@ -43,8 +43,6 @@ window.__ModuleLoader__.load({
 .ftw-tab input[type="radio"], .ftw-settings input[type="checkbox"] { accent-color: var(--ftw-accent-text); }
 .ftw-input::placeholder, .ftw-textarea::placeholder { color: var(--dsw-alias-label-tertiary, currentColor); opacity: 1; }
 .ftw-addrow { display: flex; gap: 6px; padding: 8px 0; }
-.ftw-addrow .ftw-input:first-child { flex: 1 1 90px; }
-.ftw-addrow .ftw-input:nth-child(2) { flex: 1 1 90px; }
 .ftw-search-wrap { position: relative; flex: 1 1 180px; min-width: 0; display: flex; }
 .ftw-search-wrap .ftw-input { width: 100%; padding-right: 30px; }
 .ftw-search-clear { position: absolute; right: 3px; top: 3px; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--dsw-alias-label-tertiary, #9ca3af); cursor: pointer; }
@@ -68,8 +66,11 @@ window.__ModuleLoader__.load({
 .ftw-row-actions { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
 .ftw-row.is-drop-target { box-shadow: inset 0 2px 0 var(--ftw-accent-text); }
 .ftw-chip.is-drop-target { box-shadow: inset 0 2px 0 var(--ftw-accent-text); }
-.ftw-list-head { display: flex; align-items: center; gap: 6px; padding: 4px 4px 2px; color: var(--dsw-alias-label-tertiary, #9ca3af); font-size: 11px; }
-.ftw-list-head .ftw-sort-select { margin-left: auto; max-width: 92px; height: 22px; padding: 0 4px; font-size: 11px; }
+.ftw-list-head { display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-height: 22px; padding: 4px 2px 2px; color: var(--dsw-alias-label-tertiary, #9ca3af); font-size: 11px; }
+.ftw-sort-group { display: flex; align-items: center; gap: 2px; }
+.ftw-sort-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 22px; padding: 0 4px; color: var(--dsw-alias-label-tertiary, #9ca3af); }
+.ftw-sort-btn:hover { color: var(--dsw-alias-label-primary, #1f2329); }
+.ftw-sort-btn.is-on { color: var(--ftw-accent-text); background: var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,.04)); }
 .ftw-empty .ftw-btn { margin-top: 8px; }
 .ftw-mini { border: 0; background: transparent; color: var(--dsw-alias-label-secondary, #6b7280); cursor: pointer; padding: 2px 4px; border-radius: 4px; font: inherit; }
 .ftw-mini:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,.05)); }
@@ -151,7 +152,7 @@ window.__ModuleLoader__.load({
     // ----------------------------------------------------------------- state
     let watchlist = null
     let loadError = ''
-    let prefs = { version: 1, bottomBar: { enabled: true, refreshSec: 300, groups: {} } }
+    let prefs = { version: 1, viewSort: '', bottomBar: { enabled: true, refreshSec: 300, groups: {} } }
     let prefsError = ''
     let quotes = {}
     let quotesFetchedAt = ''
@@ -528,8 +529,8 @@ window.__ModuleLoader__.load({
       }, '✦')
     }
 
-    function StrokeIcon({ children }) {
-      return h('svg', { width: 14, height: 14, viewBox: '0 0 16 16', 'aria-hidden': 'true', fill: 'none', stroke: 'currentColor', strokeWidth: 1.3, strokeLinecap: 'round', strokeLinejoin: 'round' }, children)
+    function StrokeIcon({ children, viewBox = '0 0 16 16', strokeWidth = 1.3 }) {
+      return h('svg', { width: 14, height: 14, viewBox, 'aria-hidden': 'true', fill: 'none', stroke: 'currentColor', strokeWidth, strokeLinecap: 'round', strokeLinejoin: 'round' }, children)
     }
 
     function PlusIcon() {
@@ -552,6 +553,50 @@ window.__ModuleLoader__.load({
         h('path', { d: 'M1.3 6.7C2.9 4.3 5.3 3 8 3s5.1 1.3 6.7 3.7c-1.6 2.4-4 3.7-6.7 3.7S2.9 9.1 1.3 6.7Z' }),
         h('circle', { cx: 8, cy: 6.7, r: 1.65, fill: active ? 'currentColor' : 'none', strokeWidth: 1.25 }),
         h('path', { d: 'M8 11.2v3.2M6 12.4L8 14.4l2-2' }))
+    }
+
+    function SortGripIcon() {
+      return h(StrokeIcon, { viewBox: '0 0 24 24', strokeWidth: 1.8 },
+        [[9, 5], [15, 5], [9, 12], [15, 12], [9, 19], [15, 19]].map(([cx, cy], index) =>
+          h('circle', { key: index, cx, cy, r: 1.15, fill: 'currentColor', stroke: 'none' })))
+    }
+
+    function SortNameIcon({ descending }) {
+      return h(StrokeIcon, { viewBox: '0 0 24 24', strokeWidth: 1.8 },
+        descending
+          ? [
+              h('path', { key: 'arrow', d: 'm3 8 4-4 4 4' }),
+              h('path', { key: 'shaft', d: 'M7 4v16' }),
+              h('path', { key: 'z', d: 'M15 4h5l-5 6h5' }),
+              h('path', { key: 'a', d: 'M15 20v-3.5a2.5 2.5 0 0 1 5 0V20' }),
+              h('path', { key: 'bar', d: 'M20 18h-5' }),
+            ]
+          : [
+              h('path', { key: 'arrow', d: 'm3 16 4 4 4-4' }),
+              h('path', { key: 'shaft', d: 'M7 20V4' }),
+              h('path', { key: 'a-top', d: 'M20 8h-5' }),
+              h('path', { key: 'a', d: 'M15 10V6.5a2.5 2.5 0 0 1 5 0V10' }),
+              h('path', { key: 'z', d: 'M15 14h5l-5 6h5' }),
+            ])
+    }
+
+    function SortChangeIcon({ ascending }) {
+      return h(StrokeIcon, { viewBox: '0 0 24 24', strokeWidth: 1.8 },
+        ascending
+          ? [
+              h('path', { key: 'arrow', d: 'm3 8 4-4 4 4' }),
+              h('path', { key: 'shaft', d: 'M7 4v16' }),
+              h('path', { key: 'bar-1', d: 'M11 12h4' }),
+              h('path', { key: 'bar-2', d: 'M11 16h7' }),
+              h('path', { key: 'bar-3', d: 'M11 20h10' }),
+            ]
+          : [
+              h('path', { key: 'arrow', d: 'm3 16 4 4 4-4' }),
+              h('path', { key: 'shaft', d: 'M7 20V4' }),
+              h('path', { key: 'bar-1', d: 'M11 4h10' }),
+              h('path', { key: 'bar-2', d: 'M11 8h7' }),
+              h('path', { key: 'bar-3', d: 'M11 12h4' }),
+            ])
     }
 
     function BottomBar() {
@@ -614,9 +659,8 @@ window.__ModuleLoader__.load({
     }
 
     function WatchlistTab() {
-      const { watchlist: state, loadError: error, quotes, quotesError, searchFocusSeq, uiMessage } = useStore()
+      const { watchlist: state, loadError: error, prefs: currentPrefs, quotes, quotesError, searchFocusSeq, uiMessage } = useStore()
       const [symbol, setSymbol] = useState('')
-      const [name, setName] = useState('')
       const [busy, setBusy] = useState(false)
       const [groupDialog, setGroupDialog] = useState(null)
       const [groupError, setGroupError] = useState('')
@@ -626,9 +670,9 @@ window.__ModuleLoader__.load({
       const [searchError, setSearchError] = useState('')
       const [searchErrorDetail, setSearchErrorDetail] = useState('')
       const [searchActiveIndex, setSearchActiveIndex] = useState(-1)
+      const [composing, setComposing] = useState(false)
       const [dragOverKey, setDragOverKey] = useState(null)
       const [dragOverGroupId, setDragOverGroupId] = useState(null)
-      const [manualOpen, setManualOpen] = useState(false)
       const [groupSortOpen, setGroupSortOpen] = useState(false)
       const [groupMenuOpen, setGroupMenuOpen] = useState(false)
       const [contextMenu, setContextMenu] = useState(null)
@@ -691,6 +735,14 @@ window.__ModuleLoader__.load({
         return () => { cancelAnimationFrame(frame); document.removeEventListener('keydown', onKeyDown) }
       }, [modalKey])
       useEffect(() => {
+        if (composing) {
+          setSearchResults([])
+          setSearchBusy(false)
+          setSearchActiveIndex(-1)
+          setSearchError('')
+          setSearchErrorDetail('')
+          return
+        }
         const query = symbol.trim()
         if (query.length < 2) {
           setSearchResults([])
@@ -736,7 +788,7 @@ window.__ModuleLoader__.load({
           cancelled = true
           clearTimeout(timer)
         }
-      }, [symbol])
+      }, [symbol, composing])
       if (state === null) {
         return h('div', { className: 'ftw-tab' },
           h('div', { className: 'ftw-title' }, '自选'),
@@ -745,17 +797,37 @@ window.__ModuleLoader__.load({
       const groupId = state.groups.some(group => group.id === state.activeGroupId) ? state.activeGroupId : 'default'
       const currentGroup = state.groups.find(group => group.id === groupId)
       const items = groupItems(state, groupId)
-      const manualSort = state.sort === 'manual'
+      const nameSort = currentPrefs.viewSort === 'name_asc' || currentPrefs.viewSort === 'name_desc' ? currentPrefs.viewSort : ''
+      const viewSort = nameSort || state.sort
+      const manualSort = viewSort === 'manual'
       const displayItems = manualSort
         ? items
-        : [...items].sort((left, right) => {
-            const leftValue = quotes[left.symbol]?.changePct
-            const rightValue = quotes[right.symbol]?.changePct
-            const leftRank = typeof leftValue === 'number' ? leftValue : -Infinity
-            const rightRank = typeof rightValue === 'number' ? rightValue : -Infinity
-            if (leftRank === rightRank) return 0
-            return (state.sort === 'change_desc' ? -1 : 1) * (leftRank - rightRank)
-          })
+        : nameSort !== ''
+          ? [...items].sort((left, right) => {
+              const direction = nameSort === 'name_desc' ? -1 : 1
+              const byName = String(left.name ?? left.symbol).localeCompare(String(right.name ?? right.symbol), 'zh-Hans-CN')
+              return direction * (byName !== 0 ? byName : left.symbol.localeCompare(right.symbol))
+            })
+          : [...items].sort((left, right) => {
+              const leftValue = quotes[left.symbol]?.changePct
+              const rightValue = quotes[right.symbol]?.changePct
+              const leftRank = typeof leftValue === 'number' ? leftValue : -Infinity
+              const rightRank = typeof rightValue === 'number' ? rightValue : -Infinity
+              if (leftRank === rightRank) return 0
+              return (viewSort === 'change_desc' ? -1 : 1) * (leftRank - rightRank)
+            })
+      const applySort = async next => {
+        if (next === 'name_asc' || next === 'name_desc') {
+          if (currentPrefs.viewSort !== next) await savePrefs({ ...currentPrefs, viewSort: next })
+          return
+        }
+        if (state.sort !== next) {
+          const nextState = cloneState()
+          nextState.sort = next
+          await saveState(nextState)
+        }
+        if (currentPrefs.viewSort !== '') await savePrefs({ ...currentPrefs, viewSort: '' })
+      }
       const openGroupDialog = (mode, group, trigger) => {
         setGroupError('')
         modalReturnFocusRef.current = trigger?.currentTarget ?? document.activeElement
@@ -765,37 +837,6 @@ window.__ModuleLoader__.load({
         setGroupDialog(null)
         setGroupError('')
       }
-      const addItem = async (rawSymbol, rawName) => {
-        const cleanSymbol = String(rawSymbol).trim()
-        if (cleanSymbol === '' || busy) return
-        if (items.some(item => item.symbol.toUpperCase() === cleanSymbol.toUpperCase())) {
-          setSearchError('该分组已有这个标的')
-          setSearchErrorDetail('')
-          return
-        }
-        const next = cloneState()
-        if (next.items.length >= 200) {
-          setSearchError('自选已达到 200 条上限')
-          setSearchErrorDetail('')
-          return
-        }
-        next.items.push({
-          symbol: cleanSymbol.toUpperCase(),
-          name: String(rawName).trim() || cleanSymbol.toUpperCase(),
-          groupId,
-        })
-        setBusy(true)
-        await saveState(next)
-        setSymbol('')
-        setName('')
-        setSearchResults([])
-        setSearchActiveIndex(-1)
-        setSearchError('')
-        setSearchErrorDetail('')
-        setManualOpen(false)
-        setBusy(false)
-      }
-      const add = () => addItem(symbol, name)
       const addSearchHit = async result => {
         if (busy) return
         if (items.some(item => item.symbol.toUpperCase() === result.symbol.toUpperCase())) return
@@ -812,7 +853,6 @@ window.__ModuleLoader__.load({
       }
       const clearSearch = () => {
         setSymbol('')
-        setName('')
         setSearchResults([])
         setSearchActiveIndex(-1)
         setSearchBusy(false)
@@ -950,7 +990,7 @@ window.__ModuleLoader__.load({
       const deletingGroup = deleteGroupTarget === null
         ? undefined
         : state.groups.find(group => group.id === deleteGroupTarget)
-      const noSearchResults = !searchBusy && searchError === '' && symbol.trim().length >= 2 && searchResults.length === 0
+      const noSearchResults = !composing && !searchBusy && searchError === '' && symbol.trim().length >= 2 && searchResults.length === 0
       return h('div', { className: 'ftw-tab' },
         h('div', { className: 'ftw-toolbar' },
           h('span', { className: 'ftw-title' }, '自选'),
@@ -1062,9 +1102,11 @@ window.__ModuleLoader__.load({
               role: 'combobox',
               'aria-expanded': searchResults.length > 0 || searchBusy,
               'aria-controls': 'ftw-search-results',
-              placeholder: manualOpen ? '代码（手动添加）或名称搜索' : '代码或名称搜索（至少两个字）',
+              placeholder: '代码、名称或拼音（至少两个字）',
               value: symbol,
               onChange: event => setSymbol(event.target.value),
+              onCompositionStart: () => setComposing(true),
+              onCompositionEnd: () => setComposing(false),
             onKeyDown: event => {
               if (event.key === 'ArrowDown' && searchResults.length > 0) {
                 event.preventDefault()
@@ -1082,22 +1124,11 @@ window.__ModuleLoader__.load({
               }
               },
             }),
-            symbol === '' ? null : h('button', { type: 'button', className: 'ftw-search-clear', onMouseDown: event => event.preventDefault(), onClick: () => { clearSearch(); searchInputRef.current?.focus() }, 'aria-label': '清除搜索' }, '×')),
-          h('button', {
-            type: 'button',
-            className: `ftw-btn${manualOpen ? ' is-active' : ''}`,
-            title: '手动输入代码和名称',
-            'aria-expanded': manualOpen,
-            onClick: () => setManualOpen(value => !value),
-          }, '手动')),
-        manualOpen ? h('div', { className: 'ftw-addrow ftw-manualrow' },
-          h('input', { className: 'ftw-input', placeholder: '名称（可选）', value: name, onChange: event => setName(event.target.value) }),
-          h('button', { type: 'button', className: 'ftw-btn', disabled: busy || symbol.trim() === '', onClick: () => { void add() } }, '添加'),
-          h('button', { type: 'button', className: 'ftw-mini', title: '收起手动添加', 'aria-label': '收起手动添加', onClick: () => setManualOpen(false) }, '×')) : null,
+            symbol === '' ? null : h('button', { type: 'button', className: 'ftw-search-clear', onMouseDown: event => event.preventDefault(), onClick: () => { clearSearch(); searchInputRef.current?.focus() }, 'aria-label': '清除搜索' }, '×'))),
         searchBusy || searchError !== '' || searchResults.length > 0 || noSearchResults ? h('div', { className: 'ftw-search-panel', id: 'ftw-search-results' },
           searchBusy ? h('div', { className: 'ftw-settings-note', role: 'status' }, h('span', { className: 'ftw-search-spinner', 'aria-hidden': 'true' }), ' 搜索中…') : null,
           searchError === '' ? null : h('div', { className: 'ftw-settings-note', title: searchErrorDetail }, searchError),
-          noSearchResults ? h('div', { className: 'ftw-settings-note' }, '没有匹配结果，可尝试代码、名称或拼音，或使用手动添加') : null,
+          noSearchResults ? h('div', { className: 'ftw-settings-note' }, '没有找到匹配标的') : null,
           searchResults.map((result, index) => {
             const added = items.some(item => item.symbol.toUpperCase() === result.symbol.toUpperCase())
             return h('div', {
@@ -1121,20 +1152,31 @@ window.__ModuleLoader__.load({
         error === '' ? null : h('div', { className: 'ftw-error' }, error),
         h('div', { className: 'ftw-list' },
           items.length > 0 ? h('div', { className: 'ftw-list-head' },
-            h('select', {
-              className: 'ftw-select ftw-sort-select',
-              value: state.sort,
-              'aria-label': '排序方式',
-              title: '排序方式',
-              onChange: event => {
-                const next = cloneState()
-                next.sort = event.target.value
-                void saveState(next)
-              },
-            },
-              h('option', { value: 'manual' }, '手动排序'),
-              h('option', { value: 'change_desc' }, '涨幅降序'),
-              h('option', { value: 'change_asc' }, '涨幅升序'))) : null,
+            h('div', { className: 'ftw-sort-group', role: 'group', 'aria-label': '排序方式' },
+              h('button', {
+                type: 'button',
+                className: `ftw-mini ftw-sort-btn${viewSort === 'manual' ? ' is-on' : ''}`,
+                title: viewSort === 'manual' ? '手动排序（拖拽调整顺序）' : '切换为手动排序',
+                'aria-label': '手动排序',
+                'aria-pressed': viewSort === 'manual',
+                onClick: () => { void applySort('manual') },
+              }, h(SortGripIcon)),
+              h('button', {
+                type: 'button',
+                className: `ftw-mini ftw-sort-btn${nameSort !== '' ? ' is-on' : ''}`,
+                title: viewSort === 'name_asc' ? '名称升序（点击切换降序）' : viewSort === 'name_desc' ? '名称降序（点击切换升序）' : '按名称升序',
+                'aria-label': viewSort === 'name_desc' ? '按名称降序，点击切换升序' : '按名称升序',
+                'aria-pressed': nameSort !== '',
+                onClick: () => { void applySort(viewSort === 'name_asc' ? 'name_desc' : 'name_asc') },
+              }, h(SortNameIcon, { descending: viewSort === 'name_desc' })),
+              h('button', {
+                type: 'button',
+                className: `ftw-mini ftw-sort-btn${viewSort === 'change_desc' || viewSort === 'change_asc' ? ' is-on' : ''}`,
+                title: viewSort === 'change_desc' ? '涨幅降序（点击切换升序）' : viewSort === 'change_asc' ? '涨幅升序（点击切换降序）' : '按涨幅降序',
+                'aria-label': viewSort === 'change_asc' ? '按涨幅升序，点击切换降序' : '按涨幅降序',
+                'aria-pressed': viewSort === 'change_desc' || viewSort === 'change_asc',
+                onClick: () => { void applySort(viewSort === 'change_desc' ? 'change_asc' : 'change_desc') },
+              }, h(SortChangeIcon, { ascending: viewSort === 'change_asc' })))) : null,
           items.length === 0
             ? h('div', { className: 'ftw-empty' },
               h('div', null, '该分组还没有标的'),
@@ -1400,6 +1442,8 @@ window.__ModuleLoader__.load({
 
     function WatchlistGlyph({ size, active = false, className }) {
       const edge = Number(size) > 0 ? Number(size) : 16
+      const upColor = 'var(--dsw-alias-state-error-primary, #e11d48)'
+      const downColor = 'var(--dsw-alias-state-success-primary, #16a34a)'
       return h('svg', {
         width: edge,
         height: edge,
@@ -1413,11 +1457,11 @@ window.__ModuleLoader__.load({
         strokeLinejoin: 'round',
       },
         h('path', { d: 'M6.4 3.5H17.6C18.72 3.5 19.4 4.18 19.4 5.3V20.1C19.4 20.88 18.55 21.3 17.98 20.86L12 17.55L6.02 20.86C5.45 21.3 4.6 20.88 4.6 20.1V5.3C4.6 4.18 5.28 3.5 6.4 3.5Z' }),
-        h('g', { fill: 'currentColor', stroke: 'none' },
-          h('path', { d: 'M9.35 7.9V14.3', stroke: 'currentColor', strokeWidth: 1.2, strokeLinecap: 'round' }),
-          h('rect', { x: 8.05, y: 9.25, width: 2.6, height: 2.85, rx: 0.45, fill: 'none', stroke: 'currentColor', strokeWidth: 1.15 }),
-          h('path', { d: 'M14.65 6.7V15.0', stroke: 'currentColor', strokeWidth: 1.2, strokeLinecap: 'round' }),
-          h('rect', { x: 13.35, y: 8.15, width: 2.6, height: 4.8, rx: 0.45 })))
+        h('g', { stroke: 'none' },
+          h('path', { d: 'M9.35 9.75V14.55', stroke: downColor, strokeWidth: 1.2, strokeLinecap: 'round' }),
+          h('rect', { x: 8.05, y: 10.25, width: 2.6, height: 2.75, rx: 0.45, fill: downColor }),
+          h('path', { d: 'M14.65 6.05V14.55', stroke: upColor, strokeWidth: 1.2, strokeLinecap: 'round' }),
+          h('rect', { x: 13.35, y: 7.55, width: 2.6, height: 5.65, rx: 0.45, fill: upColor })))
     }
 
     function apply(ctx) {

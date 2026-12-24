@@ -112,8 +112,11 @@ test('preferences keep per-group bar selections and supported intervals', async 
     assert.equal(prefs.bottomBar.enabled, false)
     assert.equal(prefs.bottomBar.refreshSec, 60)
     assert.deepEqual(prefs.bottomBar.groups, { core: ['600519.XSHG'] })
-    const saved = await store.savePreferences(prefs)
+    assert.equal(prefs.viewSort, '')
+    assert.equal(normalizePreferences({ ...prefs, viewSort: 'name_desc' }).viewSort, 'name_desc')
+    assert.equal(normalizePreferences({ ...prefs, viewSort: 'change_desc' }).viewSort, '')
+    const saved = await store.savePreferences({ ...prefs, viewSort: 'name_desc' })
     assert.equal(saved.ok, true)
-    assert.deepEqual((await store.readPreferences()).preferences, prefs)
+    assert.deepEqual((await store.readPreferences()).preferences, { ...prefs, viewSort: 'name_desc' })
   } finally { await cleanup() }
 })

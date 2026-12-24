@@ -46,6 +46,7 @@ export function defaultWatchlist() {
 export function defaultPreferences() {
   return {
     version: 1,
+    viewSort: '',
     bottomBar: {
       enabled: true,
       refreshSec: 300,
@@ -141,6 +142,7 @@ export function normalizePreferences(raw) {
   const enabled = typeof raw.bottomBar.enabled === 'boolean' ? raw.bottomBar.enabled : base.bottomBar.enabled
   const refreshSec = [0, 60, 300, 900, 3600].includes(raw.bottomBar.refreshSec)
     ? raw.bottomBar.refreshSec : base.bottomBar.refreshSec
+  const viewSort = ['', 'name_asc', 'name_desc'].includes(raw.viewSort) ? raw.viewSort : base.viewSort
   const groups = {}
   if (isRecord(raw.bottomBar.groups)) {
     for (const [groupId, symbols] of Object.entries(raw.bottomBar.groups)) {
@@ -156,7 +158,7 @@ export function normalizePreferences(raw) {
       groups[groupId] = clean
     }
   }
-  return { version: 1, bottomBar: { enabled, refreshSec, groups } }
+  return { version: 1, viewSort, bottomBar: { enabled, refreshSec, groups } }
 }
 
 async function readJsonFile(path) {
