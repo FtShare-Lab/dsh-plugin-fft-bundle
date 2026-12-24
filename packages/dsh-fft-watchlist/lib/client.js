@@ -66,8 +66,7 @@ window.__ModuleLoader__.load({
 .ftw-row.is-draggable { cursor: grab; user-select: none; }
 .ftw-row.is-draggable:active { cursor: grabbing; }
 .ftw-row-main { flex: 1 1 auto; min-width: 0; }
-.ftw-row-quote { display: flex; flex-direction: row; align-items: baseline; justify-content: flex-end; gap: 6px; flex: 0 0 auto; min-width: 116px; }
-.ftw-row-price { min-width: 58px; text-align: right; font-size: 12px; font-weight: 650; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ftw-row-quote { display: flex; flex-direction: row; align-items: baseline; justify-content: flex-end; flex: 0 0 auto; min-width: 48px; }
 .ftw-row-quote .ftw-change { margin-left: 0; min-width: 48px; text-align: right; }
 .ftw-spark-slot { position: relative; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: flex-end; gap: 3px; height: 30px; color: var(--dsw-alias-label-tertiary, #9ca3af); }
 .ftw-spark-slot.is-up { color: var(--dsw-alias-state-error-primary, #e11d48); }
@@ -426,11 +425,6 @@ window.__ModuleLoader__.load({
       notify()
       void loadState()
       void refreshQuotes(true)
-    }
-
-    function formatPrice(price) {
-      if (typeof price !== 'number' || !Number.isFinite(price)) return '—'
-      return price.toLocaleString('zh-CN', { maximumFractionDigits: 3 })
     }
 
     function quoteStatusText(quote, error) {
@@ -1595,7 +1589,6 @@ window.__ModuleLoader__.load({
                     role: 'img',
                   }, h(MiniSparkline, { key: `${sparkline.kind}-${sparklineReplaySeq}`, line: sparkline }), sparkline.kind === 'daily' ? h('span', { className: 'ftw-spark-tag' }, '日线') : null),
                   h('div', { className: 'ftw-row-quote' },
-                    h('div', { className: 'ftw-row-price' }, h(RollingNumber, { value: quote?.price, format: formatPrice })),
                     h('div', {
                       className: `ftw-change ${changeTone(quote?.changePct)}`,
                       title: quote?.daily ? `日线 ${formatQuoteTime(quote.asOf)}` : quote?.asOf ? `行情时间 ${formatQuoteTime(quote.asOf)}` : quotesErrorDetail || quotesError,
