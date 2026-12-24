@@ -124,6 +124,37 @@ export function lockedVersion(name, lockText) {
 }
 
 /**
+ * Locate a workspace package carried by the tree being packed.
+ *
+ * A newly added workspace package can be linked into the development tree
+ * (`link:packages/...`) before it is published, so its range has no registry
+ * resolution in the lockfile. Its built payload is already in this tree.
+ * @param {string} name - package name.
+ * @param {string} [treeRoot] - extracted tree to search; defaults to the repository root.
+ * @returns {{ manifest: object, source: string } | undefined} its manifest and directory.
+ */
+export function localWorkspacePackage(name, treeRoot = repoRoot) {
+  const packages = join(treeRoot, 'packages')
+  let entries
+  try {
+    entries = readdirSync(packages, { withFileTypes: true })
+  } catch {
+    return undefined
+  }
+  for (const entry of entries.sort((left, right) => left.name.localeCompare(right.name))) {
+    if (!entry.isDirectory()) continue
+    const source = join(packages, entry.name)
+    try {
+      const manifest = JSON.parse(readFileSync(join(source, 'package.json'), 'utf8'))
+      if (manifest.name === name) return { manifest, source }
+    } catch {
+      // Not a package directory; keep looking.
+    }
+  }
+  return undefined
+}
+
+/**
  * Resolve one dependency spec to the concrete published version: an exact pin
  * is itself, a lower bound goes through the lockfile.
  * @param {string} name - package name.
@@ -682,13 +713,24 @@ export function packTarball(options = {}) {
       const manifest = JSON.parse(readFileSync(join(staged, 'package.json'), 'utf8'))
       bundled.push({ name, manifest, source: staged })
     } else {
-      const source = externalSource(name, spec, {
-        klineDir: options.klineDir,
-        pluginDirs: options.pluginDirs,
-        cache: join(repoRoot, 'tmp', 'standalone', '.cache'),
-      })
-      const manifest = JSON.parse(readFileSync(join(source, 'package.json'), 'utf8'))
-      bundled.push({ name, manifest, source })
+      // A linked workspace package is not a registry range yet: the lockfile
+      // records `link:packages/...`, which `npm pack` cannot fetch. Take that
+      // package from the packed tree instead. Published workspace packages keep
+      // their locked registry source so the tarball carries the released build.
+      const locked = LOWER_BOUND.test(spec) ? lockedVersion(name) : undefined
+      const local = locked !== undefined && !/^\d/u.test(locked) ? localWorkspacePackage(name, extractionRoot) : undefined
+      if (local !== undefined) {
+        console.log(`pack-tarball: ${name} from the packed workspace (${local.source})`)
+        bundled.push({ name, manifest: local.manifest, source: local.source })
+      } else {
+        const source = externalSource(name, spec, {
+          klineDir: options.klineDir,
+          pluginDirs: options.pluginDirs,
+          cache: join(repoRoot, 'tmp', 'standalone', '.cache'),
+        })
+        const manifest = JSON.parse(readFileSync(join(source, 'package.json'), 'utf8'))
+        bundled.push({ name, manifest, source })
+      }
     }
   }
   // The intranet rows travel as a second patch file of this same bundle, so the

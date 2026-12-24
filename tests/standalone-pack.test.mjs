@@ -11,7 +11,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  httpsUrl, patternToRegExp, pickRange, registryVersionOf, rewriteManifest, satisfiesRange, assertBundledRanges, lockedVersion,
+  httpsUrl, patternToRegExp, pickRange, registryVersionOf, rewriteManifest, satisfiesRange, assertBundledRanges, lockedVersion, localWorkspacePackage,
 } from '../scripts/pack-tarball.mjs'
 
 const EDGE = 'git+ssh://git@github.com/FTShare-Lab/dsh-plugin-fft-bundle.git#path:packages/'
@@ -64,6 +64,24 @@ describe('registry lower bounds resolved through the lockfile', () => {
 
   it('returns undefined when a dependency is absent', () => {
     assert.equal(lockedVersion('@ftshare-lab/dsh-kline', lock), undefined)
+  })
+
+  it('recognises a linked workspace package as not yet resolved from the registry', () => {
+    const linked = lock.replace('0.8.3(@deepseek-ai/cordis@4.0.4)', 'link:packages/dsh-fft-watchlist')
+    assert.equal(lockedVersion('@dsh-ft/dsh-fft-settings', linked), 'link:packages/dsh-fft-watchlist')
+  })
+})
+
+describe('workspace packages in the packed tree', () => {
+  it('finds a linked package by its manifest name', () => {
+    const found = localWorkspacePackage('@dsh-ft/dsh-fft-watchlist', new URL('..', import.meta.url).pathname)
+    assert.equal(found?.manifest.name, '@dsh-ft/dsh-fft-watchlist')
+    assert.match(found?.source ?? '', /packages\/dsh-fft-watchlist$/u)
+    assert.ok(found?.manifest.files.includes('lib'))
+  })
+
+  it('does not guess a directory from the package name', () => {
+    assert.equal(localWorkspacePackage('@dsh-ft/dsh-fft-not-there', new URL('..', import.meta.url).pathname), undefined)
   })
 })
 
