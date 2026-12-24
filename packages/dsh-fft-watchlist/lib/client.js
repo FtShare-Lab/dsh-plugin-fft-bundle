@@ -206,6 +206,7 @@ window.__ModuleLoader__.load({
     let quotesError = ''
     let quotesErrorDetail = ''
     let sparklines = {}
+    let sparklineReplaySeq = 0
     const sparklineRequested = new Set()
     const sparklineInFlight = new Set()
     let quoteInFlight = null
@@ -241,7 +242,7 @@ window.__ModuleLoader__.load({
         listeners.add(listener)
         return () => { listeners.delete(listener) }
       }, [])
-      return { watchlist, loadError, prefs, prefsError, quotes, quotesFetchedAt, quotesError, quotesErrorDetail, sparklines, quoteRefreshing, searchFocusSeq, uiMessage }
+      return { watchlist, loadError, prefs, prefsError, quotes, quotesFetchedAt, quotesError, quotesErrorDetail, sparklines, sparklineReplaySeq, quoteRefreshing, searchFocusSeq, uiMessage }
     }
 
     function showMessage(message) {
@@ -417,6 +418,14 @@ window.__ModuleLoader__.load({
         for (const symbol of candidates) sparklineInFlight.delete(symbol)
         notify()
       }
+    }
+
+    function manualRefresh() {
+      // Replay the already-cached curve as click feedback; never fetch again for the animation.
+      sparklineReplaySeq += 1
+      notify()
+      void loadState()
+      void refreshQuotes(true)
     }
 
     function formatPrice(price) {
@@ -873,7 +882,7 @@ window.__ModuleLoader__.load({
             className: `ftw-bar-refresh${quoteRefreshing ? ' is-spinning' : ''}`,
             title: '刷新行情',
             'aria-label': '刷新行情',
-            onClick: event => { event.stopPropagation(); void loadState(); void refreshQuotes(true) },
+            onClick: event => { event.stopPropagation(); manualRefresh() },
           }, h(RefreshIcon)),
           h('span', { className: 'ftw-bar-sep', 'aria-hidden': 'true' }),
           h('span', { className: error === '' ? 'ftw-bar-time' : 'ftw-error' }, error === '' ? '加载中…' : error),
@@ -909,7 +918,7 @@ window.__ModuleLoader__.load({
           className: `ftw-bar-refresh${quoteRefreshing ? ' is-spinning' : ''}`,
           title: `刷新行情（上次成功刷新 ${formatQuoteTime(quotesFetchedAt)}）`,
           'aria-label': '刷新行情',
-          onClick: event => { event.stopPropagation(); void loadState(); void refreshQuotes(true) },
+          onClick: event => { event.stopPropagation(); manualRefresh() },
         }, h(RefreshIcon)),
         h('span', { className: 'ftw-bar-sep', 'aria-hidden': 'true' }),
         barEmpty
@@ -934,7 +943,7 @@ window.__ModuleLoader__.load({
     function WatchlistTab({ useTabInfo } = {}) {
       const tabInfo = typeof useTabInfo === 'function' ? useTabInfo() : undefined
       const tabVisible = tabInfo?.tab?.visible !== false
-      const { watchlist: state, loadError: error, prefs: currentPrefs, quotes, quotesFetchedAt, quotesError, quotesErrorDetail, sparklines, quoteRefreshing, searchFocusSeq, uiMessage } = useStore()
+      const { watchlist: state, loadError: error, prefs: currentPrefs, quotes, quotesFetchedAt, quotesError, quotesErrorDetail, sparklines, sparklineReplaySeq, quoteRefreshing, searchFocusSeq, uiMessage } = useStore()
       const [symbol, setSymbol] = useState('')
       const [busy, setBusy] = useState(false)
       const [groupDialog, setGroupDialog] = useState(null)
@@ -1384,7 +1393,7 @@ window.__ModuleLoader__.load({
               className: `ftw-mini ftw-refresh-btn${quoteRefreshing ? ' is-spinning' : ''}`,
               title: `刷新行情（上次成功刷新 ${formatQuoteTime(quotesFetchedAt)}）`,
               'aria-label': '刷新行情',
-              onClick: () => { void loadState(); void refreshQuotes(true) },
+              onClick: () => manualRefresh(),
             }, h(RefreshIcon)),
             h('button', {
               ref: groupMenuButtonRef,
@@ -1584,7 +1593,7 @@ window.__ModuleLoader__.load({
                     title: sparkTitle,
                     'aria-label': sparkTitle,
                     role: 'img',
-                  }, h(MiniSparkline, { line: sparkline }), sparkline.kind === 'daily' ? h('span', { className: 'ftw-spark-tag' }, '日线') : null),
+                  }, h(MiniSparkline, { key: `${sparkline.kind}-${sparklineReplaySeq}`, line: sparkline }), sparkline.kind === 'daily' ? h('span', { className: 'ftw-spark-tag' }, '日线') : null),
                   h('div', { className: 'ftw-row-quote' },
                     h('div', { className: 'ftw-row-price' }, h(RollingNumber, { value: quote?.price, format: formatPrice })),
                     h('div', {
