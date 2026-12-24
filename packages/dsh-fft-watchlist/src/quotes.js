@@ -88,7 +88,14 @@ function flatten(rows) {
 export function parseQuoteRow(row, symbol) {
   const close = pickNumber(row, ['close', 'last', 'latest', 'price'])
   if (close === undefined) return undefined
-  let changePct = pickNumber(row, ['change_rate', 'change_pct', 'pct_chg', '涨跌幅'])
+  // `ft_v1_daec_stocks` returns change_rate as a ratio (e.g. -0.0059 = -0.59%).
+  let changePct
+  const rate = pickNumber(row, ['change_rate'])
+  if (rate !== undefined) {
+    changePct = rate * 100
+  } else {
+    changePct = pickNumber(row, ['change_pct', 'pct_chg', '涨跌幅'])
+  }
   if (changePct === undefined) {
     const previous = pickNumber(row, ['prev_close', 'pre_close', 'preclose', '昨收'])
     if (previous !== undefined && previous !== 0) changePct = ((close - previous) / previous) * 100

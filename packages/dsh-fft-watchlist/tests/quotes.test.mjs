@@ -21,7 +21,7 @@ test('one filtered FTShare call feeds every visible A-share quote', async () => 
           ok: true,
           state: 'available',
           rows: [
-            { symbol_id: '600519', name: '贵州茅台', close: 1500.5, change_rate: 1.25, ts_millis: 1_700_000_000_000 },
+            { symbol_id: '600519', name: '贵州茅台', close: 1500.5, change_rate: 0.0125, ts_millis: 1_700_000_000_000 },
             { symbol_id: '000001', name: '平安银行', close: 10.2, prev_close: 10, ts_millis: 1_700_000_000_000 },
           ],
         }
