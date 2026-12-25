@@ -10,6 +10,7 @@
  */
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import {
   httpsUrl, patternToRegExp, pickRange, registryVersionOf, rewriteManifest, satisfiesRange, assertBundledRanges, lockedVersion, localWorkspacePackage, linkedWorkspaceSource,
 } from '../scripts/pack-tarball.mjs'
@@ -74,6 +75,9 @@ describe('registry lower bounds resolved through the lockfile', () => {
 
 describe('workspace packages in the packed tree', () => {
   const treeRoot = new URL('..', import.meta.url).pathname
+  const watchlistVersion = JSON.parse(
+    readFileSync(new URL('../packages/dsh-fft-watchlist/package.json', import.meta.url), 'utf8'),
+  ).version
 
   it('finds a linked package by its manifest name', () => {
     const found = localWorkspacePackage('@dsh-ft/dsh-fft-watchlist', treeRoot)
@@ -87,8 +91,8 @@ describe('workspace packages in the packed tree', () => {
   })
 
   it('takes a linked workspace package from the packed tree before its first registry release', () => {
-    const found = linkedWorkspaceSource('@dsh-ft/dsh-fft-watchlist', '>=0.1.0', 'link:packages/dsh-fft-watchlist', treeRoot)
-    assert.equal(found?.manifest.version, '0.1.0')
+    const found = linkedWorkspaceSource('@dsh-ft/dsh-fft-watchlist', `>=${watchlistVersion}`, 'link:packages/dsh-fft-watchlist', treeRoot)
+    assert.equal(found?.manifest.version, watchlistVersion)
     assert.match(found?.source ?? '', /packages\/dsh-fft-watchlist$/u)
   })
 
