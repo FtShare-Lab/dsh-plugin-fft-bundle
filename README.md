@@ -3,15 +3,15 @@
 [![npm](https://img.shields.io/npm/v/@dsh-ft/finance-all-in-one)](https://www.npmjs.com/package/@dsh-ft/finance-all-in-one)
 [![license](https://img.shields.io/npm/l/@dsh-ft/finance-all-in-one)](LICENSE)
 
-一次安装，把 DeepSeek Harness 组装成一座金融工作台：170+ 免费数据接口、K 线图表、出图技能、A 股 / 商品期货模拟盘。
+一次安装，把 DeepSeek Harness 组装成一座金融工作台：170+ 免费数据接口、K 线图表、自选行情、出图技能、A 股 / 商品期货模拟盘。
 
 一次对话，按自然语言画出四类图：走势、热力图、瀑布图与产业链。
 
 ![一次对话生成四类图：走势、热力图、瀑布图、产业链](https://raw.githubusercontent.com/FTShare-Lab/dsh-plugin-fft-bundle/dev/assets/screenshots/plot-1x4.jpg)
 
-金融模式会话：让它把取数结果画成图，图直接出现在回答里；右侧是常驻的 K 线助手，行情、板块与龙虎榜都在里面。
+金融模式会话：在对话里完成涨停复盘与取数分析，结果直接画成图；右侧是常驻的自选面板，可切换分组、查看走势与个股详情，底部行情条随时显示关注标的。
 
-![金融模式会话：取数、出图与 K 线助手](https://raw.githubusercontent.com/FTShare-Lab/dsh-plugin-fft-bundle/dev/assets/screenshots/chat.jpg)
+![金融模式会话：涨停复盘图表、右侧自选面板与底部行情条](https://raw.githubusercontent.com/FTShare-Lab/dsh-plugin-fft-bundle/dev/assets/screenshots/chat.jpg)
 
 模拟交易：A 股与商品期货的本地账本，下单、撤单、持仓与复盘都在一处，成交前随时可以撤。
 
@@ -32,6 +32,7 @@
 | `@dsh-ft/dsh-fft-ftshare` | FtShare 数据面工具：行情、板块、资金流、财务等 |
 | `superkline` | K 线图表与侧栏，随依赖安装 |
 | `@dsh-ft/dsh-fft-plot` | 出图技能：把取数结果渲染成内联 SVG |
+| `@dsh-ft/dsh-fft-watchlist` | 自选：分组管理、自选行情与走势、右侧自选面板和 AI 研究入口 |
 | `@dsh-ft/dsh-fft-paper-trading` | 模拟盘：本地账本、下单、持仓与复盘 |
 
 ## 安装
@@ -77,6 +78,7 @@ dsh plugin add @dsh-ft/finance-all-in-one
 ## 能力范围
 
 - **模拟盘**：A 股与商品期货（日盘），本地账本，支持批量建仓、挂单撤单、复盘与风控。
+- **自选**：分组管理、自选行情与走势、个股详情，可让 Agent 查询和维护自选标的。
 - **K 线**：多市场行情、技术指标与支撑压力位，在侧栏打开。
 - **出图**：把取数结果渲染成内联 SVG，图随回答一起显示。
 - **数据**：行情、板块、资金流、财务报表等经 FtShare 数据面提供。
