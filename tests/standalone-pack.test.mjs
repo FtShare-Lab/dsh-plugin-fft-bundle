@@ -11,7 +11,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  httpsUrl, patternToRegExp, pickRange, registryVersionOf, rewriteManifest, satisfiesRange, assertBundledRanges, lockedVersion, localWorkspacePackage,
+  httpsUrl, patternToRegExp, pickRange, registryVersionOf, rewriteManifest, satisfiesRange, assertBundledRanges, lockedVersion, localWorkspacePackage, linkedWorkspaceSource,
 } from '../scripts/pack-tarball.mjs'
 
 const EDGE = 'git+ssh://git@github.com/FTShare-Lab/dsh-plugin-fft-bundle.git#path:packages/'
@@ -73,15 +73,36 @@ describe('registry lower bounds resolved through the lockfile', () => {
 })
 
 describe('workspace packages in the packed tree', () => {
+  const treeRoot = new URL('..', import.meta.url).pathname
+
   it('finds a linked package by its manifest name', () => {
-    const found = localWorkspacePackage('@dsh-ft/dsh-fft-watchlist', new URL('..', import.meta.url).pathname)
+    const found = localWorkspacePackage('@dsh-ft/dsh-fft-watchlist', treeRoot)
     assert.equal(found?.manifest.name, '@dsh-ft/dsh-fft-watchlist')
     assert.match(found?.source ?? '', /packages\/dsh-fft-watchlist$/u)
     assert.ok(found?.manifest.files.includes('lib'))
   })
 
   it('does not guess a directory from the package name', () => {
-    assert.equal(localWorkspacePackage('@dsh-ft/dsh-fft-not-there', new URL('..', import.meta.url).pathname), undefined)
+    assert.equal(localWorkspacePackage('@dsh-ft/dsh-fft-not-there', treeRoot), undefined)
+  })
+
+  it('takes a linked workspace package from the packed tree before its first registry release', () => {
+    const found = linkedWorkspaceSource('@dsh-ft/dsh-fft-watchlist', '>=0.1.0', 'link:packages/dsh-fft-watchlist', treeRoot)
+    assert.equal(found?.manifest.version, '0.1.0')
+    assert.match(found?.source ?? '', /packages\/dsh-fft-watchlist$/u)
+  })
+
+  it('keeps released workspace packages on their locked registry build', () => {
+    assert.equal(linkedWorkspaceSource('@dsh-ft/dsh-fft-watchlist', '>=0.1.0', '0.1.0', treeRoot), undefined)
+  })
+
+  it('does not fall back without an explicit linked resolution or for a non-range edge', () => {
+    assert.equal(linkedWorkspaceSource('@dsh-ft/dsh-fft-watchlist', '>=0.1.0', undefined, treeRoot), undefined)
+    assert.equal(linkedWorkspaceSource('@dsh-ft/dsh-fft-watchlist', '0.1.0', 'link:packages/dsh-fft-watchlist', treeRoot), undefined)
+  })
+
+  it('fails closed when a linked dependency is missing from the packed tree', () => {
+    assert.equal(linkedWorkspaceSource('@dsh-ft/dsh-fft-not-there', '>=0.1.0', 'link:packages/dsh-fft-not-there', treeRoot), undefined)
   })
 })
 

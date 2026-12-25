@@ -155,6 +155,25 @@ export function localWorkspacePackage(name, treeRoot = repoRoot) {
 }
 
 /**
+ * Decide whether a dependency must be taken from the packed workspace tree
+ * instead of the registry.
+ *
+ * Only a lower-bound dependency whose lockfile resolution is a `link:` (not a
+ * published version) qualifies. This keeps released workspace packages on
+ * their locked registry tarballs while making a newly linked package packable.
+ * @param {string} name - dependency name.
+ * @param {string} spec - declared dependency spec.
+ * @param {string|undefined} locked - lockfile resolution for the dependency.
+ * @param {string} [treeRoot] - extracted tree to search; defaults to the repository root.
+ * @returns {{ manifest: object, source: string } | undefined} the local package, if the linked fallback applies.
+ */
+export function linkedWorkspaceSource(name, spec, locked, treeRoot = repoRoot) {
+  if (!LOWER_BOUND.test(spec)) return undefined
+  if (locked === undefined || /^\d/u.test(locked)) return undefined
+  return localWorkspacePackage(name, treeRoot)
+}
+
+/**
  * Resolve one dependency spec to the concrete published version: an exact pin
  * is itself, a lower bound goes through the lockfile.
  * @param {string} name - package name.
@@ -718,7 +737,7 @@ export function packTarball(options = {}) {
       // package from the packed tree instead. Published workspace packages keep
       // their locked registry source so the tarball carries the released build.
       const locked = LOWER_BOUND.test(spec) ? lockedVersion(name) : undefined
-      const local = locked !== undefined && !/^\d/u.test(locked) ? localWorkspacePackage(name, extractionRoot) : undefined
+      const local = linkedWorkspaceSource(name, spec, locked, extractionRoot)
       if (local !== undefined) {
         console.log(`pack-tarball: ${name} from the packed workspace (${local.source})`)
         bundled.push({ name, manifest: local.manifest, source: local.source })
