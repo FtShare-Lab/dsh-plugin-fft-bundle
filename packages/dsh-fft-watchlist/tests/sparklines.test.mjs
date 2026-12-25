@@ -40,6 +40,7 @@ test('every tier uses v1 daily candlesticks and never calls v4 intraday', async 
     ['000001.SZ', 'daily', '日线', 4],
   ])
   assert.ok(result.sparklines.every(line => line.source === 'ft_v1_stock_candlesticks' && line.changePct > 0))
+  assert.deepEqual(result.sparklines.map(line => line.dates), [['2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13'], ['2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13']])
 })
 
 test('anonymous visitors load three new dailies per request and lazy-load deferred symbols', async () => {

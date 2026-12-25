@@ -1,6 +1,6 @@
 /**
- * Agent tools for the FT watchlist. Mounted from the finance preset so they are
- * scoped to that agent plane; the storage itself is the global host service.
+ * Agent tools for the FT watchlist. Mounted as a global row so every session
+ * preset shares the same user-level watchlist and tool surface.
  */
 import { defineTool } from '@deepseek-ai/dsh-tools'
 

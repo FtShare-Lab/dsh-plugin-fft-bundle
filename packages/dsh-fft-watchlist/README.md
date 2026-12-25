@@ -2,6 +2,8 @@
 
 用户自选插件：持久化分组与标的，提供右侧栏自选工作台、底部常驻条和版本化的宿主服务。
 
+`watchlist_*` Agent 工具作为全局能力挂载，在标准模式、金融模式及自定义会话预设中均可使用；K 线自带的 `get_watchlist` / `save_watchlist` 同层屏蔽，统一读写本插件的用户自选。
+
 开发中。设计见仓库 `docs/specs/watchlist/design.md`。
 
 ## 依赖说明

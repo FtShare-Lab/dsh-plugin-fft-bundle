@@ -52,6 +52,10 @@ function closeOf(row) {
   return pickNumber(row, ['close', 'price', 'last', 'latest', 'close_price', '收盘'])
 }
 
+function volumeOf(row) {
+  return pickNumber(row, ['volume', 'vol', '成交量'])
+}
+
 function dateOf(row) {
   const text = pickString(row, ['date', 'trade_date', 'datetime', 'time', 'day'])
   if (text !== undefined) {
@@ -133,7 +137,7 @@ export function createSparklineService({
           const date = dateOf(row)
           const close = closeOf(row)
           if (date === undefined || close === undefined || close <= 0) continue
-          bars.push({ date, close })
+          bars.push({ date, close, volume: volumeOf(row) })
         }
         bars.sort((left, right) => left.date.localeCompare(right.date))
         const pointList = bars.slice(-dailyLimit)
@@ -145,6 +149,9 @@ export function createSparklineService({
             kind: 'daily',
             label: '日线',
             points: pointList.map(point => point.close),
+            dates: pointList.map(point => point.date),
+            // Same cached daily bars feed the 20-day volume columns; no extra FTsHare call.
+            ...(pointList.some(point => point.volume !== undefined) ? { volumes: pointList.map(point => point.volume ?? 0) } : {}),
             asOf: pointList[pointList.length - 1].date,
             ...(first > 0 ? { changePct: roundPct(((last - first) / first) * 100) } : {}),
             source: DAILY_SOURCE,

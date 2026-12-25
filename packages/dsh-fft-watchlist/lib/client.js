@@ -32,7 +32,7 @@ window.__ModuleLoader__.load({
     const FINANCE_PRESET_ID = 'ft-finance'
 
     const CSS = `
-.ftw-tab, .ftw-settings, .ftw-bar { --ftw-accent-text: color-mix(in srgb, var(--dsw-alias-brand-primary, #4f7cff) 72%, var(--dsw-alias-label-primary, #1f2329)); --ftw-accent-hover: color-mix(in srgb, var(--dsw-alias-brand-primary, #4f7cff) 48%, var(--dsw-alias-label-primary, #1f2329)); --ftw-ai-purple: #8b5cf6; }
+.ftw-tab, .ftw-settings, .ftw-bar { --ftw-accent-text: color-mix(in srgb, var(--dsw-alias-brand-primary, #4f7cff) 72%, var(--dsw-alias-label-primary, #1f2329)); --ftw-accent-hover: color-mix(in srgb, var(--dsw-alias-brand-primary, #4f7cff) 48%, var(--dsw-alias-label-primary, #1f2329)); --ftw-ai-purple: #8b5cf6; --ftw-up: color-mix(in srgb, var(--dsw-alias-state-error-primary, #e11d48) 64%, var(--dsw-alias-bg-layer-2, #ffffff)); --ftw-down: color-mix(in srgb, var(--dsw-alias-state-success-primary, #16a34a) 64%, var(--dsw-alias-bg-layer-2, #ffffff)); --ftw-flat: color-mix(in srgb, var(--dsw-alias-label-primary, #1f2329) 58%, var(--dsw-alias-bg-layer-2, #ffffff)); }
 .ftw-tab { display: flex; flex-direction: column; height: 100%; min-height: 0; padding: 12px; box-sizing: border-box; color: var(--dsw-alias-label-primary, #1f2329); font-size: 12px; }
 .ftw-toolbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding-bottom: 8px; border-bottom: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,.08)); }
 .ftw-title { font-size: 14px; font-weight: 600; margin-right: auto; }
@@ -69,8 +69,8 @@ window.__ModuleLoader__.load({
 .ftw-row-quote { display: flex; flex-direction: row; align-items: baseline; justify-content: flex-end; flex: 0 0 auto; min-width: 48px; }
 .ftw-row-quote .ftw-change { margin-left: 0; min-width: 48px; text-align: right; }
 .ftw-spark-slot { position: relative; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: flex-end; gap: 3px; height: 30px; color: var(--dsw-alias-label-tertiary, #9ca3af); }
-.ftw-spark-slot.is-up { color: var(--dsw-alias-state-error-primary, #e11d48); }
-.ftw-spark-slot.is-down { color: var(--dsw-alias-state-success-primary, #16a34a); }
+.ftw-spark-slot.is-up { color: var(--ftw-up); }
+.ftw-spark-slot.is-down { color: var(--ftw-down); }
 .ftw-spark-slot svg { display: block; width: 78px; height: 30px; overflow: visible; }
 .ftw-spark-slot.is-daily svg { width: 66px; }
 .ftw-spark-tag { flex: 0 0 auto; color: var(--dsw-alias-label-tertiary, #9ca3af); font-size: 9px; line-height: 1; white-space: nowrap; }
@@ -110,9 +110,9 @@ window.__ModuleLoader__.load({
 .ftw-sparkle { border: 0; background: transparent; color: color-mix(in srgb, var(--ftw-ai-purple) 72%, var(--dsw-alias-label-primary, #1f2329)); cursor: pointer; padding: 0 3px; font-size: 13px; line-height: 1; transition: color .16s ease; }
 .ftw-sparkle:hover { color: color-mix(in srgb, var(--ftw-ai-purple) 55%, var(--dsw-alias-label-primary, #1f2329)); }
 .ftw-change { font-size: 11px; margin-left: 4px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.ftw-change-up { color: var(--dsw-alias-state-error-primary, #e11d48); }
-.ftw-change-down { color: var(--dsw-alias-state-success-primary, #16a34a); }
-.ftw-change-flat { color: var(--dsw-alias-label-tertiary, #9ca3af); }
+.ftw-change-up { color: var(--ftw-up); }
+.ftw-change-down { color: var(--ftw-down); }
+.ftw-change-flat { color: var(--ftw-flat); }
 .ftw-bar-time { flex: 0 0 auto; color: var(--dsw-alias-label-tertiary, #9ca3af); font-size: 11px; }
 .ftw-settings { display: flex; flex-direction: column; gap: 14px; max-width: 760px; padding: 2px 0 8px; color: var(--dsw-alias-label-primary, #1f2329); font-size: 13px; }
 .ftw-settings-hero { display: flex; flex-direction: column; gap: 4px; padding: 2px 2px 0; }
@@ -183,6 +183,119 @@ window.__ModuleLoader__.load({
 @keyframes ftw-spark-dot { to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .ftw-btn, .ftw-row, .ftw-modal-backdrop, .ftw-modal, .ftw-toast, .ftw-search-result, .ftw-search-spinner, .ftw-bar-item, .ftw-bar-refresh.is-spinning svg, .ftw-refresh-btn.is-spinning svg, .ftw-switch-track, .ftw-switch-thumb, .ftw-seg-btn { transition: none; animation: none; } }
 @media (prefers-reduced-motion: reduce) { .ftw-spark-line, .ftw-spark-area, .ftw-spark-dot { animation: none; opacity: 1; stroke-dashoffset: 0; } }
+
+/* ---------- Inline metrics row + C1 inline detail card ---------- */
+.ftw-list { container-type: inline-size; container-name: ftw-list; }
+.ftw-item { display: block; }
+.ftw-row { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 5px 4px; cursor: pointer; outline: none; }
+.ftw-row:focus-visible { outline: 2px solid var(--ftw-accent-text); outline-offset: -2px; }
+.ftw-row-main { flex: 1 1 auto; min-width: 0; }
+.ftw-item.is-open > .ftw-row { background: color-mix(in srgb, var(--ftw-accent-text) 7%, transparent); border-bottom-color: transparent; border-radius: 8px 8px 0 0; }
+.ftw-spark-slot { flex: 0 0 auto; }
+.ftw-spark-slot.is-daily svg { width: 66px; }
+.ftw-inline-metrics { display: flex; align-items: baseline; gap: 8px; flex: 0 0 auto; font-size: 13px; line-height: 1.4; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ftw-inline-metric { display: inline-flex; align-items: baseline; gap: 3px; flex: 0 0 auto; }
+.ftw-inline-metric.is-turnover { width: 124px; }
+.ftw-inline-metric.is-d20 { width: 92px; }
+.ftw-inline-metric.is-d5 { width: 86px; }
+.ftw-inline-metric.is-today { width: 86px; }
+.ftw-inline-metric .ftw-iv { margin-left: auto; text-align: right; }
+.ftw-ik { color: var(--dsw-alias-label-tertiary, #9ca3af); font-weight: 450; }
+.ftw-iv { color: var(--dsw-alias-label-primary, #1f2329); font-weight: 600; }
+.ftw-iv.ftw-change-up { color: var(--ftw-up); }
+.ftw-iv.ftw-change-down { color: var(--ftw-down); }
+.ftw-iv.ftw-change-flat { color: var(--ftw-flat); }
+.ftw-row-actions { gap: 2px; }
+.ftw-row-actions .ftw-mini { padding: 2px 3px; }
+.ftw-bar-toggle { color: var(--dsw-alias-label-tertiary, #9ca3af); opacity: .42; background-color: transparent; transition: opacity .15s ease, color .15s ease; }
+.ftw-bar-toggle:hover, .ftw-bar-toggle:focus-visible { opacity: 1; color: var(--dsw-alias-label-primary, #1f2329); background-color: transparent; outline-offset: 1px; }
+.ftw-bar-toggle.is-on { opacity: 1; color: var(--dsw-alias-label-primary, #1f2329); background-color: transparent; }
+@container ftw-list (max-width: 640px) {
+  .ftw-row { gap: 5px; padding-left: 3px; padding-right: 2px; }
+  .ftw-inline-metrics { font-size: 12px; gap: 6px; }
+  .ftw-inline-metric.is-turnover { display: none; }
+  .ftw-inline-metric.is-d20 { width: 82px; }
+  .ftw-inline-metric.is-d5 { width: 74px; }
+  .ftw-inline-metric.is-today { width: 76px; }
+}
+@container ftw-list (max-width: 390px) {
+  .ftw-inline-metric.is-d20 { display: none; }
+  .ftw-spark-slot.is-daily svg { width: 56px; }
+  .ftw-row-actions { gap: 0; }
+}
+@container ftw-list (max-width: 310px) {
+  .ftw-inline-metric.is-d5 { display: none; }
+  .ftw-spark-slot.is-daily svg { width: 48px; }
+}
+.ftw-detail-panel { padding: 10px 10px 12px; border-bottom: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,.06)); border-radius: 0 0 8px 8px; background: color-mix(in srgb, var(--dsw-alias-label-primary, #1f2329) 2.5%, var(--dsw-alias-bg-layer-2, #fff)); animation: ftw-detail-in .18s ease both; }
+@keyframes ftw-detail-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.ftw-detail-layout { display: grid; grid-template-columns: minmax(0, 280px) minmax(0, 1fr); gap: 14px; align-items: stretch; }
+.ftw-detail-left { min-width: 0; display: flex; flex-direction: column; }
+.ftw-rings { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; align-items: center; }
+.ftw-ring-cell { display: flex; justify-content: center; border-radius: 50%; outline: none; }
+.ftw-ring-wrap { position: relative; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; transition: transform .2s cubic-bezier(.2,.8,.3,1); }
+.ftw-ring-svg { display: block; width: 100%; height: 100%; transform: rotate(-90deg); }
+.ftw-ring-track { fill: none; stroke: var(--dsw-alias-border-l2, rgba(0,0,0,.12)); }
+.ftw-ring-value { fill: none; stroke-linecap: round; stroke-dasharray: var(--ftw-ring-c); stroke-dashoffset: var(--ftw-ring-target); }
+.ftw-ring-center { position: absolute; inset: 0; padding: 0 9px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.ftw-ring-center strong { max-width: 100%; white-space: nowrap; font-size: 19px; font-weight: 650; line-height: 1.15; letter-spacing: -.03em; color: var(--dsw-alias-label-primary, #1f2329); font-variant-numeric: tabular-nums; }
+.ftw-ring-center span { margin-top: 3px; color: var(--dsw-alias-label-tertiary, #9ca3af); font-size: 9.5px; line-height: 1.3; white-space: nowrap; }
+.ftw-ring-cell.is-bid .ftw-ring-center strong { font-size: 15px; letter-spacing: -.04em; }
+.ftw-ring-cell:hover .ftw-ring-wrap { transform: scale(1.05); }
+.ftw-detail-extras { flex: 1 1 auto; margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,.06)); display: flex; flex-direction: column; justify-content: space-evenly; gap: 8px; }
+.ftw-mini-title { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; color: var(--dsw-alias-label-tertiary, #9ca3af); font-size: 10.5px; line-height: 1.4; }
+.ftw-mini-title em { font-style: normal; color: var(--dsw-alias-label-secondary, #6b7280); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ftw-help { cursor: help; border-bottom: 1px dotted color-mix(in srgb, var(--dsw-alias-label-tertiary, #9ca3af) 55%, transparent); outline: none; }
+.ftw-help:focus-visible { outline: 1px solid var(--ftw-accent-text); outline-offset: 1px; }
+.ftw-range-track { position: relative; height: 7px; margin: 8px 6px 0; border-radius: 999px; background: linear-gradient(90deg, color-mix(in srgb, var(--ftw-down) 68%, transparent), color-mix(in srgb, var(--dsw-alias-label-primary, #1f2329) 12%, transparent) 50%, color-mix(in srgb, var(--ftw-up) 68%, transparent)); transition: filter .16s ease; }
+.ftw-range-track::before, .ftw-range-track::after { content: ''; position: absolute; top: 50%; width: 2px; height: 9px; border-radius: 2px; background: var(--dsw-alias-label-tertiary, #9ca3af); transform: translateY(-50%); }
+.ftw-range-track::before { left: -5px; } .ftw-range-track::after { right: -5px; }
+.ftw-range-track i { position: absolute; top: 50%; left: var(--ftw-pos); width: 12px; height: 12px; border-radius: 50%; background: var(--dsw-alias-label-primary, #1f2329); border: 3px solid var(--dsw-alias-bg-layer-2, #fff); box-shadow: 0 0 0 1px var(--dsw-alias-border-l2, rgba(0,0,0,.12)); transform: translate(-50%, -50%); opacity: 1; transition: transform .16s ease; }
+.ftw-range-track:hover { filter: brightness(1.1); }
+.ftw-range-track:hover i { transform: translate(-50%, -50%) scale(1.08); }
+.ftw-range-foot { display: flex; flex-wrap: wrap; gap: 2px 11px; margin-top: 7px; color: var(--dsw-alias-label-tertiary, #9ca3af); font-size: 10px; font-variant-numeric: tabular-nums; }
+.ftw-range-foot b { margin-left: 2px; color: var(--dsw-alias-label-secondary, #6b7280); font-weight: 550; }
+.ftw-vbars { display: flex; align-items: flex-end; gap: 2.5px; height: 30px; margin-top: 7px; }
+.ftw-vbars i { flex: 1 1 0; display: block; height: var(--ftw-h); min-height: 2px; border-radius: 2px 2px 0 0; background: var(--dsw-alias-label-tertiary, #9ca3af); opacity: .78; transform-origin: bottom center; transition: transform .15s ease, opacity .15s ease, filter .15s ease; }
+.ftw-vbars i.is-up { background: var(--ftw-up); }
+.ftw-vbars i.is-down { background: var(--ftw-down); }
+.ftw-vbars i:hover, .ftw-vbars i:focus-visible { transform: scaleY(1.12); opacity: 1; outline: 1px solid var(--ftw-accent-text); outline-offset: 1px; }
+.ftw-item.is-open .ftw-detail-panel .ftw-ring-value { animation: ftw-ring-in .85s cubic-bezier(.22,.72,.24,1) backwards; animation-delay: var(--ftw-ring-delay); }
+@keyframes ftw-ring-in { from { stroke-dashoffset: var(--ftw-ring-c); } to { stroke-dashoffset: var(--ftw-ring-target); } }
+.ftw-item.is-open .ftw-detail-panel .ftw-vbars i { animation: ftw-vbar-grow .55s cubic-bezier(.2,.8,.3,1) backwards; animation-delay: var(--ftw-d); }
+@keyframes ftw-vbar-grow { from { height: 0; opacity: 0; } to { height: var(--ftw-h); opacity: .78; } }
+.ftw-item.is-open .ftw-range-track { animation: ftw-range-in .65s cubic-bezier(.2,.8,.3,1) backwards; transform-origin: left center; }
+.ftw-item.is-open .ftw-range-track i { animation: ftw-marker-in .65s .14s cubic-bezier(.2,.8,.3,1) backwards; }
+@keyframes ftw-range-in { from { transform: scaleX(0); opacity: 0; } to { transform: scaleX(1); opacity: 1; } }
+@keyframes ftw-marker-in { from { opacity: 0; transform: translate(calc(-50% - 34px), -50%); } to { opacity: 1; transform: translate(-50%, -50%); } }
+.ftw-snapshot { min-width: 0; }
+.ftw-snapshot-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 12px; }
+.ftw-snap-row { display: flex; align-items: baseline; gap: 4px; padding: 2.5px 3px; border-bottom: 1px solid color-mix(in srgb, var(--dsw-alias-label-primary, #1f2329) 6%, transparent); border-radius: 3px; white-space: nowrap; font-size: 10px; line-height: 1.5; font-variant-numeric: tabular-nums; transition: background-color .16s ease, padding-left .16s ease; }
+.ftw-snap-row:hover { background: color-mix(in srgb, var(--dsw-alias-label-primary, #1f2329) 6%, transparent); }
+.ftw-snap-label { flex: 0 0 auto; color: var(--dsw-alias-label-tertiary, #9ca3af); }
+.ftw-snap-row > i { flex: 1 1 auto; border-bottom: 1px dotted color-mix(in srgb, var(--dsw-alias-label-tertiary, #9ca3af) 45%, transparent); opacity: .55; transform: translateY(-2px); }
+.ftw-snap-val { flex: 0 0 auto; color: var(--dsw-alias-label-secondary, #6b7280); font-weight: 550; }
+.ftw-snap-val.ftw-change-up { color: var(--ftw-up); }
+.ftw-snap-val.ftw-change-down { color: var(--ftw-down); }
+.ftw-snap-val.ftw-change-flat { color: var(--ftw-flat); }
+.ftw-snap-empty { padding: 4px 2px; color: var(--dsw-alias-label-tertiary, #9ca3af); font-size: 11px; }
+.ftw-item.is-open .ftw-detail-panel .ftw-snap-row { animation: ftw-snap-in .32s ease backwards; animation-delay: calc(var(--ftw-i) * 14ms); }
+@keyframes ftw-snap-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+.ftw-detail-tip { position: fixed; z-index: 10001; max-width: 300px; padding: 9px 11px; border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.14)); border-radius: 10px; background: var(--dsw-alias-bg-layer-2, #fff); color: var(--dsw-alias-label-secondary, #6b7280); box-shadow: 0 10px 30px rgba(0,0,0,.22); font-size: 11.5px; line-height: 1.6; pointer-events: none; transform: translateX(-50%); animation: ftw-tip-in .14s ease both; }
+.ftw-detail-tip strong { display: block; color: var(--dsw-alias-label-primary, #1f2329); font-size: 11.5px; font-weight: 600; }
+.ftw-detail-tip span { display: block; margin-top: 2px; color: var(--dsw-alias-label-tertiary, #9ca3af); }
+@keyframes ftw-tip-in { from { opacity: 0; transform: translate(-50%, 4px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@container ftw-list (max-width: 619px) {
+  .ftw-detail-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .ftw-snapshot-cols { gap: 0 10px; }
+}
+@container ftw-list (max-width: 330px) {
+  .ftw-snapshot-cols { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ftw-detail-panel, .ftw-ring-wrap, .ftw-range-track, .ftw-range-track i, .ftw-vbars i, .ftw-snap-row, .ftw-detail-tip { animation: none; transition: none; }
+  .ftw-item.is-open .ftw-detail-panel .ftw-ring-value, .ftw-item.is-open .ftw-detail-panel .ftw-vbars i, .ftw-item.is-open .ftw-range-track, .ftw-item.is-open .ftw-range-track i, .ftw-item.is-open .ftw-detail-panel .ftw-snap-row { animation: none; }
+}
 `
 
     function ensureStyle() {
@@ -380,11 +493,56 @@ window.__ModuleLoader__.load({
 
     function formatChange(changePct) {
       if (typeof changePct !== 'number' || !Number.isFinite(changePct)) return '—'
-      return `${changePct > 0 ? '+' : ''}${changePct.toFixed(2)}%`
+      const rounded = Math.round(changePct * 100) / 100
+      return `${rounded > 0 ? '+' : ''}${(rounded === 0 ? 0 : rounded).toFixed(2)}%`
     }
 
     function isAShareSymbol(symbol) {
       return typeof symbol === 'string' && /^(?:SH|SZ|BJ)?\d{6}(?:\.(?:SH|SZ|BJ|XSHG|XSHE|BJSE))?$/iu.test(symbol.trim())
+    }
+
+    // Auto refresh pauses outside the symbol's regular weekday session. Manual
+    // refresh stays available. Local weekday sessions do not know exchange holidays.
+    function marketTimeZone(symbol) {
+      const text = String(symbol).trim()
+      if (isAShareSymbol(text)) return 'Asia/Shanghai'
+      if (/^(?:HK)?\d{1,5}(?:\.(?:HK|HKG))?$/iu.test(text)) return 'Asia/Hong_Kong'
+      return 'America/New_York'
+    }
+    function localDateInZone(ms, timeZone) {
+      return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms))
+    }
+    function tradingDateContext(symbol, quote, line, now = Date.now()) {
+      const timeZone = marketTimeZone(symbol)
+      const dates = []
+      if (typeof line?.asOf === 'string' && /^\d{4}-\d{2}-\d{2}/u.test(line.asOf)) dates.push(line.asOf.slice(0, 10))
+      if (typeof quote?.asOf === 'string') {
+        const ms = Date.parse(quote.asOf)
+        if (Number.isFinite(ms)) dates.push(localDateInZone(ms, timeZone))
+      }
+      dates.sort()
+      const tradeDate = dates.length > 0 ? dates[dates.length - 1] : localDateInZone(now, timeZone)
+      const isToday = tradeDate === localDateInZone(now, timeZone)
+      return { tradeDate, isToday, label: isToday ? '今日' : '上日' }
+    }
+    function marketMinutes(now, timeZone) {
+      const parts = new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(now))
+      const value = type => parts.find(part => part.type === type)?.value
+      return { weekday: value('weekday'), minutes: Number(value('hour')) * 60 + Number(value('minute')) }
+    }
+    function inSession(now, timeZone, ranges) {
+      const { weekday, minutes } = marketMinutes(now, timeZone)
+      if (weekday === 'Sat' || weekday === 'Sun') return false
+      return ranges.some(([start, end]) => minutes >= start && minutes < end)
+    }
+    function symbolTradingNow(symbol, now) {
+      const text = String(symbol).trim()
+      if (isAShareSymbol(text)) return inSession(now, 'Asia/Shanghai', [[570, 690], [780, 900]]) // 09:30–11:30, 13:00–15:00
+      if (/^(?:HK)?\d{1,5}(?:\.(?:HK|HKG))?$/iu.test(text)) return inSession(now, 'Asia/Hong_Kong', [[570, 720], [780, 960]])
+      return inSession(now, 'America/New_York', [[570, 960]])
+    }
+    function autoRefreshAllowed(symbols, now = Date.now()) {
+      return symbols.some(symbol => symbolTradingNow(symbol, now))
     }
 
     async function requestSparklines(rawSymbols) {
@@ -435,8 +593,9 @@ window.__ModuleLoader__.load({
     }
 
     function changeTone(changePct) {
-      if (typeof changePct !== 'number' || !Number.isFinite(changePct) || changePct === 0) return 'ftw-change-flat'
-      return changePct > 0 ? 'ftw-change-up' : 'ftw-change-down'
+      if (typeof changePct !== 'number' || !Number.isFinite(changePct)) return 'ftw-change-flat'
+      const rounded = Math.round(changePct * 100) / 100
+      return rounded >= 0 ? 'ftw-change-up' : 'ftw-change-down'
     }
 
     function formatQuoteTime(value) {
@@ -451,6 +610,10 @@ window.__ModuleLoader__.load({
       if (quoteInFlight !== null) return quoteInFlight
       const symbols = visibleQuoteSymbols()
       if (symbols.length === 0) return
+      const hasMissingQuotes = symbols.some(symbol => quotes[symbol] === undefined)
+      // Outside trading hours, fetch once for symbols that have no quote yet
+      // (first open, or newly opened sidebar/group), then stop auto polling.
+      if (!force && !hasMissingQuotes && !autoRefreshAllowed(symbols)) return
       const key = symbols.slice().sort().join(',')
       const interval = prefs.bottomBar.refreshSec * 1000
       if (!force && key === quoteLastKey && quoteLastAt > 0 && (interval === 0 || Date.now() - quoteLastAt < interval)) return
@@ -517,11 +680,14 @@ window.__ModuleLoader__.load({
       const interval = prefs.bottomBar.refreshSec * 1000
       if (interval > 0) {
         quoteTimer = setInterval(() => {
-          if (document.visibilityState !== 'hidden') void refreshQuotes()
+          const current = visibleQuoteSymbols()
+          if (document.visibilityState !== 'hidden' && autoRefreshAllowed(current)) void refreshQuotes()
         }, interval)
       }
-      const key = visibleQuoteSymbols().slice().sort().join(',')
-      const due = quoteLastAt === 0 || key !== quoteLastKey || (interval > 0 && Date.now() - quoteLastAt >= interval)
+      const currentSymbols = visibleQuoteSymbols()
+      const key = currentSymbols.slice().sort().join(',')
+      const hasMissingQuotes = currentSymbols.some(symbol => quotes[symbol] === undefined)
+      const due = (hasMissingQuotes || autoRefreshAllowed(currentSymbols)) && (quoteLastAt === 0 || key !== quoteLastKey || (interval > 0 && Date.now() - quoteLastAt >= interval))
       if (due) void refreshQuotes()
     }
 
@@ -585,13 +751,14 @@ window.__ModuleLoader__.load({
       const items = groupItems(state, groupId)
       void savePrefs(latest => {
         const current = barSelection(groupId, items, latest)
+        const wasEnabled = latest.bottomBar.enabled === true
         if (!current.includes(symbol) && current.length >= MAX_BAR_ITEMS) {
           showMessage(`底栏该分组已满 ${MAX_BAR_ITEMS} 只，请先隐藏其他标的`)
           return latest
         }
-        const next = current.includes(symbol) ? current.filter(item => item !== symbol) : [...current, symbol]
+        const next = wasEnabled && current.includes(symbol) ? current.filter(item => item !== symbol) : (current.includes(symbol) ? current : [...current, symbol])
         const groups = { ...(latest.bottomBar.groups ?? {}), [groupId]: next }
-        return { ...latest, bottomBar: { ...latest.bottomBar, groups } }
+        return { ...latest, bottomBar: { ...latest.bottomBar, enabled: true, groups } }
       })
     }
 
@@ -822,6 +989,11 @@ window.__ModuleLoader__.load({
         h('path', { d: 'M8 11.2v3.2M6 12.4L8 14.4l2-2' }))
     }
 
+    function KlineIcon() {
+      return h(StrokeIcon, null,
+        h('path', { d: 'M2 13.5h12M4 10.5V6M6.5 10.5V3.5M9 10.5V6.5M11.5 10.5V2.5' }))
+    }
+
     function SortGripIcon() {
       return h(StrokeIcon, { viewBox: '0 0 24 24', strokeWidth: 1.8 },
         [[9, 5], [15, 5], [9, 12], [15, 12], [9, 19], [15, 19]].map(([cx, cy], index) =>
@@ -941,6 +1113,156 @@ window.__ModuleLoader__.load({
         uiMessage === '' || quoteTabMounts > 0 ? null : h('span', { className: 'ftw-toast', role: 'status' }, uiMessage))
     }
 
+    // ----------------------------------------------------- inline detail card
+    const DETAIL_HELP = {
+      '今开': '今日开盘价。', '最高': '今日盘中最高成交价。', '最低': '今日盘中最低成交价。', '昨收': '上一交易日收盘价。',
+      '均价': '当日累计成交额 ÷ 累计成交量。', '涨跌额': '最新价 − 上一交易日收盘价。', '振幅': '（今日最高 − 今日最低）÷ 昨收。', '换手率': '今日成交量 ÷ 流通A股。',
+      '成交量': '今日累计成交股数，1 万手 = 100 万股。', '成交额': '今日累计成交金额。', '委比': '（委买手数 − 委卖手数）÷（委买手数 + 委卖手数），范围 −100%～+100%，0 为买卖均衡。',
+      '市盈率TTM': '总市值 ÷ 最近 12 个月归母净利润。', '总市值': '最新价 × 总股本。', '流通市值': '最新价 × 流通股本。', '总股本': '公司总股本。', '流通A股': '可在二级市场流通的 A 股股本。',
+      '5日涨跌': '最近 5 个交易日涨跌幅。', '10日涨跌': '最近 10 个交易日涨跌幅。', '20日涨跌': '最近 20 个交易日涨跌幅。', '60日涨跌': '最近 60 个交易日涨跌幅。', '120日涨跌': '最近 120 个交易日涨跌幅。', '年初至今': '今年以来累计涨跌幅。',
+      '板块': '上市交易所与板块。', '上市日期': '股票首次上市日期。', '状态': '当前交易状态；ST 为风险警示。',
+    }
+    const isNum = value => typeof value === 'number' && Number.isFinite(value)
+    const detailPct = (value, digits = 2) => {
+      if (!isNum(value)) return '—'
+      const factor = 10 ** digits
+      const rounded = Math.round(value * factor) / factor
+      return `${rounded > 0 ? '+' : ''}${(rounded === 0 ? 0 : rounded).toFixed(digits)}%`
+    }
+    const detailPrice = value => isNum(value) ? value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—'
+    const detailSignedPrice = value => isNum(value) ? `${value > 0 ? '+' : ''}${value.toFixed(2)}` : '—'
+    const detailAmount = value => {
+      if (!isNum(value)) return '—'
+      const abs = Math.abs(value)
+      if (abs >= 1e12) return `${(value / 1e12).toFixed(2)}万亿`
+      if (abs >= 1e8) return `${(value / 1e8).toFixed(2)}亿`
+      if (abs >= 1e4) return `${(value / 1e4).toFixed(2)}万`
+      return value.toFixed(2)
+    }
+    const detailLots = value => isNum(value) ? `${(value / 1e6).toFixed(2)}万手` : '—'
+    const detailShares = value => isNum(value) ? `${(value / 1e8).toFixed(2)}亿股` : '—'
+    const detailTone = value => {
+      if (!isNum(value)) return 'ftw-change-flat'
+      const rounded = Math.round(value * 100) / 100
+      return rounded >= 0 ? 'ftw-change-up' : 'ftw-change-down'
+    }
+    const detailBoard = value => ({ XshgMain: '沪市主板', XshgStar: '科创板', XshgSTAR: '科创板', XsheMain: '深市主板', XsheGEM: '创业板', XsheChiNext: '创业板', Bse: '北交所', BSE: '北交所' }[value] ?? value ?? '—')
+
+    function DetailRing({ value, color, main, sub, delay, helpProps }) {
+      if (!isNum(value)) return null
+      const c = 2 * Math.PI * 42, p = Math.max(0, Math.min(1, value))
+      return h('div', { className: `ftw-ring-cell${sub === '委比' ? ' is-bid' : ''}` },
+        h('div', { className: 'ftw-ring-wrap', style: { width: '92px', height: '92px' } },
+          h('svg', { className: 'ftw-ring-svg', viewBox: '0 0 100 100', 'aria-hidden': 'true' },
+            h('circle', { className: 'ftw-ring-track', cx: 50, cy: 50, r: 42, strokeWidth: 7 }),
+            h('circle', { className: 'ftw-ring-value', cx: 50, cy: 50, r: 42, strokeWidth: 7, style: { stroke: color, '--ftw-ring-c': c.toFixed(2), '--ftw-ring-target': (c * (1 - p)).toFixed(2), '--ftw-ring-delay': `${delay}ms` } })),
+          h('div', { className: 'ftw-ring-center' },
+            h('strong', null, main),
+            h('span', helpProps(main, sub), sub))))
+    }
+
+    function renderWatchlistDetail(item, quote, line, tip, detailId) {
+      const help = (title, text, className = 'ftw-help') => ({
+        className,
+        tabIndex: 0,
+        role: 'note',
+        onMouseEnter: event => tip.enter(event, title, text),
+        onMouseLeave: tip.leave,
+        onFocus: event => tip.focus(event, title, text),
+        onBlur: tip.leave,
+      })
+      if (quote === undefined) return h('div', { className: 'ftw-detail-panel', id: detailId, role: 'region', 'aria-label': `${item.name} 详情` }, h('div', { className: 'ftw-snap-empty' }, '行情加载中…'))
+      const dateCtx = tradingDateContext(item.symbol, quote, line)
+      const dayLabel = dateCtx.label
+      const dateNote = `数据日期 ${dateCtx.tradeDate}。`
+      const closes = line?.kind === 'daily' && Array.isArray(line.points) ? line.points.filter(value => isNum(value) && value > 0) : []
+      const position = count => {
+        if (!isNum(quote.price) || closes.length < count) return undefined
+        const window = closes.slice(-count), lo = Math.min(...window), hi = Math.max(...window)
+        return Math.max(0, Math.min(1, (quote.price - lo) / (hi - lo || 1)))
+      }
+      const pos5 = position(5), pos20 = position(20)
+      const low5 = closes.length >= 5 ? Math.min(...closes.slice(-5)) : undefined, high5 = closes.length >= 5 ? Math.max(...closes.slice(-5)) : undefined
+      const low20 = closes.length >= 20 ? Math.min(...closes.slice(-20)) : undefined, high20 = closes.length >= 20 ? Math.max(...closes.slice(-20)) : undefined
+      const rings = []
+      if (pos5 !== undefined) rings.push(h(DetailRing, { key: 'r5', value: pos5, color: (quote.d5 >= 0 ? 'var(--ftw-up)' : 'var(--ftw-down)'), main: `${Math.round(pos5 * 100)}%`, sub: '5日位置', delay: 0, helpProps: (main, sub) => help(`${sub} ${main}`, `现价 ${detailPrice(quote.price)} 在近 5 个交易日收盘价区间 ${detailPrice(low5)} — ${detailPrice(high5)} 中的位置。${dateNote}`) }))
+      if (pos20 !== undefined) rings.push(h(DetailRing, { key: 'r20', value: pos20, color: (quote.d20 >= 0 ? 'var(--ftw-up)' : 'var(--ftw-down)'), main: `${Math.round(pos20 * 100)}%`, sub: '20日位置', delay: 90, helpProps: (main, sub) => help(`${sub} ${main}`, `现价在近 20 个交易日收盘价区间 ${detailPrice(low20)} — ${detailPrice(high20)} 中的位置。${dateNote}`) }))
+      if (isNum(quote.bidAsk)) {
+        const bid = quote.bidAsk
+        rings.push(h(DetailRing, { key: 'bid', value: (Math.max(-100, Math.min(100, bid)) + 100) / 200, color: (bid >= 0 ? 'var(--ftw-up)' : 'var(--ftw-down)'), main: `${bid >= 0 ? '+' : ''}${bid.toFixed(2)}%`, sub: '委比', delay: 180, helpProps: (main, sub) => help(`${sub} ${main}`, `${DETAIL_HELP['委比']} ${dateNote}`) }))
+      }
+      const extras = []
+      if (isNum(quote.low) && isNum(quote.high) && isNum(quote.price) && quote.high > quote.low) {
+        const dayPos = Math.max(0, Math.min(1, (quote.price - quote.low) / (quote.high - quote.low)))
+        const text = `${dateCtx.isToday ? '' : `截至 ${dateCtx.tradeDate}（最近交易日）。`}${dayLabel}最低 ${detailPrice(quote.low)}，最高 ${detailPrice(quote.high)}；现价 ${detailPrice(quote.price)} 位于区间 ${Math.round(dayPos * 100)}% 位置。`
+        extras.push(h('div', { key: 'range', className: 'ftw-range-block' },
+          h('div', { className: 'ftw-mini-title' },
+            h('span', help(`${dayLabel}价格区间`, text), `${dayLabel}价格区间`),
+            h('em', null, `${detailPrice(quote.low)} — ${detailPrice(quote.high)}`)),
+          h('div', { className: 'ftw-range-track', 'aria-hidden': 'true' }, h('i', { style: { '--ftw-pos': `${(dayPos * 100).toFixed(1)}%` } })),
+          h('div', { className: 'ftw-range-foot' },
+            dateCtx.isToday ? null : h('span', null, '截至 ', h('b', null, dateCtx.tradeDate)),
+            h('span', null, '昨收 ', h('b', null, detailPrice(quote.prevClose))),
+            h('span', null, '振幅 ', h('b', null, detailPct(quote.amplitude))))))
+      }
+      const volumes = line?.volumes
+      if (Array.isArray(volumes) && volumes.length >= 2 && closes.length >= 2) {
+        const recent = volumes.slice(-20), max = Math.max(...recent) || 1
+        const barDates = Array.isArray(line.dates) ? line.dates : []
+        const bars = recent.map((volume, index) => {
+          const globalIndex = volumes.length - recent.length + index
+          const closeIndex = Math.min(closes.length - 1, globalIndex)
+          const closeNow = closes[closeIndex]
+          const closePrev = closes[closeIndex - 1]
+          const change = closeIndex === 0 ? (line.changePct ?? 0) : closeNow - closes[Math.max(0, closeIndex - 1)]
+          const changePct = isNum(closeNow) && isNum(closePrev) && closePrev !== 0 ? ((closeNow - closePrev) / closePrev) * 100 : (closeIndex === closes.length - 1 ? line.changePct : undefined)
+          const barDate = barDates[globalIndex] || (closeIndex === closes.length - 1 ? line.asOf : undefined) || `第 ${globalIndex + 1} 个交易日`
+          const tipText = `成交量 ${detailLots(volume)}${isNum(closeNow) ? ` · 收盘 ${detailPrice(closeNow)}` : ''}${isNum(changePct) ? ` · 涨跌 ${detailPct(changePct)}` : ''}`
+          return h('i', {
+            key: index,
+            className: change >= 0 ? 'is-up' : 'is-down',
+            role: 'img',
+            tabIndex: 0,
+            'aria-label': `${barDate}，${tipText}`,
+            style: { '--ftw-h': `${Math.max(3, (isNum(volume) ? volume : 0) / max * 28).toFixed(1)}px`, '--ftw-d': `${320 + index * 24}ms` },
+            onMouseEnter: event => tip.focus(event, barDate, tipText),
+            onMouseLeave: tip.leave,
+            onFocus: event => tip.focus(event, barDate, tipText),
+            onBlur: tip.leave,
+          })
+        })
+        extras.push(h('div', { key: 'volume', className: 'ftw-volume-block' },
+          h('div', { className: 'ftw-mini-title' },
+            h('span', help('20日量能', `近 20 个交易日的相对成交量柱，红柱为当日上涨、绿柱为下跌；柱高代表相对量能大小，数据来自已缓存的日线。${dateNote}`), '20日量能'),
+            h('em', null, `成交额 ${detailAmount(quote.turnover)}`)),
+          h('div', { className: 'ftw-vbars', role: 'group', 'aria-label': '20日量能柱状图，悬浮或聚焦每根柱查看日期、成交量、收盘价与涨跌' }, bars),
+          h('div', { className: 'ftw-range-foot' },
+            h('span', null, '成交量 ', h('b', null, detailLots(quote.volume))),
+            h('span', null, '换手率 ', h('b', null, detailPct(quote.turnoverRate))))))
+      }
+      const items = []
+      const add = (label, value, tone) => { if (value !== undefined && value !== '—') items.push({ label, value, tone }) }
+      add('今开', detailPrice(quote.open)); add('最高', detailPrice(quote.high)); add('最低', detailPrice(quote.low)); add('昨收', detailPrice(quote.prevClose))
+      add('均价', detailPrice(quote.avg)); add('涨跌额', detailSignedPrice(quote.change)); add('振幅', isNum(quote.amplitude) ? `${quote.amplitude.toFixed(2)}%` : undefined); add('换手率', isNum(quote.turnoverRate) ? `${quote.turnoverRate.toFixed(2)}%` : undefined)
+      add('成交量', isNum(quote.volume) ? detailLots(quote.volume) : undefined); add('成交额', isNum(quote.turnover) ? detailAmount(quote.turnover) : undefined); add('委比', isNum(quote.bidAsk) ? detailSignedPrice(quote.bidAsk) + '%' : undefined, detailTone(quote.bidAsk)); add('市盈率TTM', isNum(quote.pe) ? quote.pe.toFixed(2) : undefined)
+      add('总市值', isNum(quote.marketCap) ? detailAmount(quote.marketCap) : undefined); add('流通市值', isNum(quote.tradableCap) ? detailAmount(quote.tradableCap) : undefined); add('总股本', isNum(quote.shares) ? detailShares(quote.shares) : undefined); add('流通A股', isNum(quote.floatShares) ? detailShares(quote.floatShares) : undefined)
+      add('5日涨跌', detailPct(quote.d5), detailTone(quote.d5)); add('10日涨跌', detailPct(quote.d10), detailTone(quote.d10)); add('20日涨跌', detailPct(quote.d20), detailTone(quote.d20)); add('60日涨跌', detailPct(quote.d60), detailTone(quote.d60)); add('120日涨跌', detailPct(quote.d120), detailTone(quote.d120)); add('年初至今', detailPct(quote.ytd), detailTone(quote.ytd))
+      add('板块', quote.board !== undefined ? detailBoard(quote.board) : undefined); add('上市日期', quote.listingDate); add('状态', quote.status !== undefined ? (quote.st === true ? '风险警示' : quote.status === 'Normal' ? '正常交易' : quote.status) : undefined)
+      const half = Math.ceil(items.length / 2)
+      const snapshotCols = h('div', { className: 'ftw-snapshot-cols' },
+        [items.slice(0, half), items.slice(half)].map((column, columnIndex) => h('div', { key: columnIndex, className: 'ftw-snapshot-col' },
+          column.map((entry, rowIndex) => h('div', { key: entry.label, className: 'ftw-snap-row', style: { '--ftw-i': columnIndex * half + rowIndex } },
+            h('span', help(entry.label, `${DETAIL_HELP[entry.label] || '来自 A 股快照字段。'} ${dateNote}`, 'ftw-snap-label ftw-help'), entry.label),
+            h('i', { 'aria-hidden': 'true' }),
+            h('b', { className: `ftw-snap-val${entry.tone ? ` ${entry.tone}` : ''}` }, entry.value))))))
+      return h('div', { className: 'ftw-detail-panel', id: detailId, role: 'region', 'aria-label': `${item.name} 详情` },
+        h('div', { className: 'ftw-detail-layout' },
+          (rings.length > 0 || extras.length > 0) ? h('div', { className: 'ftw-detail-left' },
+            rings.length > 0 ? h('div', { className: 'ftw-rings' }, rings) : null,
+            extras.length > 0 ? h('div', { className: 'ftw-detail-extras' }, extras) : null) : null,
+          h('div', { className: 'ftw-snapshot' }, items.length > 0 ? snapshotCols : h('div', { className: 'ftw-snap-empty' }, '暂无详细快照'))))
+    }
+
     function WatchlistTab({ useTabInfo } = {}) {
       const tabInfo = typeof useTabInfo === 'function' ? useTabInfo() : undefined
       const tabVisible = tabInfo?.tab?.visible !== false
@@ -959,6 +1281,64 @@ window.__ModuleLoader__.load({
       const [composing, setComposing] = useState(false)
       const [dragOverKey, setDragOverKey] = useState(null)
       const [dragOverGroupId, setDragOverGroupId] = useState(null)
+      const [expandedKeys, setExpandedKeys] = useState(() => new Set())
+      const [detailTip, setDetailTip] = useState(null)
+      const detailTipTimerRef = useRef(null)
+      useEffect(() => () => { if (detailTipTimerRef.current !== null) clearTimeout(detailTipTimerRef.current) }, [])
+      function cancelDetailTip() {
+        if (detailTipTimerRef.current !== null) {
+          clearTimeout(detailTipTimerRef.current)
+          detailTipTimerRef.current = null
+        }
+        setDetailTip(null)
+      }
+      function detailTipPayload(event, title, text) {
+        const rect = event.currentTarget.getBoundingClientRect()
+        const width = typeof window === 'undefined' ? 1200 : window.innerWidth
+        return { title, text, x: Math.max(158, Math.min(width - 158, rect.left + rect.width / 2)), y: rect.bottom + 8 }
+      }
+      function detailTipFocus(event, title, text) {
+        if (detailTipTimerRef.current !== null) clearTimeout(detailTipTimerRef.current)
+        detailTipTimerRef.current = null
+        setDetailTip(detailTipPayload(event, title, text))
+      }
+      function detailTipEnter(event, title, text) {
+        if (detailTipTimerRef.current !== null) clearTimeout(detailTipTimerRef.current)
+        const payload = detailTipPayload(event, title, text)
+        detailTipTimerRef.current = setTimeout(() => {
+          detailTipTimerRef.current = null
+          setDetailTip(payload)
+        }, 250)
+      }
+      const detailTipApi = { enter: detailTipEnter, leave: cancelDetailTip, focus: detailTipFocus }
+      useEffect(() => {
+        const fitRings = () => {
+          for (const el of document.querySelectorAll('.ftw-item.is-open .ftw-ring-center strong')) {
+            el.style.fontSize = ''
+            let size = parseFloat(getComputedStyle(el).fontSize) || 19
+            el.style.fontSize = `${size}px`
+            let guard = 0
+            while (el.scrollWidth > el.clientWidth + 0.5 && size > 10 && guard < 40) {
+              size -= 0.5
+              el.style.fontSize = `${size}px`
+              guard += 1
+            }
+          }
+        }
+        fitRings()
+        const frame = requestAnimationFrame(fitRings)
+        window.addEventListener('resize', fitRings)
+        return () => { cancelAnimationFrame(frame); window.removeEventListener('resize', fitRings) }
+      }, [expandedKeys, quotes, sparklines])
+      function toggleDetail(key) {
+        setExpandedKeys(prev => {
+          const next = new Set(prev)
+          if (next.has(key)) next.delete(key)
+          else next.add(key)
+          return next
+        })
+        cancelDetailTip()
+      }
       const [groupSortOpen, setGroupSortOpen] = useState(false)
       const [groupMenuOpen, setGroupMenuOpen] = useState(false)
       const [contextMenu, setContextMenu] = useState(null)
@@ -1504,113 +1884,132 @@ window.__ModuleLoader__.load({
             ? h('div', { className: 'ftw-empty' },
               h('div', null, '该分组还没有标的'))
             : displayItems.map(item => {
-                const inBar = barSelection(groupId, items).includes(item.symbol)
+                const inBar = currentPrefs.bottomBar.enabled === true && barSelection(groupId, items).includes(item.symbol)
                 const key = `${item.groupId}:${item.symbol}`
                 const quote = quotes[item.symbol]
                 const statusText = quoteStatusText(quote, quotesError)
                 const sparkline = sparklines[item.symbol]
                 const sparkPct = sparkline?.kind === 'daily' ? sparkline.changePct : quote?.changePct
-                const sparkTone = typeof sparkPct === 'number' && Number.isFinite(sparkPct) && sparkPct !== 0 ? (sparkPct > 0 ? 'is-up' : 'is-down') : 'is-flat'
+                const sparkTone = typeof sparkPct === 'number' && Number.isFinite(sparkPct) ? (sparkPct >= 0 ? 'is-up' : 'is-down') : 'is-flat'
                 const sparkTitle = sparkline?.kind === 'daily'
                   ? `近 20 日收盘走势（日线）${typeof sparkline.changePct === 'number' ? ` · 区间 ${formatChange(sparkline.changePct)}` : ''}`
                   : `今日分时走势${quote?.asOf ? ` · ${formatQuoteTime(quote.asOf)}` : ''}`
-                return h('div', {
-                  key,
-                  className: `ftw-row${canOpenKline ? ' is-linkable' : ''}${manualSort ? ' is-draggable' : ''}${dragOverKey === key ? ' is-drop-target' : ''}`,
-                  title: manualSort && canOpenKline ? `拖动调整顺序；点击在 SuperKline 中查看 ${item.name}` : manualSort ? '拖动调整顺序' : canOpenKline ? `在 SuperKline 中查看 ${item.name}` : undefined,
-                  role: canOpenKline ? 'link' : undefined,
-                  tabIndex: canOpenKline ? 0 : undefined,
-                  'aria-label': canOpenKline ? `在 SuperKline 中查看 ${item.name}` : undefined,
-                  draggable: manualSort,
-                  onPointerDown: manualSort ? event => {
-                    dragPointerAllowedRef.current = event.target?.closest?.('button, input, select, textarea, a') === null
-                  } : undefined,
-                  onDragStart: manualSort ? event => {
-                    if (!dragPointerAllowedRef.current || event.target?.closest?.('button')) {
+                const isExpanded = expandedKeys.has(key)
+                const detailId = `ftw-detail-${key.replace(/[^a-zA-Z0-9_-]/gu, '-')}`
+                const dateCtx = tradingDateContext(item.symbol, quote, sparkline)
+                const inlineMetrics = [
+                  { key: 'turnover', label: '成交额', value: isNum(quote?.turnover) ? detailAmount(quote.turnover) : undefined },
+                  { key: 'd20', label: '20日', value: isNum(quote?.d20) ? detailPct(quote.d20) : undefined, tone: detailTone(quote?.d20) },
+                  { key: 'd5', label: '5日', value: isNum(quote?.d5) ? detailPct(quote.d5) : undefined, tone: detailTone(quote?.d5) },
+                  { key: 'today', label: dateCtx.label, value: isNum(quote?.changePct) ? detailPct(quote.changePct) : undefined, tone: detailTone(quote?.changePct), title: `${dateCtx.tradeDate} 涨跌幅（${dateCtx.isToday ? '今日' : '最近交易日'}）` },
+                ].filter(metric => metric.value !== undefined)
+                return h('div', { key, className: `ftw-item${isExpanded ? ' is-open' : ''}` },
+                  h('div', {
+                    className: `ftw-row${manualSort ? ' is-draggable' : ''}${dragOverKey === key ? ' is-drop-target' : ''}`,
+                    title: manualSort ? '拖动调整顺序；单击展开/收起详情' : '单击展开/收起详情',
+                    role: 'button',
+                    tabIndex: 0,
+                    'aria-expanded': isExpanded,
+                    'aria-controls': detailId,
+                    'aria-label': `${item.name}，${isExpanded ? '收起' : '展开'}详情`,
+                    draggable: manualSort,
+                    onPointerDown: manualSort ? event => {
+                      dragPointerAllowedRef.current = event.target?.closest?.('button, input, select, textarea, a') === null
+                    } : undefined,
+                    onDragStart: manualSort ? event => {
+                      if (!dragPointerAllowedRef.current || event.target?.closest?.('button')) {
+                        dragPointerAllowedRef.current = true
+                        event.preventDefault()
+                        return
+                      }
+                      itemDragRef.current = item.symbol
+                      setDragOverKey(null)
+                      event.dataTransfer.effectAllowed = 'move'
+                      event.dataTransfer.setData('text/plain', item.symbol)
+                    } : undefined,
+                    onDragEnd: manualSort ? () => {
                       dragPointerAllowedRef.current = true
+                      itemDragRef.current = null
+                      setDragOverKey(null)
+                    } : undefined,
+                    onMouseEnter: () => {
+                      if (sparklines[item.symbol] === undefined) void requestSparklines([item.symbol])
+                    },
+                    onFocusCapture: () => {
+                      if (sparklines[item.symbol] === undefined) void requestSparklines([item.symbol])
+                    },
+                    onClick: event => {
+                      if (event.target?.closest?.('button, input, select, textarea, a') !== null) return
+                      toggleDetail(key)
+                    },
+                    onKeyDown: event => {
+                      if (event.target !== event.currentTarget) return
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault()
+                        toggleDetail(key)
+                      }
+                    },
+                    onContextMenu: event => {
                       event.preventDefault()
-                      return
-                    }
-                    itemDragRef.current = item.symbol
-                    setDragOverKey(null)
-                    event.dataTransfer.effectAllowed = 'move'
-                    event.dataTransfer.setData('text/plain', item.symbol)
-                  } : undefined,
-                  onDragEnd: manualSort ? () => {
-                    dragPointerAllowedRef.current = true
-                    itemDragRef.current = null
-                    setDragOverKey(null)
-                  } : undefined,
-                  onMouseEnter: () => {
-                    if (sparklines[item.symbol] === undefined) void requestSparklines([item.symbol])
-                  },
-                  onFocusCapture: () => {
-                    if (sparklines[item.symbol] === undefined) void requestSparklines([item.symbol])
-                  },
-                  onClick: canOpenKline ? event => {
-                    if (event.target?.closest?.('button, input, select, textarea, a') !== null) return
-                    void openInKline(item)
-                  } : undefined,
-                  onKeyDown: canOpenKline ? event => {
-                    if (event.target !== event.currentTarget) return
-                    if (event.key === 'Enter' || event.key === ' ') {
+                      const x = Math.max(8, Math.min(event.clientX, window.innerWidth - 210))
+                      const y = Math.max(8, Math.min(event.clientY, window.innerHeight - 280))
+                      setContextMenu({ x, y, symbol: item.symbol, symbols: [item.symbol] })
+                    },
+                    onDragOver: event => {
+                      if (!manualSort || itemDragRef.current === null) return
                       event.preventDefault()
-                      void openInKline(item)
-                    }
-                  } : undefined,
-                  onContextMenu: event => {
-                    event.preventDefault()
-                    const x = Math.max(8, Math.min(event.clientX, window.innerWidth - 210))
-                    const y = Math.max(8, Math.min(event.clientY, window.innerHeight - 280))
-                    setContextMenu({ x, y, symbol: item.symbol, symbols: [item.symbol] })
+                      if (itemDragRef.current !== item.symbol) setDragOverKey(key)
+                    },
+                    onDragLeave: event => {
+                      if (event.currentTarget.contains(event.relatedTarget)) return
+                      setDragOverKey(prev => prev === key ? null : prev)
+                    },
+                    onDrop: event => {
+                      if (!manualSort || itemDragRef.current === null) return
+                      event.preventDefault()
+                      const sourceSymbol = event.dataTransfer.getData('text/plain') || itemDragRef.current
+                      itemDragRef.current = null
+                      setDragOverKey(null)
+                      if (sourceSymbol && sourceSymbol !== item.symbol) void moveItemRelative(sourceSymbol, item.symbol)
+                    },
                   },
-                  onDragOver: event => {
-                    if (!manualSort || itemDragRef.current === null) return
-                    event.preventDefault()
-                    if (itemDragRef.current !== item.symbol) setDragOverKey(key)
-                  },
-                  onDragLeave: event => {
-                    if (event.currentTarget.contains(event.relatedTarget)) return
-                    setDragOverKey(prev => prev === key ? null : prev)
-                  },
-                  onDrop: event => {
-                    if (!manualSort || itemDragRef.current === null) return
-                    event.preventDefault()
-                    const sourceSymbol = event.dataTransfer.getData('text/plain') || itemDragRef.current
-                    itemDragRef.current = null
-                    setDragOverKey(null)
-                    if (sourceSymbol && sourceSymbol !== item.symbol) void moveItemRelative(sourceSymbol, item.symbol)
-                  },
-                },
-                  h('div', { className: 'ftw-row-main' },
-                    h('div', { className: 'ftw-name' }, item.name),
-                    h('div', { className: 'ftw-code' }, item.symbol,
-                      statusText === '' ? null : h('span', {
-                        className: 'ftw-quote-status',
-                        title: quote?.asOf ? `${quote.daily ? '日线' : '行情'} ${formatQuoteTime(quote.asOf)}` : quotesErrorDetail || quotesError,
-                      }, statusText))),
-                  sparkline === undefined ? null : h('span', {
-                    className: `ftw-spark-slot ${sparkTone}${sparkline.kind === 'daily' ? ' is-daily' : ''}`,
-                    title: sparkTitle,
-                    'aria-label': sparkTitle,
-                    role: 'img',
-                  }, h(MiniSparkline, { key: `${sparkline.kind}-${sparklineReplaySeq}`, line: sparkline }), sparkline.kind === 'daily' ? h('span', { className: 'ftw-spark-tag' }, '日线') : null),
-                  h('div', { className: 'ftw-row-quote' },
-                    h('div', {
-                      className: `ftw-change ${changeTone(quote?.changePct)}`,
-                      title: quote?.daily ? `日线 ${formatQuoteTime(quote.asOf)}` : quote?.asOf ? `行情时间 ${formatQuoteTime(quote.asOf)}` : quotesErrorDetail || quotesError,
-                    }, h(RollingNumber, { value: quote?.changePct, format: formatChange }))),
-                  h('div', { className: 'ftw-row-actions' },
-                    h('button', {
-                      type: 'button',
-                      className: `ftw-mini${inBar ? ' is-on' : ''}`,
-                      title: inBar ? '从底栏隐藏' : '在底栏显示',
-                      'aria-label': inBar ? '从底栏隐藏' : '在底栏显示',
-                      'aria-pressed': inBar,
-                      onClick: () => toggleBarSymbol(groupId, item.symbol),
-                    }, h(BarIcon, { active: inBar })),
-                    h(Sparkle, { item }),
-                    h('button', { type: 'button', className: 'ftw-mini', title: '从当前分组移除', 'aria-label': `从当前分组移除 ${item.name}`, onClick: () => { void remove(item) } }, h(TrashIcon))))
+                    h('div', { className: 'ftw-row-main' },
+                      h('div', { className: 'ftw-name' }, item.name),
+                      h('div', { className: 'ftw-code' }, item.symbol,
+                        statusText === '' ? null : h('span', {
+                          className: 'ftw-quote-status',
+                          title: quote?.asOf ? `${quote.daily ? '日线' : '行情'} ${formatQuoteTime(quote.asOf)}` : quotesErrorDetail || quotesError,
+                        }, statusText))),
+                    sparkline === undefined ? null : h('span', {
+                      className: `ftw-spark-slot ${sparkTone}${sparkline.kind === 'daily' ? ' is-daily' : ''}`,
+                      title: sparkTitle,
+                      'aria-label': sparkTitle,
+                      role: 'img',
+                    }, h(MiniSparkline, { key: `${sparkline.kind}-${sparklineReplaySeq}`, line: sparkline })),
+                    inlineMetrics.length === 0 ? null : h('div', { className: 'ftw-inline-metrics' }, inlineMetrics.map(metric =>
+                      h('span', { key: metric.key, className: `ftw-inline-metric is-${metric.key}`, title: metric.title },
+                        h('span', { className: 'ftw-ik' }, metric.label),
+                        h('b', { className: `ftw-iv${metric.tone ? ` ${metric.tone}` : ''}` }, metric.value)))),
+                    h('div', { className: 'ftw-row-actions' },
+                      canOpenKline ? h('button', {
+                        type: 'button',
+                        className: 'ftw-mini',
+                        title: `在 SuperKline 中查看 ${item.name}`,
+                        'aria-label': `在 SuperKline 中查看 ${item.name}`,
+                        onClick: event => { event.stopPropagation(); void openInKline(item) },
+                      }, h(KlineIcon)) : null,
+                      h('button', {
+                        type: 'button',
+                        className: `ftw-mini ftw-bar-toggle${inBar ? ' is-on' : ''}`,
+                        title: inBar ? '从底栏隐藏' : '在底栏显示',
+                        'aria-label': inBar ? '从底栏隐藏' : '在底栏显示',
+                        'aria-pressed': inBar,
+                        onClick: () => toggleBarSymbol(groupId, item.symbol),
+                      }, h(BarIcon, { active: inBar })),
+                      h(Sparkle, { item }),
+                      h('button', { type: 'button', className: 'ftw-mini', title: '从当前分组移除', 'aria-label': `从当前分组移除 ${item.name}`, onClick: () => { void remove(item) } }, h(TrashIcon)))
+                  ),
+                  isExpanded ? renderWatchlistDetail(item, quote, sparkline, detailTipApi, detailId) : null)
               })),
         contextMenu === null ? null : h(React.Fragment, null,
           h('div', {
@@ -1720,6 +2119,8 @@ window.__ModuleLoader__.load({
           h('div', { className: 'ftw-modal-foot' },
             h('button', { type: 'button', className: 'ftw-btn', onClick: () => setDeleteGroupTarget(null) }, '取消'),
              h('button', { type: 'button', className: 'ftw-btn ftw-btn-danger', onClick: () => { void confirmDeleteGroup() } }, '删除')))),
+         detailTip === null ? null : h('div', { className: 'ftw-detail-tip', role: 'tooltip', style: { left: `${detailTip.x}px`, top: `${detailTip.y}px` } },
+           h('strong', null, detailTip.title), h('span', null, detailTip.text)),
          uiMessage === '' || !tabVisible ? null : h('div', { className: 'ftw-toast', role: 'status' }, uiMessage)
       )
     }

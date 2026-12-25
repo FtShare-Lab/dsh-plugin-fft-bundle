@@ -118,3 +118,37 @@ test('HK and US draw on their daily-history interfaces and compute change', asyn
     ['NVDA.US', 55, 10, true],
   ])
 })
+
+test('A-share snapshot exposes inline metrics and full detail fields in percent', async () => {
+  const service = createQuoteService({
+    clock: () => 1_700_000_000_000,
+    getData: () => ({
+      async call() {
+        return { ok: true, state: 'available', rows: [{
+          symbol_id: '600519', symbol: '600519.XSHG', name: '贵州茅台', close: 1526.75, prev_close: 1535.84, open: 1529.57, high: 1538, low: 1518, avg: 1526.335,
+          change: -9.09, change_rate: -0.005918, amplitude: 0.013022, turnover_rate: 0.001629, turnover: 3107973161.98, volume: 2036232,
+          pe_ttm: 23.3679, market_cap: 1908562084326.75, tradable_a_market_cap: 1908562084326.75, shares: 1250081601, float_a_shares: 1250081601,
+          change_rate_day5: 0.027146, change_rate_day10: 0.017888, change_rate_day20: 0.053483, change_rate_day60: 0.243079, change_rate_day120: 0.316289, change_rate_ytd: 0.112487,
+          bid_ask_ratio: -0.1293, board: 'XshgMain', listing_date: '2001-08-27', status: 'Normal', st: false, ts_millis: 1_700_000_000_000,
+        }] }
+      },
+    }),
+  })
+  const result = await service.fetchQuotes(['600519.XSHG'])
+  const quote = result.quotes[0]
+  assert.equal(quote.changePct, -0.5918)
+  assert.equal(quote.d5, 2.7146)
+  assert.equal(quote.d20, 5.3483)
+  assert.equal(quote.ytd, 11.2487)
+  assert.equal(quote.amplitude, 1.3022)
+  assert.equal(quote.turnoverRate, 0.1629)
+  assert.equal(quote.bidAsk, -12.93)
+  assert.equal(quote.turnover, 3107973161.98)
+  assert.equal(quote.pe, 23.3679)
+  assert.equal(quote.marketCap, 1908562084326.75)
+  assert.equal(quote.shares, 1250081601)
+  assert.equal(quote.board, 'XshgMain')
+  assert.equal(quote.listingDate, '2001-08-27')
+  assert.equal(quote.status, 'Normal')
+  assert.equal(quote.st, false)
+})

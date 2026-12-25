@@ -1,7 +1,8 @@
 /**
  * Hide K-line's watchlist tools from the model while the bundle watchlist owns
- * the tool surface. The restriction is applied to each agent's own layer so it
- * disappears with that agent and never changes the K-line client itself.
+ * the tool surface in every session preset. The restriction is applied to each
+ * agent's own layer so it disappears with that agent and never changes the
+ * K-line client itself.
  */
 export const name = '@dsh-ft/dsh-fft-watchlist/mask'
 
@@ -21,7 +22,7 @@ export function apply(ctx) {
   const live = new Set()
   const applyMask = agent => {
     try {
-      const deny = maskPlan(agent.ctx.tools.schemas(agent).map(tool => tool.name))
+      const deny = maskPlan(agent.ctx.tools.getAll(agent).map(tool => tool.name))
       if (deny.length === 0) return
       agent.ctx.tools.restrict({ deny })
       logger.info?.('watchlist.kline_tools_masked', { tools: deny.join(',') })

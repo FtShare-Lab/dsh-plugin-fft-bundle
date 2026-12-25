@@ -239,6 +239,7 @@ export function apply(ctx, config = {}) {
   const store = createWatchlistStore({
     stateFile: config.stateFile,
     preferencesFile: config.preferencesFile,
+    seedOnMissing: config.seedOnMissing !== false,
   })
   const partner = createPartnerService(store)
   if (typeof ctx.provide === 'function') {

@@ -31,13 +31,22 @@ export function defaultPreferencesFile(env = process.env) {
   return join(stateDirectory(env), 'preferences.json')
 }
 
-export function defaultWatchlist() {
+export const DEFAULT_WATCHLIST_ITEMS = [
+  { symbol: '600519.XSHG', name: '贵州茅台', groupId: 'default' },
+  { symbol: '300750.XSHE', name: '宁德时代', groupId: 'default' },
+  { symbol: '002594.XSHE', name: '比亚迪', groupId: 'default' },
+  { symbol: '600036.XSHG', name: '招商银行', groupId: 'default' },
+  { symbol: '300308.XSHE', name: '中际旭创', groupId: 'default' },
+  { symbol: '601899.XSHG', name: '紫金矿业', groupId: 'default' },
+]
+
+export function defaultWatchlist(seed = false) {
   return {
     version: WATCHLIST_VERSION,
     revision: 0,
     updated_at: 0,
     groups: [{ id: 'default', name: '默认分组' }],
-    items: [],
+    items: seed ? DEFAULT_WATCHLIST_ITEMS.map(item => ({ ...item })) : [],
     activeGroupId: 'default',
     sort: 'manual',
   }
@@ -198,6 +207,7 @@ async function writeJsonAtomic(path, value) {
 export function createWatchlistStore(options = {}) {
   const stateFile = resolve(options.stateFile ?? defaultStateFile())
   const preferencesFile = resolve(options.preferencesFile ?? defaultPreferencesFile())
+  const seedOnMissing = options.seedOnMissing === true
   const now = options.now ?? (() => Date.now())
   const write = options.write ?? writeJsonAtomic
   let queue = Promise.resolve()
@@ -210,7 +220,7 @@ export function createWatchlistStore(options = {}) {
   async function readState() {
     const read = await readJsonFile(stateFile)
     if (!read.ok) return read
-    if (read.value === undefined) return { ok: true, watchlist: defaultWatchlist() }
+    if (read.value === undefined) return { ok: true, watchlist: defaultWatchlist(seedOnMissing) }
     return normalizeWatchlist(read.value)
   }
 

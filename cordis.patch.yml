@@ -8,10 +8,12 @@
 #     service provider cannot be mounted from a preset, and client halves live
 #     in the profile's browser module graph;
 #   * everything that is only true in the finance working mode goes into
-#     `preset-ft-finance`: the FT persona, the prompt contract entry, the
-#     kline MCP client and the FtShare tool surface. That preset copies the
+#     `preset-ft-finance`: the FT persona, finance guidance, the kline MCP
+#     client, the FtShare tool surface and the plotting skill. That preset copies the
 #     official `standard` composition, because a preset's `plugins` list is
 #     complete and inherits nothing.
+#   * user-level watchlist tools and their K-line mask stay global so every
+#     session preset can read and manage the same watchlist.
 #
 # The preset's tool registrations are scoped to the preset subtree, so the
 # standard mode keeps none of them. That is what keeps `ftshare_*` and
@@ -52,6 +54,13 @@
     # Developer Tools Inspector，关闭底栏时释放槽位让 Inspector 恢复。
     - id: ft-watchlist
       name: '@dsh-ft/dsh-fft-watchlist'
+    # 自选工具属于用户级能力，不随会话 preset 切换：全局注册后标准模式、
+    # 金融模式及自定义模式都可调用 watchlist_*。掩码同样全局生效，避免
+    # 任意 preset 同时暴露 K 线自带的 get_watchlist / save_watchlist。
+    - id: ft-watchlist-tools
+      name: '@dsh-ft/dsh-fft-watchlist/tools'
+    - id: ft-watchlist-mask
+      name: '@dsh-ft/dsh-fft-watchlist/mask'
     # 工作台自身：宿主半在 `/api/ft-workbench` 回答「这份安装缺了什么」，浏览器半在
     # 「金融终端」设置页贡献一张只读自检卡。放在最后一行：它观察的是上面这些行的挂载
     # 状态与版本，行自己不需要先读任何东西（每次请求现读 loader）。
@@ -288,11 +297,6 @@
           # 生效，因此只影响金融模式。
           - id: ft-ftshare-project
             name: '@dsh-ft/dsh-fft-ftshare/project'
-          # 自选：工具挂 preset，遮蔽 K 线自选的 get/save，避免模型看到两套入口。
-          - id: ft-watchlist-tools
-            name: '@dsh-ft/dsh-fft-watchlist/tools'
-          - id: ft-watchlist-mask
-            name: '@dsh-ft/dsh-fft-watchlist/mask'
           # 把取数结果画成内联 SVG。随包分发一个 skill，模型按 persona 的
           # 触发语加载它；脚本只用 Python 标准库，不引入任何第三方依赖。
           # 挂在 preset 内：只有金融模式的 agent 能看到这个 skill。

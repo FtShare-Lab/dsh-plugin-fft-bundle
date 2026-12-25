@@ -102,7 +102,7 @@ export function parseQuoteRow(row, symbol) {
   }
   if (changePct !== undefined) changePct = Math.round(changePct * 10000) / 10000
   const asOf = asOfOf(row)
-  return {
+  const quote = {
     symbol,
     name: pickString(row, ['name', 'symbol_name', 'sec_name']),
     price: close,
@@ -110,6 +110,41 @@ export function parseQuoteRow(row, symbol) {
     ...(asOf === undefined ? {} : { asOf }),
     source: A_SOURCE,
   }
+  // Extra A-share snapshot fields used by the inline metrics and the detail card.
+  // Every ratio from ft_v1_daec_stocks is a fraction and is exposed in percent.
+  const ratios = {
+    amplitude: ['amplitude'],
+    turnoverRate: ['turnover_rate'],
+    bidAsk: ['bid_ask_ratio'],
+    d5: ['change_rate_day5'],
+    d10: ['change_rate_day10'],
+    d20: ['change_rate_day20'],
+    d60: ['change_rate_day60'],
+    d120: ['change_rate_day120'],
+    ytd: ['change_rate_ytd'],
+  }
+  for (const [key, names] of Object.entries(ratios)) {
+    const raw = pickNumber(row, names)
+    if (raw !== undefined) quote[key] = Math.round(raw * 100 * 10000) / 10000
+  }
+  const numbers = {
+    open: ['open'], high: ['high'], low: ['low'], avg: ['avg'], prevClose: ['prev_close'],
+    change: ['change'], volume: ['volume'], turnover: ['turnover'], pe: ['pe_ttm'],
+    marketCap: ['market_cap'], tradableCap: ['tradable_a_market_cap'], shares: ['shares'], floatShares: ['float_a_shares'],
+  }
+  for (const [key, names] of Object.entries(numbers)) {
+    const value = pickNumber(row, names)
+    if (value !== undefined) quote[key] = value
+  }
+  if (quote.change === undefined && quote.prevClose !== undefined) quote.change = Math.round((close - quote.prevClose) * 10000) / 10000
+  const board = pickString(row, ['board'])
+  const listingDate = pickString(row, ['listing_date'])
+  const status = pickString(row, ['status'])
+  if (board !== undefined) quote.board = board
+  if (listingDate !== undefined) quote.listingDate = listingDate
+  if (status !== undefined) quote.status = status
+  if (typeof row.st === 'boolean') quote.st = row.st
+  return quote
 }
 
 function parseDailyRows(rows, symbol, source) {

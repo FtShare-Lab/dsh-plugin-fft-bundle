@@ -123,3 +123,16 @@ test('preferences keep per-group bar selections and supported intervals', async 
     assert.deepEqual((await store.readPreferences()).preferences, { ...prefs, viewSort: 'name_desc', aiResearchTarget: 'current' })
   } finally { await cleanup() }
 })
+
+test('first-run seed fills only a missing document and keeps an existing empty list empty', async () => {
+  const { dir, cleanup } = await fixture()
+  try {
+    const seeded = createWatchlistStore({ stateFile: join(dir, 'watchlist-v1.json'), preferencesFile: join(dir, 'preferences.json'), seedOnMissing: true })
+    const fresh = await seeded.readState()
+    assert.deepEqual(fresh.watchlist.items.map(item => item.symbol), ['600519.XSHG', '300750.XSHE', '002594.XSHE', '600036.XSHG', '300308.XSHE', '601899.XSHG'])
+    await writeFile(join(dir, 'watchlist-v1.json'), JSON.stringify(defaultWatchlist()))
+    const existing = await seeded.readState()
+    assert.equal(existing.ok, true)
+    assert.equal(existing.watchlist.items.length, 0)
+  } finally { await cleanup() }
+})

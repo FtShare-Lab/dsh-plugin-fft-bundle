@@ -138,10 +138,15 @@ describe('dsh-fft-bundle', () => {
     for (const row of rows) {
       assert.equal(typeof row.id, 'string', `row ${row.id} needs a string id`)
       assert.equal(typeof row.name, 'string', `row ${row.id} needs a string name`)
-      // The bundle's own row names this package, which is not its own dependency.
-      const wired = manifest.dependencies[row.name] !== undefined
-        || HOST_PACKAGES.has(row.name)
-        || row.name === manifest.name
+      // A global subpath row (for example a package's `/tools` entry) is wired
+      // by the dependency on its package root. The bundle's own row names this
+      // package, which is not its own dependency.
+      const packageName = row.name.startsWith('@')
+        ? row.name.split('/').slice(0, 2).join('/')
+        : row.name.split('/')[0]
+      const wired = manifest.dependencies[packageName] !== undefined
+        || HOST_PACKAGES.has(packageName)
+        || packageName === manifest.name
       assert.ok(wired, `row ${row.id} names ${row.name} but it is not a dependency`)
     }
   })
