@@ -4,6 +4,30 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循
 [SemVer](https://semver.org/lang/zh-CN/)。
 
+## [1.6.1] - 2026-12-25
+
+自选新增行内行情指标、可独立展开的完整详情卡与全局可用的 Agent 工具，优化首次打开行情加载、交易时段外刷新、默认自选和详情卡视觉；修复新版 DSH 下自选工具掩码失效。自选组件升至 0.2.0。
+
+### Added
+
+- 自选行内展示成交额与5日/20日/今日涨跌
+- 单击自选行展开完整行情详情卡
+- 首次打开自动加载最新行情
+- 自选工具在所有会话模式全局可用
+
+### Changed
+
+- 自选详情背景改为与展开行一致的透明浅底色
+- README 展示金融模式新增自选面板与行情条
+
+### Fixed
+
+- 修复新版DSH下自选工具掩码失效
+
+### Components
+
+- `@dsh-ft/dsh-fft-watchlist`：0.1.0 → 0.2.0
+
 ## [1.6.0] - 2026-12-24
 
 新增用户自选工作台：右侧栏与底栏展示 A 股、港股和美股行情，支持分组、拖拽排序、搜索多选添加、批量 AI 研究与提示词编辑、合作接口和迷你星轨；运行环境卡收敛为只显示 Python 环境状态，并在 K 线未就绪或不可用时提供 Agent 直达入口；金融工作台预置示例新增模拟交易引导。依赖下界抬到 settings 0.8.7、paper 0.14.0。
@@ -708,3 +732,4 @@ K 线改由上游 `0.6.11` 提供，FT 定制构建退场；本次只更新装�
 [1.5.3]: https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/compare/v1.5.2...v1.5.3
 [1.5.4]: https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/compare/v1.5.3...v1.5.4
 [1.6.0]: https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/compare/v1.5.4...v1.6.0
+[1.6.1]: https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/compare/v1.6.0...v1.6.1
