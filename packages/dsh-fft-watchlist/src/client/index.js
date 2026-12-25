@@ -227,7 +227,7 @@ window.__ModuleLoader__.load({
   .ftw-inline-metric.is-d5 { display: none; }
   .ftw-spark-slot.is-daily svg { width: 48px; }
 }
-.ftw-detail-panel { padding: 10px 10px 12px; border-bottom: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,.06)); border-radius: 0 0 8px 8px; background: color-mix(in srgb, var(--dsw-alias-label-primary, #1f2329) 2.5%, var(--dsw-alias-bg-layer-2, #fff)); animation: ftw-detail-in .18s ease both; }
+.ftw-detail-panel { padding: 10px 10px 12px; border-bottom: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,.06)); border-radius: 0 0 8px 8px; background: color-mix(in srgb, var(--ftw-accent-text) 7%, transparent); animation: ftw-detail-in .18s ease both; }
 @keyframes ftw-detail-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 .ftw-detail-layout { display: grid; grid-template-columns: minmax(0, 280px) minmax(0, 1fr); gap: 14px; align-items: stretch; }
 .ftw-detail-left { min-width: 0; display: flex; flex-direction: column; }
