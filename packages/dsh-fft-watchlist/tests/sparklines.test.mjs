@@ -123,3 +123,33 @@ test('keyed daily budget is only a defensive daily cap and cached entries surviv
   assert.equal(fourth.sparklines.length, 2)
   assert.equal(dailyCalls, 4)
 })
+
+test('missing Key returns key_required without latching symbols or caching an empty day', async () => {
+  const calls = []
+  let block = true
+  const service = createSparklineService({
+    clock: () => NOW,
+    resolveKey: () => undefined,
+    getData: () => ({
+      async call(name, args) {
+        calls.push(args.symbol)
+        if (block) return { ok: false, state: 'denied', rows: [], notice: { code: 'FTSHARE_KEY_REQUIRED', message: '需要 FtShare Key，请在设置页配置后继续。' } }
+        return { ok: true, state: 'available', rows: dailyRows(100) }
+      },
+    }),
+  })
+  const denied = await service.fetchSparklines(SYMBOLS)
+  assert.equal(denied.ok, false)
+  assert.equal(denied.error, 'key_required')
+  assert.equal(denied.reason, 'key_required')
+  assert.deepEqual(denied.sparklines, [])
+  assert.deepEqual(denied.attempted, [], 'denied symbols must not be reported as attempted')
+  assert.deepEqual(denied.deferred, SYMBOLS)
+  assert.equal(calls.length, 1, 'stop after the first local denial')
+  block = false
+  const recovered = await service.fetchSparklines(SYMBOLS.slice(0, 3))
+  assert.equal(recovered.ok, true)
+  assert.equal(recovered.sparklines.length, 3)
+  assert.deepEqual(recovered.attempted, SYMBOLS.slice(0, 3))
+  assert.equal(calls.length, 4)
+})

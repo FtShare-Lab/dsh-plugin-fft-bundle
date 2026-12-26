@@ -1,0 +1,106 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { test } from 'node:test'
+
+const root = new URL('../', import.meta.url)
+const source = readFileSync(new URL('./src/client/index.js', root), 'utf8')
+const built = readFileSync(new URL('./lib/client.js', root), 'utf8')
+const slice = (from, to) => {
+  const start = source.indexOf(from)
+  const end = source.indexOf(to, start)
+  assert.ok(start >= 0 && end > start, `missing slice: ${from}`)
+  return source.slice(start, end)
+}
+
+test('watchlist client build ships the Key guide', () => {
+  assert.equal(built, source, 'lib/client.js must be rebuilt from src')
+})
+
+test('Key guide card keeps the approved lead, FT pill CTA and settings button', () => {
+  const card = slice('function KeyGuideCard', 'function BarIcon')
+  assert.ok(card.includes("'免费获取 FtShare Key 即可使用'"), 'lead keeps the approved sentence verbatim')
+  assert.equal(card.match(/免费/gu).length, 1, '免费 appears only once in the card; the buttons must not repeat it')
+  assert.ok(card.includes("'获取 FtShare Key'"), 'primary action idle label')
+  assert.ok(card.includes("'有智能的金融数据'"), 'primary action keeps the paper-trading slogan flip')
+  assert.ok(card.includes('h(FtBrandMark)'), 'primary action is the former paper-trading FT brand pill')
+  assert.ok(card.includes('href: FTSHARE_KEY_APPLY_URL'), 'primary action links to the official application page')
+  assert.ok(card.includes("target: '_blank'"))
+  assert.ok(card.includes("rel: 'noopener noreferrer'"))
+  assert.ok(card.includes("'已有 Key？打开设置'"), 'settings jump remains a real button')
+  assert.ok(card.includes('onClick: openSettings'))
+  assert.ok(card.includes('h(CloseIcon)'), 'top-right close collapses the card')
+  assert.ok(card.includes('settingsFailed') && card.includes("role: 'status'"), 'grey path hint is a status tied to jump failure')
+  assert.ok(card.includes("'请在右下角「设置 → 金融终端 」配置'"), 'fallback copy is the annotated wording')
+  assert.ok(!card.includes('已有 Key？在 设置'), 'old always-visible grey hint is gone')
+  assert.ok(!card.includes("h('strong'") && !card.includes("h('b'"), 'no bold emphasis on 免费')
+  for (const forbidden of ['匿名', '试用', '免费体验', '倒计时', '临时窗口', '免 Key']) {
+    assert.ok(!card.includes(forbidden), `visible card copy must not contain ${forbidden}`)
+  }
+})
+
+test('Key guide card keeps the blue palette, an aligned icon and the FT pill styling', () => {
+  assert.ok(source.includes('--ftw-key-blue: light-dark(#3565eb, #6f96ff)'))
+  assert.ok(source.includes('--ftw-key-blue-soft: light-dark(#eef3ff, #182238)'))
+  assert.ok(source.includes('--ftw-key-blue-border: light-dark(#c3d3ff, #344a78)'))
+  const body = slice('.ftw-key-card-body {', '.ftw-key-card-icon {')
+  assert.ok(body.includes('display: flex') && body.includes('align-items: center'), 'icon centres against the whole card body')
+  const cta = slice('.ftw-key-cta {', '.ftw-key-cta::before {')
+  assert.ok(cta.includes('font: inherit') && cta.includes('font-size: 12px') && cta.includes('font-weight: 500'))
+  assert.ok(cta.includes('border-radius: 999px'))
+  assert.ok(cta.includes('background: transparent'), 'idle pill is the quiet outline, not a filled rectangle')
+  const before = slice('.ftw-key-cta::before {', '.ftw-key-cta:hover,')
+  assert.ok(before.includes('opacity: 0'))
+  assert.ok(before.includes('linear-gradient(120deg, #3b6bff 0%, #6a5cff 50%, #9a5cff 100%)'))
+  assert.ok(source.includes('.ftw-key-cta:hover::before, .ftw-key-cta:focus-visible::before { opacity: 1; }'))
+  assert.ok(source.includes('.ftw-key-swap { display: inline-grid'))
+  assert.ok(source.includes('.ftw-key-hover { transform: translateY(100%); }'))
+  const settings = slice('.ftw-key-settings {', '.ftw-key-settings:hover {')
+  assert.ok(settings.includes('border-radius: 4px') && settings.includes('background: transparent'))
+  const hint = slice('.ftw-key-hint {', '.ftw-key-card-close {')
+  assert.ok(hint.includes('font-size: 11px'))
+  assert.ok(hint.includes('color: var(--dsw-alias-label-tertiary'))
+})
+
+test('settings bridge mirrors host clicks and reports failure instead of throwing', () => {
+  const bridge = slice('const FTW_KEY_SETTINGS_LABELS', 'function KeyIcon()')
+  assert.ok(bridge.includes("querySelectorAll('button[aria-haspopup=\"dialog\"]')"), 'direct settings trigger is tried first')
+  assert.ok(bridge.includes("label === '账号菜单' || label === 'Account menu'"), 'account launcher is the host fallback')
+  assert.ok(bridge.includes("menu.querySelectorAll('button[role=\"menuitem\"]')"), 'settings item comes from the account menu')
+  assert.ok(bridge.includes("[data-shortcut-modal=\"settings\"]"), 'settings dialog is located by its stable marker')
+  assert.ok(bridge.includes("['金融终端', 'FT Terminal']"), 'both localized section labels are handled')
+  assert.ok(bridge.includes("dialog.querySelector('#ftshare-api-key')"), 'existing Key input is focused')
+  assert.ok(bridge.includes('if (document.activeElement === target) return true'), 'success means focus actually landed')
+  assert.ok(bridge.includes('for (const delay of [180, 120, 160])'), 'retries after the settings shell automatic focus effect')
+  assert.ok(!bridge.includes('return document.activeElement === input'), 'never reports success before a retry lands')
+  assert.ok(bridge.includes('if (dialog === undefined) return false'), 'missing UI fails soft so the card reveals the hint')
+  assert.ok(!bridge.includes('setNativeValue') && !bridge.includes('localStorage'), 'bridge never writes a Key or settings value')
+})
+
+test('the guide lives only in the workbench, never in the bottom bar', () => {
+  const bottomBar = slice('function BottomBar()', '// ----------------------------------------------------- inline detail card')
+  assert.ok(!bottomBar.includes('ftw-key'), 'bottom bar gets no Key card, chip or guidance')
+  const tab = slice('const canOpenKline = hasKlineNavigation()', 'exports.apply = apply')
+  assert.ok(tab.includes('h(KeyGuideCard)'))
+  assert.ok(tab.includes("className: 'ftw-key-chip'"))
+  assert.ok(tab.includes('keyRequired && !keyCardDismissed'))
+})
+
+test('structured key_required drives quotes, search and sparklines with recovery', () => {
+  const quotes = slice('async function refreshQuotes', 'function cloneState')
+  assert.ok(quotes.includes("body.reason === 'key_required'"))
+  assert.ok(quotes.includes('markKeyRequired()'))
+  assert.ok(quotes.includes('markKeyAvailable()'))
+  assert.ok(quotes.includes('stale: true'))
+  assert.ok(quotes.includes('if (keyRequired && !force) return'))
+  const search = slice('const body = await readJson(SEARCH_ROUTE', '}, [symbol, composing, keyRequired])')
+  assert.ok(search.includes("body.reason === 'key_required'"))
+  assert.ok(search.includes('revealKeyCard()'))
+  assert.ok(search.includes('markKeyAvailable()'))
+  assert.ok(search.includes("setSearchError('')"))
+  const spark = slice('async function requestSparklines', 'function manualRefresh')
+  assert.ok(spark.includes("body?.reason === 'key_required'"))
+  assert.ok(spark.includes('markKeyRequired()'))
+  assert.ok(spark.includes('if (keyRequired) return'))
+  assert.ok(source.includes("setInterval(() => {"), 'blocked state has a slow local recovery probe')
+  assert.ok(source.includes('stopKeyProbe()'), 'unload releases the recovery timer')
+})

@@ -10,6 +10,17 @@ const US_SYMBOL = /^([A-Z][A-Z0-9._-]{0,15})\.(?:US|NASDAQ|NYSE)$/iu
 const A_SOURCE = 'ft_v1_daec_stocks'
 const HK_SOURCE = 'ft_v2_hk_hk_candlesticks'
 const US_SOURCE = 'ft_v1_eastmoney_us_stock_daily_ohlc'
+const KEY_REQUIRED_CODE = 'FTSHARE_KEY_REQUIRED'
+const KEY_REQUIRED_MESSAGE = '需要 FtShare Key，请在设置页配置后继续。'
+
+/**
+ * The shared FtShare layer denies locally when no Key is saved. Keep that
+ * cause distinct from network/upstream failures so the panel can explain what
+ * to do and skip gateway retry backoff.
+ */
+function keyRequiredOf(result) {
+  return result?.notice?.code === KEY_REQUIRED_CODE || result?.reason === 'key_required'
+}
 
 export function aShareCode(symbol) {
   const match = A_SHARE.exec(String(symbol).trim())
@@ -228,11 +239,20 @@ export function createQuoteService({ getData, ttlMs = 30_000, clock = Date.now }
         return { ok: false, error: 'quote_fetch_failed', message: error instanceof Error ? error.message : String(error) }
       }
       if (!result?.ok || result.state === 'denied' || result.state === 'failed') {
-        if (cached !== undefined) return { ...cached.value, stale: true }
+        const keyRequired = keyRequiredOf(result)
+        if (cached !== undefined) {
+          return {
+            ...cached.value,
+            stale: true,
+            quotes: (cached.value.quotes ?? []).map(quote => ({ ...quote, stale: true })),
+            ...(keyRequired ? { reason: 'key_required', message: result?.notice?.message ?? KEY_REQUIRED_MESSAGE } : {}),
+          }
+        }
         return {
           ok: false,
-          error: 'quote_fetch_failed',
+          error: keyRequired ? 'key_required' : 'quote_fetch_failed',
           message: result?.notice?.message ?? '行情接口不可用',
+          ...(keyRequired ? { reason: 'key_required' } : {}),
         }
       }
       const rows = flatten(result.rows ?? [])
@@ -274,6 +294,7 @@ export function createQuoteService({ getData, ttlMs = 30_000, clock = Date.now }
     }
     const quotes = []
     const errors = []
+    let keyRequired = false
     for (const symbol of symbols) {
       const key = `${market}:${symbol}`
       const cached = cache.get(key)
@@ -317,6 +338,7 @@ export function createQuoteService({ getData, ttlMs = 30_000, clock = Date.now }
                 page_size: 200,
               })
               if (!page?.ok || page.state === 'denied' || page.state === 'failed') {
+                if (keyRequiredOf(page)) keyRequired = true
                 errors.push(page?.notice?.message ?? '行情接口不可用')
                 break
               }
@@ -328,6 +350,7 @@ export function createQuoteService({ getData, ttlMs = 30_000, clock = Date.now }
             result = { ok: rows.length > 0, state: rows.length > 0 ? 'available' : 'failed', rows }
           }
           if (!result?.ok || result.state === 'denied' || result.state === 'failed') {
+            if (keyRequiredOf(result)) keyRequired = true
             errors.push(result?.notice?.message ?? '行情接口不可用')
             return cached?.quote
           }
@@ -352,7 +375,12 @@ export function createQuoteService({ getData, ttlMs = 30_000, clock = Date.now }
       }
     }
     if (quotes.length === 0 && errors.length > 0) {
-      return { ok: false, error: 'quote_fetch_failed', message: errors[0] }
+      return {
+        ok: false,
+        error: keyRequired ? 'key_required' : 'quote_fetch_failed',
+        message: errors[0],
+        ...(keyRequired ? { reason: 'key_required' } : {}),
+      }
     }
     return {
       ok: true,
@@ -360,6 +388,7 @@ export function createQuoteService({ getData, ttlMs = 30_000, clock = Date.now }
       fetchedAt: new Date(clock()).toISOString(),
       source: market === 'HK' ? HK_SOURCE : US_SOURCE,
       ...(errors.length > 0 ? { notice: errors[0] } : {}),
+      ...(keyRequired ? { reason: 'key_required', message: errors[0] ?? KEY_REQUIRED_MESSAGE } : {}),
     }
   }
 
@@ -381,8 +410,9 @@ export function createQuoteService({ getData, ttlMs = 30_000, clock = Date.now }
       const quotes = results.flatMap(result => result.quotes ?? [])
       const failures = results.filter(result => result.ok === false)
       if (quotes.length === 0 && failures.length > 0 && results.every(result => result.ok === false || result.skipped === true)) {
-        return failures[0]
+        return results.find(result => result.reason === 'key_required') ?? failures[0]
       }
+      const keyBlocked = results.find(result => result.reason === 'key_required')
       return {
         ok: true,
         quotes,
@@ -390,6 +420,7 @@ export function createQuoteService({ getData, ttlMs = 30_000, clock = Date.now }
         ...(results.some(result => result.cached === true) ? { cached: true } : {}),
         ...(results.some(result => result.stale === true) ? { stale: true } : {}),
         ...(failures.length > 0 ? { notice: failures[0].message } : {}),
+        ...(keyBlocked !== undefined ? { reason: 'key_required', message: keyBlocked.message ?? KEY_REQUIRED_MESSAGE } : {}),
       }
     },
   })

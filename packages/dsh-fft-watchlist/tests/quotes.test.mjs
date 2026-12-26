@@ -152,3 +152,53 @@ test('A-share snapshot exposes inline metrics and full detail fields in percent'
   assert.equal(quote.status, 'Normal')
   assert.equal(quote.st, false)
 })
+
+const KEY_DENIED = { ok: false, state: 'denied', rows: [], notice: { code: 'FTSHARE_KEY_REQUIRED', message: '需要 FtShare Key，请在设置页配置后继续。', retryable: false } }
+
+test('missing Key is reported as key_required for A-share quotes instead of a generic provider failure', async () => {
+  let calls = 0
+  const service = createQuoteService({
+    clock: () => 1_700_000_000_000,
+    getData: () => ({ async call() { calls += 1; return KEY_DENIED } }),
+  })
+  const result = await service.fetchQuotes(['600519.XSHG'])
+  assert.equal(result.ok, false)
+  assert.equal(result.error, 'key_required')
+  assert.equal(result.reason, 'key_required')
+  assert.equal(result.message, KEY_DENIED.notice.message)
+  assert.equal(calls, 1)
+})
+
+test('missing Key keeps stale cached quotes marked as previous data and still reports the cause', async () => {
+  let block = false
+  const service = createQuoteService({
+    clock: () => 0,
+    ttlMs: 0,
+    getData: () => ({
+      async call() {
+        if (block) return KEY_DENIED
+        return { ok: true, state: 'available', rows: [{ symbol_id: '600519', close: 10, change_rate: 0.01 }] }
+      },
+    }),
+  })
+  await service.fetchQuotes(['600519.XSHG'])
+  block = true
+  const stale = await service.fetchQuotes(['600519.XSHG'])
+  assert.equal(stale.ok, true)
+  assert.equal(stale.stale, true)
+  assert.equal(stale.reason, 'key_required')
+  assert.equal(stale.quotes[0].price, 10)
+  assert.equal(stale.quotes[0].stale, true)
+})
+
+test('missing Key is reported for HK daily quotes too', async () => {
+  const service = createQuoteService({
+    clock: () => 0,
+    ttlMs: 0,
+    getData: () => ({ async call() { return KEY_DENIED } }),
+  })
+  const result = await service.fetchQuotes(['00700.HK'])
+  assert.equal(result.ok, false)
+  assert.equal(result.error, 'key_required')
+  assert.equal(result.reason, 'key_required')
+})

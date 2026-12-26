@@ -8,6 +8,8 @@
 import { aShareCode } from './quotes.js'
 
 const DAILY_SOURCE = 'ft_v1_stock_candlesticks'
+const KEY_REQUIRED_CODE = 'FTSHARE_KEY_REQUIRED'
+const KEY_REQUIRED_MESSAGE = '需要 FtShare Key，请在设置页配置后继续。'
 
 function pickNumber(row, keys) {
   for (const key of keys) {
@@ -117,10 +119,12 @@ export function createSparklineService({
 
   async function fetchDaily(symbol, day) {
     const cached = cachedDaily(symbol, day)
-    if (cached !== undefined) return cached.data
+    if (cached !== undefined) return { line: cached.data }
     const data = getData()
-    if (data === undefined || typeof data.call !== 'function') return undefined
+    if (data === undefined || typeof data.call !== 'function') return { line: undefined }
     let line
+    let keyRequired = false
+    let keyMessage
     try {
       const result = await data.call(DAILY_SOURCE, {
         symbol,
@@ -131,7 +135,10 @@ export function createSparklineService({
         // The v1 gateway accepts lowercase variants; `Forward` is rejected.
         adjust_kind: 'forward',
       })
-      if (result?.ok && result.state !== 'denied' && result.state !== 'failed') {
+      if (result?.notice?.code === KEY_REQUIRED_CODE || result?.reason === 'key_required') {
+        keyRequired = true
+        keyMessage = result.notice?.message
+      } else if (result?.ok && result.state !== 'denied' && result.state !== 'failed') {
         const bars = []
         for (const row of flatten(result.rows ?? [])) {
           const date = dateOf(row)
@@ -161,8 +168,11 @@ export function createSparklineService({
     } catch {
       line = undefined
     }
+    // A missing Key is configuration state, not a transient fetch failure:
+    // never cache the hole, so the same session recovers after Key setup.
+    if (keyRequired) return { keyRequired: true, message: keyMessage }
     dailyCache.set(symbol, { day, data: line ?? null })
-    return line ?? null
+    return { line: line ?? null }
   }
 
   return Object.freeze({
@@ -206,6 +216,7 @@ export function createSparklineService({
         remaining.push(symbol)
       }
       let fetchedThisRequest = 0
+      let keyBlockedMessage
       for (const symbol of remaining) {
         if (fetchedThisRequest >= maxNewPerRequest) break
         const data = getData()
@@ -220,8 +231,30 @@ export function createSparklineService({
         attempted.add(symbol)
         fetchedThisRequest += 1
         budget.used += 1
-        const line = await fetchDaily(symbol, day)
-        if (line !== undefined && line !== null) lines.push(line)
+        const fetched = await fetchDaily(symbol, day)
+        if (fetched.keyRequired === true) {
+          // Do not mark the denied symbol as requested in the client and do
+          // not spend the local defensive budget for a call that never went out.
+          attempted.delete(symbol)
+          budget.used = Math.max(0, budget.used - 1)
+          keyBlockedMessage = fetched.message ?? KEY_REQUIRED_MESSAGE
+          break
+        }
+        if (fetched.line !== undefined && fetched.line !== null) lines.push(fetched.line)
+      }
+      if (keyBlockedMessage !== undefined) {
+        return {
+          ok: false,
+          error: 'key_required',
+          reason: 'key_required',
+          message: keyBlockedMessage,
+          sparklines: lines,
+          attempted: [...attempted],
+          deferred: unique.filter(symbol => !attempted.has(symbol)),
+          mode: 'daily',
+          tier,
+          fetchedAt: new Date(now).toISOString(),
+        }
       }
       return {
         ok: true,

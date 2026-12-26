@@ -30,6 +30,102 @@ window.__ModuleLoader__.load({
     const DEFAULT_BAR_ITEMS = 3
     const SETTINGS_LABEL = '自选行情'
     const FINANCE_PRESET_ID = 'ft-finance'
+    const FTSHARE_KEY_APPLY_URL = 'https://ftai.chat/?utm_source=dsh-fft&utm_medium=AI&utm_campaign=dsh'
+
+    // Private host DOM bridge for the Key card's secondary action. The host
+    // exposes openSection only to its own settings slots; this mirrors the
+    // user's clicks (account menu -> settings -> 金融终端) and only focuses the
+    // existing Key input. Any missing anchor returns false so the card can
+    // reveal the grey text fallback instead of failing silently.
+    const FTW_KEY_SETTINGS_LABELS = ['金融终端', 'FT Terminal']
+    function ftwWaitForDom(predicate, timeoutMs) {
+      return new Promise(resolve => {
+        const immediate = predicate()
+        if (immediate !== undefined && immediate !== null) { resolve(immediate); return }
+        if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') { resolve(undefined); return }
+        let done = false
+        let timer
+        const finish = value => {
+          if (done) return
+          done = true
+          observer.disconnect()
+          clearTimeout(timer)
+          resolve(value)
+        }
+        const observer = new MutationObserver(() => {
+          const found = predicate()
+          if (found !== undefined && found !== null) finish(found)
+        })
+        observer.observe(document.documentElement, { childList: true, subtree: true })
+        timer = setTimeout(() => finish(undefined), timeoutMs)
+      })
+    }
+    function ftwSettingsDialog() {
+      return document.querySelector('[data-shortcut-modal="settings"]') || undefined
+    }
+    async function ftwOpenKeySettings() {
+      if (typeof document === 'undefined') return false
+      let dialog = ftwSettingsDialog()
+      if (dialog === undefined) {
+        const direct = [...document.querySelectorAll('button[aria-haspopup="dialog"]')].find(button => {
+          const label = (button.getAttribute('aria-label') || '').trim()
+          return (label === '设置' || label === 'Settings') && button.getClientRects().length > 0
+        })
+        if (direct !== undefined) {
+          direct.click()
+          dialog = await ftwWaitForDom(ftwSettingsDialog, 1400)
+        }
+      }
+      if (dialog === undefined) {
+        const account = [...document.querySelectorAll('button[aria-haspopup="menu"]')].find(button => {
+          const label = (button.getAttribute('aria-label') || '').trim()
+          return label === '账号菜单' || label === 'Account menu'
+        })
+        if (account !== undefined) {
+          const wasOpen = account.getAttribute('aria-expanded') === 'true'
+          if (!wasOpen) account.click()
+          const item = await ftwWaitForDom(() => {
+            for (const menu of document.querySelectorAll('[role="menu"]')) {
+              for (const button of menu.querySelectorAll('button[role="menuitem"]')) {
+                const text = (button.innerText || '').replace(/\s+/g, ' ').trim()
+                if (/^(设置|Settings)(\s|$)/.test(text)) return button
+              }
+            }
+            return undefined
+          }, 1000)
+          if (item !== undefined) {
+            item.click()
+            dialog = await ftwWaitForDom(ftwSettingsDialog, 1800)
+          }
+          if (dialog === undefined && !wasOpen && account.getAttribute('aria-expanded') === 'true') account.click()
+        }
+      }
+      if (dialog === undefined) return false
+      const section = await ftwWaitForDom(() => {
+        for (const button of dialog.querySelectorAll('button')) {
+          const text = (button.innerText || '').replace(/\s+/g, ' ').trim()
+          if (FTW_KEY_SETTINGS_LABELS.includes(text)) return button
+        }
+        return undefined
+      }, 1000)
+      if (section === undefined) return false
+      section.click()
+      const input = await ftwWaitForDom(() => dialog.querySelector('#ftshare-api-key') || undefined, 1600)
+      if (input === undefined || input === null) return false
+      // Switching sections re-renders the settings shell and its automatic
+      // focus effect claims the clicked nav button just after our first focus.
+      // Wait for that commit, then retry until focus is actually on the input.
+      for (const delay of [180, 120, 160]) {
+        await new Promise(resolve => setTimeout(resolve, delay))
+        const target = dialog.querySelector('#ftshare-api-key')
+        if (!target) continue
+        if (typeof target.scrollIntoView === 'function') target.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+        target.focus({ preventScroll: true })
+        if (document.activeElement === target) return true
+      }
+      return false
+    }
+
 
     const CSS = `
 .ftw-tab, .ftw-settings, .ftw-bar { --ftw-accent-text: color-mix(in srgb, var(--dsw-alias-brand-primary, #4f7cff) 72%, var(--dsw-alias-label-primary, #1f2329)); --ftw-accent-hover: color-mix(in srgb, var(--dsw-alias-brand-primary, #4f7cff) 48%, var(--dsw-alias-label-primary, #1f2329)); --ftw-ai-purple: #8b5cf6; --ftw-up: color-mix(in srgb, var(--dsw-alias-state-error-primary, #e11d48) 64%, var(--dsw-alias-bg-layer-2, #ffffff)); --ftw-down: color-mix(in srgb, var(--dsw-alias-state-success-primary, #16a34a) 64%, var(--dsw-alias-bg-layer-2, #ffffff)); --ftw-flat: color-mix(in srgb, var(--dsw-alias-label-primary, #1f2329) 58%, var(--dsw-alias-bg-layer-2, #ffffff)); }
@@ -142,6 +238,55 @@ window.__ModuleLoader__.load({
 .ftw-settings-info { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 13px; height: 13px; margin-top: 2px; border: 1px solid currentColor; border-radius: 50%; font-size: 8px; font-weight: 700; line-height: 1; }
 @media (max-width: 560px) { .ftw-settings-card { gap: 10px; padding: 10px 12px; } .ftw-seg-btn { padding: 4px 8px; } .ftw-settings-select { min-width: 94px; } }
 .ftw-settings-note { color: var(--dsw-alias-label-tertiary, #9ca3af); font-size: 11px; }
+/* FtShare Key guidance: one blue card above the quote list. The key icon is
+   centred against the whole card; the primary action is the FT brand pill
+   moved here from paper-trading, with its gradient/slogan hover preserved. */
+.ftw-tab { --ftw-key-blue: light-dark(#3565eb, #6f96ff); --ftw-key-blue-hover: light-dark(#2a55d4, #8aabff); --ftw-key-blue-ink: light-dark(#ffffff, #0d1730); --ftw-key-blue-soft: light-dark(#eef3ff, #182238); --ftw-key-blue-soft-deep: light-dark(#dce7ff, #213050); --ftw-key-blue-border: light-dark(#c3d3ff, #344a78); }
+.ftw-key-card { position: relative; isolation: isolate; overflow: hidden; margin: 9px 0 3px; padding: 16px 18px 14px; border: 1px solid var(--ftw-key-blue-border); border-radius: 12px; background: radial-gradient(120% 150% at 100% 0%, color-mix(in srgb, var(--ftw-key-blue) 17%, transparent) 0%, transparent 58%), linear-gradient(148deg, var(--ftw-key-blue-soft) 0%, color-mix(in srgb, var(--ftw-key-blue-soft) 52%, var(--dsw-alias-bg-layer-1, #ffffff)) 100%); box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 55%, transparent), 0 10px 24px -20px color-mix(in srgb, var(--ftw-key-blue) 68%, transparent); animation: ftw-key-rise .22s ease both; }
+.ftw-key-card::after { content: ""; position: absolute; z-index: -1; right: -46px; top: -52px; width: 148px; height: 148px; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--ftw-key-blue) 24%, transparent); box-shadow: 0 0 0 18px color-mix(in srgb, var(--ftw-key-blue) 5%, transparent), 0 0 0 37px color-mix(in srgb, var(--ftw-key-blue) 3.5%, transparent); pointer-events: none; }
+.ftw-key-card-body { display: flex; align-items: center; gap: 11px; padding-right: 20px; }
+.ftw-key-card-icon { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 10px; background: linear-gradient(145deg, color-mix(in srgb, var(--ftw-key-blue) 82%, #9bb8ff) 0%, var(--ftw-key-blue) 100%); color: var(--ftw-key-blue-ink); box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--ftw-key-blue) 72%, transparent); }
+.ftw-key-card-icon svg { width: 19px; height: 19px; display: block; }
+.ftw-key-card-main { flex: 1 1 auto; min-width: 0; }
+.ftw-key-lead { margin: 0; color: var(--dsw-alias-label-primary, #1f2329); font-size: 15.5px; font-weight: 600; line-height: 1.5; letter-spacing: -.005em; word-break: keep-all; overflow-wrap: anywhere; }
+.ftw-key-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 9px; margin-top: 12px; }
+/* Paper-trading's former header brand pill, moved inside the Key card. */
+.ftw-key-cta { position: relative; display: inline-flex; align-items: center; gap: 7px; flex: 0 0 auto; max-width: 100%; padding: 4px 12px 4px 9px; border-radius: 999px; overflow: hidden; border: 0.5px solid var(--dsw-alias-border-l2, rgba(45,49,66,.18)); background: transparent; color: var(--dsw-alias-label-secondary, #49525f); font: inherit; font-size: 12px; font-weight: 500; line-height: normal; text-decoration: none; white-space: nowrap; cursor: pointer; transition: color .24s ease, border-color .24s ease, box-shadow .24s ease; }
+.ftw-key-cta::before { content: ""; position: absolute; inset: 0; z-index: 0; opacity: 0; background: linear-gradient(120deg, #3b6bff 0%, #6a5cff 50%, #9a5cff 100%); transition: opacity .24s ease; }
+.ftw-key-cta:hover, .ftw-key-cta:focus-visible { color: #ffffff; border-color: transparent; box-shadow: 0 2px 14px -4px rgba(88,92,255,.55); outline: none; }
+.ftw-key-cta:hover::before, .ftw-key-cta:focus-visible::before { opacity: 1; }
+.ftw-key-mark { width: 16px; height: 16px; flex: 0 0 auto; position: relative; z-index: 1; opacity: .78; transition: filter .24s ease, opacity .24s ease; }
+.ftw-key-cta:hover .ftw-key-mark, .ftw-key-cta:focus-visible .ftw-key-mark { filter: brightness(0) invert(1); opacity: .95; }
+.ftw-key-swap { display: inline-grid; position: relative; z-index: 1; overflow: hidden; height: 18px; align-items: center; }
+.ftw-key-swap > span { grid-area: 1/1; white-space: nowrap; transition: transform .34s cubic-bezier(.22,.61,.36,1), opacity .18s ease; }
+.ftw-key-idle { transform: translateY(0); }
+.ftw-key-hover { transform: translateY(100%); }
+.ftw-key-cta:hover .ftw-key-idle, .ftw-key-cta:focus-visible .ftw-key-idle { transform: translateY(-100%); opacity: 0; }
+.ftw-key-cta:hover .ftw-key-hover, .ftw-key-cta:focus-visible .ftw-key-hover { transform: translateY(0); }
+.ftw-key-arrow { width: 11px; height: 11px; flex: 0 0 auto; position: relative; z-index: 1; display: block; transition: transform .24s ease; }
+.ftw-key-cta:hover .ftw-key-arrow, .ftw-key-cta:focus-visible .ftw-key-arrow { transform: translate(1px, -1px); }
+.ftw-key-settings { display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 5px 9px; border: 0.5px solid var(--dsw-alias-border-l2, rgba(45,49,66,.18)); border-radius: 4px; background: transparent; color: var(--dsw-alias-label-primary, #1f2329); font: inherit; font-size: 12px; line-height: 1.5; white-space: nowrap; cursor: pointer; transition: border-color .16s ease, color .16s ease, background-color .16s ease; }
+.ftw-key-settings:hover { border-color: var(--ftw-key-blue); background: color-mix(in srgb, var(--ftw-key-blue) 7%, transparent); }
+.ftw-key-settings:disabled { opacity: .6; cursor: default; }
+.ftw-key-settings svg { width: 12px; height: 12px; flex: 0 0 auto; display: block; }
+.ftw-key-hint { flex: 1 1 100%; margin: 0; color: var(--dsw-alias-label-tertiary, #8b93a1); font-size: 11px; line-height: 1.55; }
+.ftw-key-card-close { position: absolute; top: 8px; right: 8px; z-index: 2; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 5px; background: transparent; color: var(--dsw-alias-label-tertiary, #8b93a1); cursor: pointer; line-height: 0; transition: background-color .16s ease, color .16s ease; }
+.ftw-key-card-close:hover { background: color-mix(in srgb, var(--ftw-key-blue) 9%, transparent); color: var(--dsw-alias-label-primary, #1f2329); }
+.ftw-key-card-close svg { width: 10px; height: 10px; display: block; }
+.ftw-key-chip { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px 3px 6px; border: 0.5px solid var(--ftw-key-blue-border); border-radius: 4px; background: var(--ftw-key-blue-soft); color: var(--ftw-key-blue); font: inherit; font-size: 11.5px; font-weight: 500; line-height: 1.5; white-space: nowrap; cursor: pointer; transition: border-color .16s ease, background-color .16s ease; }
+.ftw-key-chip svg { width: 13px; height: 13px; flex: 0 0 auto; display: block; }
+.ftw-key-chip:hover { border-color: var(--ftw-key-blue); background: var(--ftw-key-blue-soft-deep); }
+.ftw-key-settings:focus-visible, .ftw-key-card-close:focus-visible, .ftw-key-chip:focus-visible { outline: 2px solid color-mix(in srgb, var(--ftw-key-blue) 62%, var(--dsw-alias-label-primary, #1f2329)); outline-offset: 2px; }
+@keyframes ftw-key-rise { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .ftw-key-card { animation: none; }
+  .ftw-key-swap > span { transform: none !important; transition: opacity .01ms linear; }
+  .ftw-key-idle { opacity: 1; }
+  .ftw-key-hover { opacity: 0; }
+  .ftw-key-cta:hover .ftw-key-idle, .ftw-key-cta:focus-visible .ftw-key-idle { opacity: 0; }
+  .ftw-key-cta:hover .ftw-key-hover, .ftw-key-cta:focus-visible .ftw-key-hover { opacity: 1; }
+  .ftw-key-arrow, .ftw-key-mark, .ftw-key-cta, .ftw-key-cta::before { transition-duration: .01ms; }
+}
 .ftw-group-sort-row { display: flex; align-items: center; gap: 5px; min-height: 28px; }
 .ftw-group-sort-row .ftw-name { flex: 1 1 auto; }
 .ftw-context-backdrop { position: fixed; inset: 0; z-index: 9998; }
@@ -329,6 +474,9 @@ window.__ModuleLoader__.load({
     let quoteLastKey = ''
     let quoteBackoffUntil = 0
     let quoteFailureCount = 0
+    let keyRequired = false
+    let keyCardDismissed = false
+    let keyProbeTimer = null
     let quoteTabMounts = 0
     let searchFocusSeq = 0
     let uiMessage = ''
@@ -347,6 +495,56 @@ window.__ModuleLoader__.load({
       for (const listener of [...listeners]) listener()
     }
 
+    // -------------------------------------------------------- Key guidance state
+    // One shared configuration state for quotes, search and sparklines. The
+    // card is shown in the workbench only; the bottom bar is intentionally
+    // left alone. While blocked, the local gate is probed on a slow timer so
+    // saving a Key in settings recovers without reopening the app.
+    function stopKeyProbe() {
+      if (keyProbeTimer !== null) {
+        clearInterval(keyProbeTimer)
+        keyProbeTimer = null
+      }
+    }
+    function armKeyProbe() {
+      if (keyProbeTimer !== null) return
+      keyProbeTimer = setInterval(() => {
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+        void refreshQuotes(true)
+      }, 15_000)
+    }
+    function markKeyRequired() {
+      const changed = !keyRequired
+      keyRequired = true
+      quoteFailureCount = 0
+      quoteBackoffUntil = 0
+      if (quoteTimer !== null) {
+        clearInterval(quoteTimer)
+        quoteTimer = null
+      }
+      armKeyProbe()
+      if (changed) notify()
+    }
+    function markKeyAvailable() {
+      const changed = keyRequired || keyCardDismissed || quoteBackoffUntil !== 0 || quoteFailureCount !== 0
+      keyRequired = false
+      keyCardDismissed = false
+      quoteFailureCount = 0
+      quoteBackoffUntil = 0
+      stopKeyProbe()
+      if (changed) notify()
+    }
+    function dismissKeyCard() {
+      if (!keyRequired || keyCardDismissed) return
+      keyCardDismissed = true
+      notify()
+    }
+    function revealKeyCard() {
+      if (!keyRequired || !keyCardDismissed) return
+      keyCardDismissed = false
+      notify()
+    }
+
     function useStore() {
       const [, force] = useState(0)
       useEffect(() => {
@@ -354,7 +552,7 @@ window.__ModuleLoader__.load({
         listeners.add(listener)
         return () => { listeners.delete(listener) }
       }, [])
-      return { watchlist, loadError, prefs, prefsError, quotes, quotesFetchedAt, quotesError, quotesErrorDetail, sparklines, sparklineReplaySeq, quoteRefreshing, searchFocusSeq, uiMessage }
+      return { watchlist, loadError, prefs, prefsError, quotes, quotesFetchedAt, quotesError, quotesErrorDetail, sparklines, sparklineReplaySeq, quoteRefreshing, searchFocusSeq, uiMessage, keyRequired, keyCardDismissed }
     }
 
     function showMessage(message) {
@@ -546,6 +744,7 @@ window.__ModuleLoader__.load({
     }
 
     async function requestSparklines(rawSymbols) {
+      if (keyRequired) return
       const candidates = [...new Set((Array.isArray(rawSymbols) ? rawSymbols : [])
         .filter(isAShareSymbol)
         .map(symbol => symbol.trim()))]
@@ -559,7 +758,14 @@ window.__ModuleLoader__.load({
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ symbols: candidates }),
         })
+        if (body?.reason === 'key_required' || body?.error === 'key_required') {
+          // Configuration state, not a daily cache miss: leave these symbols
+          // unlatched and do not paint an empty sparkline as "no data".
+          markKeyRequired()
+          return
+        }
         if (body.ok) {
+          markKeyAvailable()
           const next = { ...sparklines }
           for (const line of body.sparklines ?? []) {
             if (line && typeof line.symbol === 'string' && Array.isArray(line.points) && line.points.length >= 2) next[line.symbol] = line
@@ -580,6 +786,7 @@ window.__ModuleLoader__.load({
     function manualRefresh() {
       // Replay the already-cached curve as click feedback; never fetch again for the animation.
       sparklineReplaySeq += 1
+      revealKeyCard()
       notify()
       void loadState()
       void refreshQuotes(true)
@@ -608,6 +815,9 @@ window.__ModuleLoader__.load({
 
     async function refreshQuotes(force = false) {
       if (quoteInFlight !== null) return quoteInFlight
+      // Timer-driven refreshes stay paused while no Key is available. Manual
+      // refresh and the slow configuration probe pass force=true.
+      if (keyRequired && !force) return
       const symbols = visibleQuoteSymbols()
       if (symbols.length === 0) return
       const hasMissingQuotes = symbols.some(symbol => quotes[symbol] === undefined)
@@ -636,15 +846,27 @@ window.__ModuleLoader__.load({
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify({ symbols, force }),
           })
+          const keyBlocked = body.reason === 'key_required' || body.error === 'key_required'
           if (body.ok) {
             const next = { ...quotes }
-            for (const quote of body.quotes ?? []) next[quote.symbol] = quote
+            for (const quote of body.quotes ?? []) next[quote.symbol] = keyBlocked ? { ...quote, stale: true } : quote
             quotes = next
             quotesFetchedAt = body.fetchedAt ?? quotesFetchedAt
-            quotesError = body.stale ? '行情更新失败，显示上次数据' : ''
-            quotesErrorDetail = body.stale ? '显示上次数据' : ''
-            quoteFailureCount = 0
-            quoteBackoffUntil = 0
+            if (keyBlocked) {
+              // Cached quotes may stay on screen marked as previous data; the
+              // card explains why they cannot refresh.
+              quotesError = ''
+              quotesErrorDetail = ''
+              markKeyRequired()
+            } else {
+              quotesError = body.stale ? '行情更新失败，显示上次数据' : ''
+              quotesErrorDetail = body.stale ? '显示上次数据' : ''
+              markKeyAvailable()
+            }
+          } else if (keyBlocked) {
+            quotesError = ''
+            quotesErrorDetail = ''
+            markKeyRequired()
           } else {
             quotesError = '行情刷新失败'
             quotesErrorDetail = body.message ?? body.error ?? ''
@@ -658,6 +880,7 @@ window.__ModuleLoader__.load({
           quoteLastAt = Date.now()
           quoteLastKey = key
           quoteInFlight = null
+          if (!keyRequired) syncQuotes()
           if (quoteRefreshSpinTimer !== null) clearTimeout(quoteRefreshSpinTimer)
           quoteRefreshSpinTimer = setTimeout(() => {
             quoteRefreshSpinTimer = null
@@ -675,6 +898,7 @@ window.__ModuleLoader__.load({
         clearInterval(quoteTimer)
         quoteTimer = null
       }
+      if (keyRequired) return
       if (visibleQuoteSymbols().length === 0) return
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
       const interval = prefs.bottomBar.refreshSec * 1000
@@ -982,6 +1206,101 @@ window.__ModuleLoader__.load({
         h('path', { d: 'M8 16H3v5' }))
     }
 
+    function KeyIcon() {
+      return h(StrokeIcon, { viewBox: '0 0 24 24', strokeWidth: 1.8 },
+        h('circle', { cx: 7.2, cy: 12, r: 3.4 }),
+        h('path', { d: 'M10.6 12H21M17.4 12v3M20.4 12v2.2' }))
+    }
+
+    /** FTShare mark borrowed from paper-trading's brand pill. */
+    function FtBrandMark() {
+      return h('svg', {
+        className: 'ftw-key-mark', viewBox: '0 0 24.0702 24', 'aria-hidden': 'true', focusable: 'false',
+      },
+        h('defs', null,
+          h('mask', { id: 'ftw-key-mark-tile', maskUnits: 'userSpaceOnUse', x: 0, y: 0, width: 25, height: 24 },
+            h('path', {
+              d: 'M19.1579 0H4.91228C2.1993 0 0 2.19289 0 4.89796V19.102C0 21.8071 2.1993 24 4.91228 24H19.1579C21.8709 24 24.0702 21.8071 24.0702 19.102V4.89796C24.0702 2.19289 21.8709 0 19.1579 0Z',
+              fill: '#fff',
+            }))),
+        h('g', { mask: 'url(#ftw-key-mark-tile)' },
+          h('path', {
+            d: 'M23.5789 0H0.491228C0.21993 0 0 0.219289 0 0.489796V4.40816C0 4.67868 0.21993 4.89796 0.491228 4.89796H23.5789C23.8503 4.89796 24.0702 4.67868 24.0702 4.40816V0.489796C24.0702 0.219289 23.8503 0 23.5789 0Z',
+            fill: '#0000FF',
+          }),
+          h('path', {
+            d: 'M24.0702 9.3338C24.0702 8.88801 23.5215 8.67399 23.2182 9.00147L15.5094 17.3232C15.417 17.423 15.2871 17.48 15.1509 17.4806L10.3653 17.5029C10.2291 17.5035 10.0992 17.5606 10.0068 17.6604L4.89504 23.1779C4.6044 23.4916 4.82754 24 5.25587 24H23.579C23.8503 24 24.0702 23.7807 24.0702 23.5102V9.3338Z',
+            fill: '#95B6F5',
+          }),
+          h('path', {
+            d: 'M18.8157 8.08163C19.2438 8.08163 19.4671 8.58965 19.1769 8.90346L14.4398 14.0256C14.3468 14.1261 14.2158 14.1833 14.0786 14.1833H9.29548C9.15831 14.1833 9.02737 14.2405 8.93438 14.3411L0.852325 23.0785C0.54909 23.4064 0 23.1925 0 22.7465V8.57143C0 8.30092 0.21993 8.08163 0.491228 8.08163H18.8157Z',
+            fill: '#0000FF',
+          })),
+      )
+    }
+
+    function SettingsGearIcon() {
+      return h(StrokeIcon, { viewBox: '0 0 24 24', strokeWidth: 1.8 },
+        h('circle', { cx: 12, cy: 12, r: 3 }),
+        h('path', { d: 'M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z' }))
+    }
+
+    /** Blue Key guide card for the watchlist workbench, above the quote list. */
+    function KeyGuideCard() {
+      const [settingsFailed, setSettingsFailed] = useState(false)
+      const [openingSettings, setOpeningSettings] = useState(false)
+      const alive = useRef(true)
+      useEffect(() => () => { alive.current = false }, [])
+      const openSettings = () => {
+        if (openingSettings) return
+        setOpeningSettings(true)
+        setSettingsFailed(false)
+        void ftwOpenKeySettings().then(ok => {
+          if (!alive.current) return
+          setOpeningSettings(false)
+          if (!ok) setSettingsFailed(true)
+        })
+      }
+      return h('div', { className: 'ftw-key-card', role: 'note', 'aria-label': '获取 FtShare Key' },
+        h('button', {
+          type: 'button',
+          className: 'ftw-key-card-close',
+          title: '稍后',
+          'aria-label': '稍后，收起引导',
+          onClick: dismissKeyCard,
+        }, h(CloseIcon)),
+        h('div', { className: 'ftw-key-card-body' },
+          h('span', { className: 'ftw-key-card-icon', 'aria-hidden': 'true' }, h(KeyIcon)),
+          h('div', { className: 'ftw-key-card-main' },
+            h('p', { className: 'ftw-key-lead' }, '免费获取 FtShare Key 即可使用'),
+            h('div', { className: 'ftw-key-card-actions' },
+              h('a', {
+                className: 'ftw-key-cta',
+                href: FTSHARE_KEY_APPLY_URL,
+                target: '_blank',
+                rel: 'noopener noreferrer',
+                'aria-label': '获取 FtShare Key，在新页面打开',
+              },
+                h(FtBrandMark),
+                h('span', { className: 'ftw-key-swap', 'aria-hidden': 'true' },
+                  h('span', { className: 'ftw-key-idle' }, '获取 FtShare Key'),
+                  h('span', { className: 'ftw-key-hover' }, '有智能的金融数据')),
+                h('svg', {
+                  className: 'ftw-key-arrow', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor',
+                  strokeWidth: 2.2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true',
+                }, h('path', { d: 'M7 17 17 7M7 7h10v10' }))),
+              h('button', {
+                type: 'button',
+                className: 'ftw-key-settings',
+                disabled: openingSettings,
+                'aria-busy': openingSettings ? 'true' : undefined,
+                onClick: openSettings,
+              }, h(SettingsGearIcon), '已有 Key？打开设置')),
+            settingsFailed
+              ? h('p', { className: 'ftw-key-hint', role: 'status' }, '请在右下角「设置 → 金融终端 」配置')
+              : null)))
+    }
+
     function BarIcon({ active }) {
       return h(StrokeIcon, null,
         h('path', { d: 'M1.3 6.7C2.9 4.3 5.3 3 8 3s5.1 1.3 6.7 3.7c-1.6 2.4-4 3.7-6.7 3.7S2.9 9.1 1.3 6.7Z' }),
@@ -1266,7 +1585,7 @@ window.__ModuleLoader__.load({
     function WatchlistTab({ useTabInfo } = {}) {
       const tabInfo = typeof useTabInfo === 'function' ? useTabInfo() : undefined
       const tabVisible = tabInfo?.tab?.visible !== false
-      const { watchlist: state, loadError: error, prefs: currentPrefs, quotes, quotesFetchedAt, quotesError, quotesErrorDetail, sparklines, sparklineReplaySeq, quoteRefreshing, searchFocusSeq, uiMessage } = useStore()
+      const { watchlist: state, loadError: error, prefs: currentPrefs, quotes, quotesFetchedAt, quotesError, quotesErrorDetail, sparklines, sparklineReplaySeq, quoteRefreshing, searchFocusSeq, uiMessage, keyRequired, keyCardDismissed } = useStore()
       const [symbol, setSymbol] = useState('')
       const [busy, setBusy] = useState(false)
       const [groupDialog, setGroupDialog] = useState(null)
@@ -1368,9 +1687,9 @@ window.__ModuleLoader__.load({
         }
       }, [tabVisible])
       useEffect(() => {
-        if (!tabVisible || sparklinePrefetchKey === '') return
+        if (!tabVisible || keyRequired || sparklinePrefetchKey === '') return
         void requestSparklines(sparklinePrefetchKey.split(','))
-      }, [tabVisible, sparklinePrefetchKey])
+      }, [tabVisible, sparklinePrefetchKey, keyRequired])
       useEffect(() => {
         if (searchFocusSeq > 0 && listReady) searchInputRef.current?.focus()
       }, [searchFocusSeq, listReady])
@@ -1439,7 +1758,16 @@ window.__ModuleLoader__.load({
               body: JSON.stringify({ query }),
             })
             if (cancelled) return
-            if (body.ok) {
+            if (body.reason === 'key_required' || body.error === 'key_required') {
+              setSearchResults([])
+              setSearchActiveIndex(-1)
+              setSearchError('')
+              setSearchErrorDetail('')
+              markKeyRequired()
+              revealKeyCard()
+            } else if (body.ok) {
+              markKeyAvailable()
+              syncQuotes()
               const results = body.results ?? []
               setSearchResults(results)
               setSearchActiveIndex(results.length === 1 ? 0 : -1)
@@ -1465,7 +1793,7 @@ window.__ModuleLoader__.load({
           cancelled = true
           clearTimeout(timer)
         }
-      }, [symbol, composing])
+      }, [symbol, composing, keyRequired])
       if (state === null) {
         return h('div', { className: 'ftw-tab' },
           h('div', { className: 'ftw-title' }, '自选'),
@@ -1690,7 +2018,7 @@ window.__ModuleLoader__.load({
       const deletingGroup = deleteGroupTarget === null
         ? undefined
         : state.groups.find(group => group.id === deleteGroupTarget)
-      const noSearchResults = !composing && !searchBusy && searchError === '' && symbol.trim().length >= 2 && searchResults.length === 0
+      const noSearchResults = !keyRequired && !composing && !searchBusy && searchError === '' && symbol.trim().length >= 2 && searchResults.length === 0
       const sortControls = h('div', { className: 'ftw-sort-group', role: 'group', 'aria-label': '排序方式' },
         h('button', {
           type: 'button',
@@ -1720,6 +2048,15 @@ window.__ModuleLoader__.load({
       return h('div', { className: 'ftw-tab' },
         h('div', { className: 'ftw-toolbar' },
           h('span', { className: 'ftw-title' }, '自选'),
+          keyRequired && keyCardDismissed
+            ? h('button', {
+                type: 'button',
+                className: 'ftw-key-chip',
+                title: '打开 FtShare Key 引导',
+                'aria-label': '打开 FtShare Key 引导',
+                onClick: revealKeyCard,
+              }, h(KeyIcon), '获取 FtShare Key')
+            : null,
           h('span', {
             className: 'ftw-refreshed-at',
             title: quotesError === '' ? `上次成功刷新：${quotesFetchedAt || '暂无'}` : `${quotesError}${quotesErrorDetail === '' ? '' : `：${quotesErrorDetail}`}`,
@@ -1879,6 +2216,7 @@ window.__ModuleLoader__.load({
               h('span', { className: 'ftw-search-add', 'aria-hidden': 'true' }, added ? '✓' : '+'))
           })) : null,
         error === '' ? null : h('div', { className: 'ftw-error' }, error),
+        keyRequired && !keyCardDismissed ? h(KeyGuideCard) : null,
         h('div', { className: 'ftw-list' },
           items.length === 0
             ? h('div', { className: 'ftw-empty' },
@@ -2316,7 +2654,13 @@ window.__ModuleLoader__.load({
         slotCtx.__ftwDisposeBottom?.()
         slotCtx.__ftwDisposeBottom = undefined
       }, 'dsh-fft-watchlist: bottom bar')
-      const onVisibility = () => { syncQuotes() }
+      const onVisibility = () => {
+        if (keyRequired) {
+          if (typeof document === 'undefined' || document.visibilityState !== 'hidden') void refreshQuotes(true)
+          return
+        }
+        syncQuotes()
+      }
       if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility)
       ctx.effect(() => () => {
         if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility)
@@ -2324,6 +2668,7 @@ window.__ModuleLoader__.load({
           clearInterval(quoteTimer)
           quoteTimer = null
         }
+        stopKeyProbe()
       }, 'dsh-fft-watchlist: quotes')
       void loadState()
       void loadPrefs()

@@ -56,3 +56,28 @@ test('search cache avoids repeat provider calls and failure is explicit', async 
   const missing = createSearchService({ getData: () => undefined })
   assert.equal((await missing.search('600519')).ok, false)
 })
+
+test('missing Key is a structured key_required result and does not poison later search', async () => {
+  let calls = 0
+  let block = true
+  const service = createSearchService({
+    clock: () => 0,
+    getData: () => ({
+      async call() {
+        calls += 1
+        if (block) return { ok: false, state: 'denied', rows: [], notice: { code: 'FTSHARE_KEY_REQUIRED', message: '需要 FtShare Key，请在设置页配置后继续。' } }
+        return { ok: true, state: 'available', rows: [{ symbol: '600519.SH', name: '贵州茅台' }] }
+      },
+    }),
+  })
+  const denied = await service.search('茅台')
+  assert.equal(denied.ok, false)
+  assert.equal(denied.error, 'key_required')
+  assert.equal(denied.reason, 'key_required')
+  assert.equal(denied.results, undefined)
+  block = false
+  const recovered = await service.search('茅台')
+  assert.equal(recovered.ok, true)
+  assert.deepEqual(recovered.results, [{ symbol: '600519.XSHG', name: '贵州茅台' }])
+  assert.equal(calls, 2)
+})

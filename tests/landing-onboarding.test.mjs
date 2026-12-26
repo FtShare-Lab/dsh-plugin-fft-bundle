@@ -70,6 +70,29 @@ function textOf(node) {
   return [].concat(textOf(node.children))
 }
 
+describe('landing primary CTA hover', () => {
+  it('keeps the orange solid button at rest and only borrows the FT pill effect on hover', () => {
+    assert.ok(source.includes("slogan: '有智能的金融数据'"), 'Chinese slogan is the FT pill copy')
+    assert.ok(source.includes("slogan: 'Intelligent financial data'"), 'English slogan is present')
+    assert.ok(source.includes('.ftl-btn.primary { border-color:var(--ftl-accent); background:var(--ftl-accent); color:#fff; }'), 'primary stays solid orange at rest')
+    const before = source.slice(source.indexOf('.ftl-cta::before {'), source.indexOf('.ftl-cta:hover, .ftl-cta:focus-visible'))
+    assert.ok(before.includes('opacity:0'))
+    assert.ok(before.includes('background:linear-gradient(120deg,#3b6bff 0%,#6a5cff 50%,#9a5cff 100%)'), 'hover overlay is the blue-violet FT gradient')
+    assert.ok(!source.includes('#ff8a3d'), 'old orange hover gradient is gone')
+    assert.ok(source.includes('.ftl-cta:hover::before, .ftl-cta:focus-visible::before { opacity:1; }'))
+    assert.ok(source.includes('.ftl-cta:hover, .ftl-cta:focus-visible { border-color:#4f6cff; background:#4f6cff; box-shadow:0 2px 16px -4px rgba(88,92,255,.6); }'), 'hover also replaces the orange border and underpaint so no orange ring leaks out')
+    assert.ok(!source.includes('.ftl-cta:hover, .ftl-cta:focus-visible { border-color:transparent'), 'hover must not leave the orange underlay visible through a transparent border')
+    assert.ok(source.includes('h(\'span\', { className: \'ftl-cta-idle\' }, LANDING.register)'))
+    assert.ok(source.includes('h(\'span\', { className: \'ftl-cta-hover\' }, LANDING.slogan)'))
+    assert.ok(source.includes('.ftl-cta-idle { transform:translateY(0); }'))
+    assert.ok(source.includes('.ftl-cta-hover { transform:translateY(100%); }'))
+    assert.ok(source.includes('.ftl-cta:hover .ftl-cta-idle, .ftl-cta:focus-visible .ftl-cta-idle { transform:translateY(-100%); opacity:0; }'))
+    assert.ok(source.includes('.ftl-cta:hover .ftl-cta-hover, .ftl-cta:focus-visible .ftl-cta-hover { transform:translateY(0); }'))
+    assert.ok(!source.includes('ftl-cta-label'), 'old static label is replaced by the flipping copy')
+    assert.ok(source.includes('.ftl-cta:hover .ftl-cta-arrow, .ftl-cta:focus-visible .ftl-cta-arrow { transform:translate(1px,-1px); }'), 'arrow still nudges on hover')
+  })
+})
+
 describe('landing composition', () => {
   it('renders the K-line slide with the fixed K-line actions', () => {
     const client = loadClient()
@@ -130,12 +153,12 @@ describe('landing runtime classification', () => {
 
 
 describe('landing call-to-action mapping', () => {
-  it('offers settings first, then the key link, for both missing prerequisites', () => {
+  it('offers the key link first, then settings, for both missing prerequisites', () => {
     const client = loadClient()
     const prompt = client.landingPrompt('limited', false)
     assert.equal(prompt.status, 'K 线运行环境未配置')
     assert.equal(prompt.detail, '在设置中配置 FtShare Key 和 K 线环境')
-    assert.deepEqual(prompt.actions, ['settings', 'official'])
+    assert.deepEqual(prompt.actions, ['official', 'settings'])
   })
 
   it('offers only settings when the runtime is not ready', () => {

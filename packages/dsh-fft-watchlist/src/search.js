@@ -70,6 +70,15 @@ export function createSearchService({ getData, ttlMs = 30_000, clock = Date.now 
         } catch (error) {
           return { ok: false, error: 'search_failed', message: error instanceof Error ? error.message : String(error) }
         }
+        if (result?.notice?.code === 'FTSHARE_KEY_REQUIRED' || result?.reason === 'key_required') {
+          return {
+            ok: false,
+            error: 'key_required',
+            reason: 'key_required',
+            message: result.notice?.message ?? '需要 FtShare Key，请在设置页配置后继续。',
+            fetchedAt: new Date(clock()).toISOString(),
+          }
+        }
         if (!result?.ok || result.state === 'denied' || result.state === 'failed') {
           return { ok: false, error: 'search_failed', message: result?.notice?.message ?? '搜索接口不可用' }
         }
