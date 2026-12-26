@@ -2,17 +2,15 @@
 /**
  * Pack the sub-packages that ship on their own as standalone npm tarballs.
  *
- * The repository keeps every intra-repo dependency edge on `git+ssh://…#path:` on
- * purpose: the internal channels (the self-contained GitLab tarball and
- * `dsh plugin add git+…#path:`) pair the bundle with one commit, and
- * `scripts/edge-refs.mjs` rewrites those refs on a release. A package published
- * to npm cannot carry such an edge — pnpm classifies it as an exotic sub
- * dependency and the consumer's default profile rejects it — so this script
- * copies each publishable package into a staging directory and rewrites the
- * intra-repo edges to `^<version of that package in this workspace>`. The
- * repository manifests stay untouched; the only difference between source and
- * published manifest is that rewrite (plus dropping `scripts`/`devDependencies`,
- * which only matter in a checkout).
+ * A package published to npm cannot carry a git, URL or local-path dependency:
+ * pnpm classifies it as an exotic sub dependency and the consumer's default
+ * profile rejects it. faio only consumes published plugins from the registry;
+ * the one unpublished workspace plugin it needs (watchlist) ships inside its
+ * artifact. This script copies each publishable package into a staging
+ * directory, resolves workspace edges to their published form and inlines the
+ * unpublished workspace payload. The repository manifests stay untouched; the
+ * published manifest differs only by that rewrite (plus dropping `scripts` /
+ * `devDependencies`, which only matter in a checkout).
  *
  * Usage:
  *   node scripts/pack-npm.mjs [options]
@@ -32,7 +30,6 @@ import { createHash } from 'node:crypto'
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { externalSource, intranetPackageNames } from './pack-tarball.mjs'
 
 /** Repository root, resolved from this script's location. */
 export const repoRoot = resolve(fileURLToPath(new URL('..', import.meta.url)))
@@ -42,32 +39,11 @@ const DEFAULT_OUT = join(repoRoot, 'releases', 'npm')
 const STAGING_ROOT = join(repoRoot, 'tmp', 'npm')
 const GIT = 'git'
 
-/** The third-party plugin a published package inlines rather than declares. */
-
-/**
- * Edges a published package must never carry: their packages exist only inside
- * this repository, so a registry consumer could not resolve them. Their rows
- * live in the intranet layer, which `files` keeps out of the artifact. Read from
- * that layer rather than listed here — the public branch must contain neither
- * the names nor the file.
- */
-const INTRANET_EDGES = intranetPackageNames()
-
-/** Exotic edges that are carried inside the artifact instead of declared. */
-// 没有需要内联的第三方插件：kline 已由上游发布到 registry，按普通依赖解析。
-const INLINE_EXOTIC = new Set()
-
 /**
  * Workspace packages carried inside the artifact rather than resolved from a
  * registry. These serve the composition bundle alone and are not published on
  * their own, so a registry consumer has no name to resolve; publishing them
  * would make them independently installable products, which they are not.
- *
- * Empty on purpose: every workspace package this entry consumed is gone from
- * its manifest (the remaining plugins come from a registry or carry their own
- * payload), so nothing is staged under `node_modules` beyond the exotic ones.
- * A new in-repo plugin goes here only if it is meant to ship inside this
- * artifact without a registry name of its own.
  */
 const INLINE_WORKSPACE = new Set(['@dsh-ft/dsh-fft-watchlist'])
 
@@ -119,19 +95,15 @@ const NEVER_COPY = new Set(['node_modules', '.git', '__pycache__', '.DS_Store', 
  * repository and are published from its own release tag. This repository
  * consumes them by exact registry version.
  *
- * `dropDependencies` names the edges the public channel must not carry. The SSO
- * and the internal collaboration plugin are intranet-only: their rows live in
- * `cordis.intranet.patch.yml`, which `files` keeps out of this tarball, and
- * their git edges would make a registry install fail outright. The internal
- * tarball keeps both, because `pack-tarball.mjs` inlines them from this tree.
+ * `dropDependencies` is an optional per-package policy for build-only edges a
+ * published manifest must not carry. faio itself needs none: every dependency
+ * left in its manifest is either a registry package or the inlined watchlist.
  *
- * @type {{dir: string, dropDependencies?: string[]}[]}
+ * @type {{dir: string, dropDependencies?: string[], inlineWorkspace?: string[]}[]}
  */
 export const PUBLISH_TARGETS = [
   {
     dir: '.',
-    dropDependencies: INTRANET_EDGES,
-    inlineDependencies: [...INLINE_EXOTIC],
     inlineWorkspace: [...INLINE_WORKSPACE],
   },
 ]
@@ -170,11 +142,13 @@ export function readWorkspace(packagesDir = PACKAGES_DIR) {
 /**
  * Build the manifest that goes into the published tarball.
  *
- * Only intra-repo edges change: each of them becomes `^<workspace version>` so a
- * consumer resolves it from the registry, and the ones a package only needs for
- * its own build (`dropDependencies`) are removed. Every other spec must already
- * be resolvable from a registry; the function throws otherwise, because such a
- * tarball would fail to install in the default profile.
+ * Workspace edges resolve to the form a registry consumer can install: an
+ * unpublished inlined workspace package pins the exact version it ships, an
+ * independently published one keeps its declared lower bound, and any other
+ * workspace edge becomes `^<workspace version>`. `dropDependencies` removes
+ * build-only edges. Every other spec must already be resolvable from a
+ * registry; the function throws otherwise, because such a tarball would fail to
+ * install in the default profile.
  *
  * @param {object} manifest - The package's manifest in this repository.
  * @param {{workspace: Map<string, {dir: string, manifest: object}>, dropDependencies?: string[]}} context - Workspace and per-package policy.
@@ -209,18 +183,10 @@ export function publishManifest(manifest, { workspace, dropDependencies = [] }) 
       dependencies[name] = `^${dependency.manifest.version}`
       continue
     }
-    // A third-party git edge is kept as-is for now and turned into a bundled
-    // dependency by `inlineExotic`, which copies the payload into the artifact.
-    // Nothing else may stay exotic: such a spec fails in a default profile.
+    // Nothing outside the workspace may stay exotic: git, URL and filesystem
+    // specs fail in a default profile.
     if (EXOTIC_SPEC.test(spec) || spec.includes('&path:')) {
-      if (!name.startsWith('@') || workspace.has(name)) {
-        throw new Error(`${manifest.name}: dependency ${name}@${spec} is not registry-resolvable; add it to dropDependencies or publish it first`)
-      }
-      if (!INLINE_EXOTIC.has(name)) {
-        throw new Error(`${manifest.name}: dependency ${name}@${spec} is not registry-resolvable and not in the inline list; publish it or drop it`)
-      }
-      dependencies[name] = spec
-      continue
+      throw new Error(`${manifest.name}: dependency ${name}@${spec} is not registry-resolvable; publish it or drop it from the manifest`)
     }
     dependencies[name] = spec
   }
@@ -377,20 +343,18 @@ function listTarball(tarball) {
 }
 
 /**
- * Copy the exotic-spec dependencies into the package and declare them bundled.
+ * Copy the unpublished workspace dependencies into the package and declare
+ * them bundled.
  *
- * pnpm filters a git-spec `bundledDependencies` entry and never resolves it, so
- * the copy has to happen here rather than through the dependency resolution. The
- * declared range becomes a lower bound on the inlined version: this package
- * names kline's rows but never calls its API, so any build at or above the one it
- * was tested with works, and an exact pin would force a republish per kline
- * upgrade.
+ * pnpm does not fetch a workspace-only package from any registry, so the copy
+ * happens here and the exact shipped version is pinned in the manifest. The
+ * payload comes from the local workspace and must already be built.
  * @param {object} published - Manifest already rewritten for publishing.
  * @param {string} stagingDir - Directory the package is assembled in.
  * @param {string[]} files - Staged file list to extend.
  * @returns {{manifest: object}} the manifest to write into the staging directory.
  */
-function inlineExotic(published, stagingDir, files, workspace = readWorkspace()) {
+function inlineWorkspacePackages(published, stagingDir, files, workspace = readWorkspace()) {
   const specs = Object.entries(published.dependencies ?? {})
     .filter(([name, spec]) => EXOTIC_SPEC.test(spec) || INLINE_WORKSPACE.has(name))
   if (specs.length === 0) return { manifest: published }
@@ -414,13 +378,7 @@ function inlineExotic(published, stagingDir, files, workspace = readWorkspace())
       if (!bundled.includes(name)) bundled.push(name)
       continue
     }
-    const source = externalSource(name, spec, { cache: join(repoRoot, 'tmp', 'standalone', '.cache') })
-    const inlineManifest = JSON.parse(readFileSync(join(source, 'package.json'), 'utf8'))
-    const dest = join(stagingDir, 'node_modules', ...name.split('/'))
-    copyPackageFiles(source, dest, inlineManifest)
-    files.push(...shippedPaths(source, inlineManifest).map(path => join('node_modules', name, path)))
-    dependencies[name] = `>=${inlineManifest.version}`
-    bundled.push(name)
+    throw new Error(`${published.name}: dependency ${name}@${spec} is not a published workspace package and cannot be inlined`)
   }
   return { manifest: { ...published, dependencies, bundledDependencies: bundled } }
 }
@@ -448,7 +406,7 @@ export function packPackage(target, workspace, { outDir, dryRun, head }) {
   // way `@dsh-ft/dsh-fft-paper-trading` carries its own kline: copy it under
   // `node_modules` and name it in `bundledDependencies`. `npm pack` then ships
   // the directory, and a consumer resolves the patch row against it.
-  const inlined = inlineExotic(published, stagingDir, files, workspace)
+  const inlined = inlineWorkspacePackages(published, stagingDir, files, workspace)
   writeFileSync(join(stagingDir, 'package.json'), `${JSON.stringify(inlined.manifest, null, 2)}\n`)
   files.push('package.json')
   Object.assign(published, inlined.manifest)
@@ -523,8 +481,8 @@ OPTIONS
   -h, --help     Print this help
 
 WHAT IT DOES
-  Copies each package's \`files\` into tmp/npm/<pkg>/package, rewrites the
-  intra-repo git+path edges to ^<workspace version>, runs npm pack into
+  Copies each package's \`files\` into tmp/npm/<pkg>/package, resolves workspace
+  edges and inlines unpublished workspace packages, runs npm pack into
   releases/npm/, verifies the tarball, and records versions, hashes and the
   commit in releases/npm/manifest.json. Repository manifests are untouched;
   publish with \`node scripts/upload.mjs --npm\`.`

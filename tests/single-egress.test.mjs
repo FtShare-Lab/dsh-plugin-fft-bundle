@@ -26,8 +26,8 @@ const packagesRoot = resolve(repoRoot, 'packages')
 
 /** Repository-only release tooling: not shipped product source, so not scanned. */
 const REPO_TOOLING = new Set([
-  'bump-version.mjs', 'edge-refs.mjs', 'pack-npm.mjs', 'pack-tarball.mjs',
-  'upload.mjs', 'upload-release-asset.mjs', 'ui-audit.mjs', 'ui-audit.allow.json',
+  'bump-version.mjs', 'registry-pins.mjs', 'pack-npm.mjs',
+  'upload.mjs', 'ui-audit.mjs', 'ui-audit.allow.json',
 ])
 
 /** No source in this repository may speak the FTShare wire protocol. */
@@ -108,9 +108,10 @@ describe('single egress into FTShare', () => {
 
   it('scans every package source', () => {
     // The count follows the tree: the public branch carries only the entry
-    // package, while the development tree also has the two intranet plugins. A
-    // fixed floor would either fail there or go blind here, so the guard asserts
-    // that every package with sources was actually reached.
+    // package and its published workspace plugins, while the development tree
+    // may also keep dormant source archives. A fixed floor would either fail
+    // there or go blind here, so the guard asserts that every package with
+    // sources was actually reached.
     assert.ok(files.length > 0, `扫描到的源文件太少（${files.length}），路径或跳过规则不对`)
     assert.ok(files.includes(join(repoRoot, 'src', 'index.ts')), '入口包（仓根）必须在扫描范围内')
     for (const name of readdirSync(packagesRoot)) {

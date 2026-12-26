@@ -18,6 +18,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, extname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { load } from 'js-yaml'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const PACKAGES = join(ROOT, 'packages')
@@ -27,8 +28,12 @@ const HOST_STYLES = process.env.DSH_HARNESS_ROOT
 
 /** Directories that never carry shipped browser chrome. */
 const SKIP_DIRS = new Set(['node_modules', 'lib', 'tmp', 'docs', 'tests', 'scripts', 'resources'])
-/** Vendored payloads are upstream's to style; the brand guard covers what we consume. */
-const VENDOR = new Set(['dsh-ami-bundle'])
+/** Only active workspace projects ship product UI; archived package sources do not. */
+const ACTIVE_PACKAGES = new Set(
+  (load(readFileSync(join(ROOT, 'pnpm-workspace.yaml'), 'utf8')).packages ?? [])
+    .filter(entry => typeof entry === 'string' && entry.startsWith('packages/') && !entry.includes('*'))
+    .map(entry => entry.slice('packages/'.length)),
+)
 /**
  * Files that render documents the plugin does not own the chrome of, listed by
  * package-relative path. Empty today: every package that shipped such a
@@ -54,7 +59,7 @@ function hostTokens() {
 function sources() {
   const found = []
   for (const entry of readdirSync(PACKAGES, { withFileTypes: true })) {
-    if (!entry.isDirectory() || VENDOR.has(entry.name)) continue
+    if (!entry.isDirectory() || !ACTIVE_PACKAGES.has(entry.name)) continue
     const packageRoot = join(PACKAGES, entry.name)
     const walk = (directory) => {
       for (const child of readdirSync(directory, { withFileTypes: true })) {

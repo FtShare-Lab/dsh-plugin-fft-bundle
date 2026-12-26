@@ -1,76 +1,59 @@
 #!/usr/bin/env node
 /**
- * Set the bundle's version (and any sub-package you name) and point every
- * `#path:` dependency edge at the tag of that version, in one command.
+ * Set the release version of the bundle (and any workspace packages named on
+ * the command line) in one command.
  *
- * A release touches the same version string in two shapes: the `version` field
- * of the package that ships it, and the committish on every `#path:` edge that
- * decides which commit the unpublished sub-plugins come from. They must agree —
- * pnpm never inherits the ref of the spec that pulled the bundle in — so doing
- * them by hand is how a release drifts. `scripts/edge-refs.mjs` owns the edge
- * rewrite; this script is the one command that also moves the version fields and
- * prints what it is about to change.
- *
- * It does not touch the published pins (settings, ftshare, paper): those are
- * registry lower bounds, published first and then written into the bundle
- * manifest by hand (see `docs/specs/distribution/design.md` §3).
+ * Published dependencies (settings, ftshare, plot, paper, gallery, kline) are
+ * registry lower bounds with independent release lines; this script never
+ * rewrites them. Publish those first, then update their lower bounds in the
+ * bundle manifest when the release needs a newer floor.
  *
  * Usage: `node scripts/bump-version.mjs --help`.
  */
 
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
-import { RELEASE_TAG, readEdges, refOf, repoRoot, setRef } from './edge-refs.mjs'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 /** The package whose version names the release: the repository itself. */
 const BUNDLE = 'package.json'
 
+/** Repository root, resolved from this script's location. */
+const repoRoot = resolve(fileURLToPath(new URL('..', import.meta.url)))
+
 /** A version npm would accept. */
 const VERSION = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/u
 
-const HELP = `bump-version — move a release's version and its dependency-edge tag together
+const HELP = `bump-version — set the release version fields
 
 USAGE
   node scripts/bump-version.mjs <version> [options]
-  pnpm bump <version> [options]
 
 ARGUMENTS
-  <version>            New version for the repository package, e.g. 0.6.1.
-                       Every dependency edge is pointed at v<version> unless
-                       --ref says otherwise.
+  <version>            New version for the repository package (faio), e.g. 1.6.3.
 
 OPTIONS
-  --pkg <name=version> Also set one package's version (repeatable), e.g.
-                       --pkg @dsh-ft/dsh-fft-settings=0.4.3. Only packages you name
-                       are touched; use this for the "组件更新" of a release.
-  --ref <ref>          Committish for every #path: edge. Default v<version>.
-                       Use \`none\` to drop the ref entirely (the public remote has
-                       a single branch).
-  --no-bundle          Leave the repository package's version alone (edge ref
-                       only).
+  --pkg <name=version> Also set one workspace package's version (repeatable),
+                       e.g. --pkg @dsh-ft/dsh-fft-watchlist=0.2.2. Only packages
+                       you name are touched.
   --dry-run            Print the changes without writing them.
   -h, --help           Print this help.
 
 WHAT IT CHANGES
-  package.json                          version
-  packages/<you named>/package.json      version
-  every manifest with an edge back into this repository   #<ref>&path:
+  package.json                           version
+  packages/<you named>/package.json       version
 
-  The edge list itself lives in scripts/edge-refs.mjs (MANIFESTS); this script
-  never guesses which manifests carry edges. Published pins (settings, ftshare,
-  paper, plot) are registry lower bounds and are NOT rewritten: publish them first,
-  then pin the new version in the bundle manifest.
+Published registry lower bounds are not rewritten: publish a new component
+version first, then update the bundle's lower bound when the release needs it.
 
 EXAMPLES
-  node scripts/bump-version.mjs 0.6.1
-  node scripts/bump-version.mjs 0.6.1 --pkg @dsh-ft/dsh-fft-settings=0.4.3 --pkg @dsh-ft/dsh-fft-paper-trading=0.6.4
-  node scripts/bump-version.mjs 0.6.1 --ref none --dry-run
+  node scripts/bump-version.mjs 1.6.3
+  node scripts/bump-version.mjs 1.6.3 --pkg @dsh-ft/dsh-fft-watchlist=0.2.2
 
 NEXT STEPS
   pnpm build && git status          # the committed lib/ must match the sources
-  git add -A && git commit -m 'release: v0.6.1'
-  git tag v0.6.1`
+  git add -A && git commit -m 'release: v1.6.3'
+  git tag v1.6.3`
 
 /** Split the command line into the version to write and what to touch. */
 function parseArgs(argv) {
@@ -78,15 +61,14 @@ function parseArgs(argv) {
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index]
     if (arg === '-h' || arg === '--help') return { help: true }
-    if (arg === '--dry-run' || arg === '--no-bundle') {
-      options[arg === '--dry-run' ? 'dryRun' : 'noBundle'] = true
+    if (arg === '--dry-run') {
+      options.dryRun = true
       continue
     }
-    if (arg === '--ref' || arg === '--pkg') {
+    if (arg === '--pkg') {
       const value = argv[index + 1]
-      if (value === undefined || value.startsWith('-')) throw new Error(`${arg} needs a value`)
-      if (arg === '--ref') options.ref = value === 'none' ? '' : value
-      else options.packages.push(value)
+      if (value === undefined || value.startsWith('-')) throw new Error('--pkg needs a value')
+      options.packages.push(value)
       index += 1
       continue
     }
@@ -122,7 +104,7 @@ function setVersion(path, version, dryRun) {
   return `${manifest.name}: ${before} -> ${version}`
 }
 
-/** Apply the version and edge changes, or only report them. */
+/** Apply the version changes, or only report them. */
 function main() {
   const options = parseArgs(process.argv.slice(2))
   if (options.help === true) {
@@ -132,14 +114,9 @@ function main() {
   const version = options.version
   if (version === undefined) throw new Error('a version is required (try --help)')
   if (!VERSION.test(version)) throw new Error(`${version} is not a version npm would accept`)
-  const ref = options.ref ?? `v${version}`
-  if (ref !== '' && !RELEASE_TAG.test(ref)) {
-    throw new Error(`--ref must be a tag like v1.2.3 or \`none\`; got ${ref}`)
-  }
 
   const paths = manifestPaths()
-  const changes = []
-  if (options.noBundle !== true) changes.push(setVersion(BUNDLE, version, options.dryRun))
+  const changes = [setVersion(BUNDLE, version, options.dryRun)]
   for (const assignment of options.packages) {
     const at = assignment.lastIndexOf('=')
     const [name, next] = at === -1 ? [assignment, undefined] : [assignment.slice(0, at), assignment.slice(at + 1)]
@@ -148,14 +125,10 @@ function main() {
     if (path === undefined) throw new Error(`no workspace package named ${name}`)
     changes.push(setVersion(path, next, options.dryRun))
   }
-  const edges = readEdges()
-  const edgesBefore = edges.map(edge => refOf(edge.spec))
-  const rewritten = options.dryRun === true ? edges.length : setRef(ref)
 
   const prefix = options.dryRun === true ? 'would ' : ''
-  console.log(`bump-version: ${prefix}set ${changes.length} version field(s) and ${prefix}rewrite ${rewritten} edge(s) to #${ref || '(no ref)'}`)
+  console.log(`bump-version: ${prefix}set ${changes.length} version field(s)`)
   for (const change of changes) console.log(`  ${change}`)
-  console.log(`  edges: ${edges.length} in ${new Set(edges.map(edge => edge.manifestPath)).size} manifest(s), now ${[...new Set(edgesBefore)].map(value => value || '(none)').join(', ')} -> ${ref || '(none)'}`)
 }
 
 const invokedDirectly = process.argv[1] !== undefined

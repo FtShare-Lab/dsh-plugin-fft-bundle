@@ -7,14 +7,13 @@ name: publish
 # repository is public, so provenance is enabled as well: the published tarball
 # is then attested back to this repository and workflow run.
 #
-# Only the public artifact is built here. The intranet tarball needs the extra
-# layer and the two internal packages that this tree does not carry at all, so
-# it is cut locally from the development branch and uploaded there.
+# This is the only release path: the artifact from `pack-npm` is published to
+# npm and attached to the GitHub Release for the same tag.
 #
 # The artifact comes from `scripts/pack-npm.mjs`, not from `npm pack`: that
-# script rewrites the manifest for publication, inlines the plugins no registry
-# serves (the kline fork), and refuses to produce a tarball that would fail to
-# install in a default profile. `npm publish <tarball>` uploads those exact
+# script rewrites the manifest for publication, inlines the unpublished
+# workspace plugin (watchlist), and refuses to produce a tarball that would fail
+# to install in a default profile. `npm publish <tarball>` uploads those exact
 # bytes; it runs no lifecycle script, so the checks in the script are the checks.
 
 on:

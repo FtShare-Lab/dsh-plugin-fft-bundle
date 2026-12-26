@@ -101,7 +101,7 @@ pnpm build && pnpm test
 ```sh
 dsh plugin --profile <name> add link:<本仓绝对路径>
 # 或
-pnpm pack:tarball && dsh plugin --profile <name> add <输出的 .tgz 绝对路径>
+pnpm pack:npm && dsh plugin --profile <name> add <releases/npm 下输出的 .tgz 绝对路径>
 ```
 
 改完要重新 build 并重启 `dsh web`（Host 代码不热载）；推送前必须 `pnpm build` 并提交 `lib/`。

@@ -4,18 +4,18 @@
  * 插件包把 `@deepseek-ai/*` 声明成 peer（运行期由 DSH 提供），编译期用的那一份来自
  * 根 `pnpm-workspace.yaml` 的 `catalog`（直接 devDependencies）与 `overrides`（peer
  * 闭包）。两者不钉的话，宿主包的开放下界会让 pnpm 把任何新 peer 重解析到 npm 最新版，
- * dev 树整体漂移、出现同名包两份与非移植类型——ami 0.4.2 升级时踩过这个坑。
+ * dev 树整体漂移、出现同名包两份与非移植类型。
  *
  * 这个测试守三条不变量：
  * 1. 包 manifest 里 `@deepseek-ai/*` 的 devDependency 只写 `catalog:`，不写死版本；
  * 2. catalog 里的每个宿主版本在 overrides 里也有同一份；
  * 3. lock 里每个 `@deepseek-ai/*` 包都只有一个版本，且版本等于 overrides 的钉值。
  *
- * 宿主升级只有一处动作：改 workspace 的 catalog/overrides（外加顶层 `engines.dsh`
- * 下限与 ami 的 PROVENANCE 基线宿主），然后重装；本测试会指出漏钉的包。
+ * 宿主升级只有一处动作：改 workspace 的 catalog/overrides 与顶层 `engines.dsh`
+ * 下限，然后重装；本测试会指出漏钉的包。
  */
 import assert from 'node:assert/strict'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { describe, it } from 'node:test'
 import { dirname, resolve } from 'node:path'
@@ -30,29 +30,16 @@ const lock = readFileSync(resolve(root, 'pnpm-lock.yaml'), 'utf8')
 const catalog = workspace.catalog ?? {}
 const overrides = workspace.overrides ?? {}
 
-/**
- * Directory nests a workspace package may live in. `packages/intranet/` holds
- * the intranet-only plugins, which are still workspace packages for
- * `catalog:` resolution, so the scan has to descend one level there.
- */
-const PACKAGE_NESTS = ['packages', 'packages/intranet']
+/** 活动工作区的包目录：只认 pnpm-workspace 显式列出的项目，留档源码不参与宿主钉版检查。 */
+const ACTIVE_PACKAGES = (workspace.packages ?? [])
+  .filter(entry => typeof entry === 'string' && entry.startsWith('packages/') && !entry.includes('*'))
 
 /** 本仓 workspace 包的 manifest。 */
 function manifests() {
   const found = []
-  for (const nest of PACKAGE_NESTS) {
-    let entries
-    try {
-      entries = readdirSync(resolve(root, nest), { withFileTypes: true })
-    } catch {
-      continue
-    }
-    for (const entry of entries) {
-      if (!entry.isDirectory()) continue
-      const file = resolve(root, nest, entry.name, 'package.json')
-      if (!existsSync(file)) continue
-      found.push({ file, manifest: JSON.parse(readFileSync(file, 'utf8')) })
-    }
+  for (const entry of ACTIVE_PACKAGES) {
+    const file = resolve(root, entry, 'package.json')
+    found.push({ file, manifest: JSON.parse(readFileSync(file, 'utf8')) })
   }
   // The composition bundle is the repository's own package now; its manifest
   // carries the same host pins as any workspace package.
