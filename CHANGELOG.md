@@ -4,6 +4,30 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循
 [SemVer](https://semver.org/lang/zh-CN/)。
 
+## [1.6.2] - 2026-12-26
+
+FtShare Key 全量准入落地到自选、模拟盘与欢迎页：无 Key 时自选与模拟盘统一显示蓝色引导卡，可免费获取 FtShare Key 或一键打开金融终端设置；模拟盘取消页头常驻品牌胶囊；欢迎页优先引导获取 Key，并采用同款悬浮效果。依赖下界抬到 settings 0.8.8、ftshare 0.4.13、paper 0.14.1、watchlist 0.2.1。
+
+### Added
+
+- 自选无 Key 时展示蓝色引导，免费获取 FtShare Key
+
+### Changed
+
+- 自选与模拟盘统一蓝色引导卡，可一键打开金融终端设置
+- 模拟盘右上角取消常驻品牌胶囊，× 收起后仅保留小入口
+- 欢迎页缺 Key 时高亮“获取 FtShare Key”及同款悬浮效果
+
+### Components
+
+- `@dsh-ft/dsh-fft-settings`：0.8.7 → 0.8.8
+- `@dsh-ft/dsh-fft-ftshare`：0.4.12 → 0.4.13
+- `@dsh-ft/dsh-fft-paper-trading`：0.14.0 → 0.14.1
+- `@dsh-ft/dsh-fft-watchlist`：0.2.0 → 0.2.1
+- `@dsh-ft/dsh-fft-gallery`：0.1.6（不变）
+- `@dsh-ft/dsh-fft-plot`：0.2.0（不变）
+- `superkline`：0.9.0（不变）
+
 ## [1.6.1] - 2026-12-25
 
 自选新增行内行情指标、可独立展开的完整详情卡与全局可用的 Agent 工具，优化首次打开行情加载、交易时段外刷新、默认自选和详情卡视觉；修复新版 DSH 下自选工具掩码失效。自选组件升至 0.2.0。
@@ -733,3 +757,4 @@ K 线改由上游 `0.6.11` 提供，FT 定制构建退场；本次只更新装�
 [1.5.4]: https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/compare/v1.5.3...v1.5.4
 [1.6.0]: https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/compare/v1.5.4...v1.6.0
 [1.6.1]: https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/compare/v1.6.0...v1.6.1
+[1.6.2]: https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/compare/v1.6.1...v1.6.2
