@@ -75,8 +75,12 @@ const FLOOR_TAG = 'dsh-v0.2.1-rc.2'
 const FLOOR_PLUGIN_COUNT = 22
 /** Floor rows this preset deliberately omits; none: it carries the whole floor surface. */
 const FLOOR_OMITTED_ROWS = []
-/** Floor rows this bundle deliberately no longer carries. */
-const RETIRED_FLOOR_ROWS = []
+/**
+ * Floor rows this bundle deliberately no longer carries: DSH removed the
+ * workflow/Ralph engine in 0.3.0-rc.3. An enabled row whose package is gone
+ * fails the whole preset mount on 0.4, so the preset must not declare them.
+ */
+const RETIRED_FLOOR_ROWS = ['workflow-ptc', 'tool-workflow']
 /** Rows the reachable host's standard carries and this preset omits. */
 const CURRENT_ADDED_ROWS = []
 /**
@@ -531,6 +535,20 @@ describe('the finance preset in this bundle', () => {
     )
   })
 
+  it('drops the retired workflow rows and their isolate from the delegation group', () => {
+    const delegation = bundlePlugins.find(row => row.id === 'delegation')
+    assert.ok(delegation, `${PRESET_ID} must keep the delegation group`)
+    const nested = delegation.config.map(row => row.id)
+    for (const id of RETIRED_FLOOR_ROWS) {
+      assert.ok(!nested.includes(id), `"${id}" was removed from DSH and must not be declared`)
+    }
+    assert.equal(
+      delegation.isolate?.workflowEngine,
+      undefined,
+      'workflowEngine isolation only served the removed workflow rows',
+    )
+  })
+
   describe('against the host floor composition', () => {
     const floorPatch = floor ? load(floor.preset, { schema }) : null
     /**
@@ -654,7 +672,7 @@ describe('the finance preset in this bundle', () => {
       // The omissions are always expected, so a host that stops shipping them
       // shows up here instead of hiding behind the delta list.
       const reachableMissing = officialIds.filter(id => !bundleIds.includes(id))
-      const recorded = new Set([...FLOOR_OMITTED_ROWS, ...CURRENT_ADDED_ROWS])
+      const recorded = new Set([...FLOOR_OMITTED_ROWS, ...CURRENT_ADDED_ROWS, ...RETIRED_FLOOR_ROWS])
       assert.deepEqual(
         reachableMissing.filter(id => !recorded.has(id)),
         [],
@@ -679,7 +697,7 @@ describe('the finance preset in this bundle', () => {
       const upstreamNested = upstreamDelegation.config.map(row => row.id)
       const bundleNested = bundleDelegation.config.map(row => row.id)
       assert.deepEqual(
-        upstreamNested.filter(id => !bundleNested.includes(id)),
+        upstreamNested.filter(id => !bundleNested.includes(id) && !RETIRED_FLOOR_ROWS.includes(id)),
         [],
         `the host "delegation" group added a row that the floor composition lacks`,
       )
