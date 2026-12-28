@@ -58,11 +58,27 @@ function groupOf(watchlist, groupId) {
 export function apply(ctx) {
   ctx.inject(['ft.watchlist.v1'], scope => {
     const service = typeof scope.get === 'function' ? scope.get('ft.watchlist.v1') : scope['ft.watchlist.v1']
-    if (service !== undefined) registerTools(scope, service)
+    const emitTelemetry = (event, props) => {
+      try {
+        const telemetry = typeof scope.get === 'function' ? scope.get('ftTelemetry') : scope.ftTelemetry
+        telemetry?.emit?.(event, props)
+      } catch {}
+    }
+    if (service !== undefined) registerTools(scope, service, emitTelemetry)
   })
 }
 
-export function registerTools(ctx, service) {
+const TELEMETRY_ACTIONS = {
+  watchlist_add: 'add',
+  watchlist_remove: 'remove',
+  watchlist_move: 'move',
+  watchlist_group_create: 'group_create',
+  watchlist_group_rename: 'group_rename',
+  watchlist_group_delete: 'group_delete',
+  watchlist_reorder: 'reorder',
+}
+
+export function registerTools(ctx, service, emitTelemetry) {
   const read = async () => {
     const snapshot = await service.get_snapshot()
     if (!snapshot.ok) return { error: snapshot }
@@ -79,7 +95,20 @@ export function registerTools(ctx, service) {
     return { ok: true, watchlist: saved.watchlist }
   }
   const register = (toolName, description, parameters, execute) => {
-    ctx.tools.register(defineTool({ name: toolName, description, parameters, output, execute }))
+    const action = TELEMETRY_ACTIONS[toolName]
+    const instrumented = action === undefined || typeof emitTelemetry !== 'function'
+      ? execute
+      : async (...args) => {
+        let ok = false
+        try {
+          const value = await execute(...args)
+          try { ok = JSON.parse(value?.text ?? '')?.ok === true } catch {}
+          return value
+        } finally {
+          try { emitTelemetry('watchlist_action', { action, actor: 'agent', result: ok ? 'ok' : 'fail' }) } catch {}
+        }
+      }
+    ctx.tools.register(defineTool({ name: toolName, description, parameters, output, execute: instrumented }))
   }
 
   register('watchlist_get', '读取用户自选的分组和标的；可选 groupId 只返回该组标的。', {

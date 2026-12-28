@@ -72,10 +72,14 @@ describe('collectWorkbenchStatus', () => {
     const declared = generatedManifest.dependencies
     const names = Object.keys(declared)
     const floorOf = name => (/^>=\s*(\d+\.\d+\.\d+)/u.exec(declared[name]) ?? [null, '1.0.0'])[1]
+    const belowFloor = floor => {
+      const [major, minor, patch] = floor.split('.').map(Number)
+      return patch > 0 ? `${major}.${minor}.${patch - 1}` : minor > 0 ? `${major}.${minor - 1}.99` : '0.0.0'
+    }
     const versions = Object.fromEntries(names.map(name => [name, floorOf(name)]))
     // One dependency drifts below its floor, another does not resolve.
     const mismatched = names.find(name => declared[name].includes('paper')) ?? names[0]
-    versions[mismatched] = `${floorOf(mismatched).replace(/\d+$/u, value => String(Math.max(0, Number(value) - 1)))}`
+    versions[mismatched] = belowFloor(floorOf(mismatched))
     const missing = names.find(name => name !== mismatched)
     delete versions[missing]
 

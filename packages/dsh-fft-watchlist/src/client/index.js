@@ -32,6 +32,13 @@ window.__ModuleLoader__.load({
     const FINANCE_PRESET_ID = 'ft-finance'
     const FTSHARE_KEY_APPLY_URL = 'https://ftai.chat/?utm_source=dsh-fft&utm_medium=AI&utm_campaign=dsh'
 
+    function dispatchTelemetry(event, props = {}) {
+      try {
+        if (typeof window === 'undefined' || typeof CustomEvent !== 'function' || typeof window.dispatchEvent !== 'function') return
+        window.dispatchEvent(new CustomEvent('dsh-ft:telemetry', { detail: { event, props } }))
+      } catch {}
+    }
+
     // Private host DOM bridge for the Key card's secondary action. The host
     // exposes openSection only to its own settings slots; this mirrors the
     // user's clicks (account menu -> settings -> 金融终端) and only focuses the
@@ -613,7 +620,7 @@ window.__ModuleLoader__.load({
       syncQuotes()
     }
 
-    async function saveState(next) {
+    async function saveState(next, action) {
       let ok = false
       try {
         const body = await readJson(STATE_ROUTE, {
@@ -634,6 +641,7 @@ window.__ModuleLoader__.load({
       }
       notify()
       syncQuotes()
+      if (action !== undefined) dispatchTelemetry('watchlist_action', { action, actor: 'human', result: ok ? 'ok' : 'fail' })
       return ok
     }
 
@@ -1251,6 +1259,7 @@ window.__ModuleLoader__.load({
       const [openingSettings, setOpeningSettings] = useState(false)
       const alive = useRef(true)
       useEffect(() => () => { alive.current = false }, [])
+      useEffect(() => { dispatchTelemetry('key_guide_shown', { entry: 'watchlist' }) }, [])
       const openSettings = () => {
         if (openingSettings) return
         setOpeningSettings(true)
@@ -1280,6 +1289,7 @@ window.__ModuleLoader__.load({
                 target: '_blank',
                 rel: 'noopener noreferrer',
                 'aria-label': '获取 FtShare Key，在新页面打开',
+                onClick: () => dispatchTelemetry('key_apply_click', { entry: 'watchlist' }),
               },
                 h(FtBrandMark),
                 h('span', { className: 'ftw-key-swap', 'aria-hidden': 'true' },
@@ -1585,6 +1595,11 @@ window.__ModuleLoader__.load({
     function WatchlistTab({ useTabInfo } = {}) {
       const tabInfo = typeof useTabInfo === 'function' ? useTabInfo() : undefined
       const tabVisible = tabInfo?.tab?.visible !== false
+      // The tab is keepMounted: report each transition to visible, regardless
+      // of whether it was opened from the bottom bar or the right-sidebar guide.
+      useEffect(() => {
+        if (tabVisible) dispatchTelemetry('watchlist_open', {})
+      }, [tabVisible])
       const { watchlist: state, loadError: error, prefs: currentPrefs, quotes, quotesFetchedAt, quotesError, quotesErrorDetail, sparklines, sparklineReplaySeq, quoteRefreshing, searchFocusSeq, uiMessage, keyRequired, keyCardDismissed } = useStore()
       const [symbol, setSymbol] = useState('')
       const [busy, setBusy] = useState(false)
@@ -1822,17 +1837,20 @@ window.__ModuleLoader__.load({
               return (viewSort === 'change_desc' ? -1 : 1) * (leftRank - rightRank)
             })
       const applySort = async next => {
+        let ok = true
         if (next === 'name_asc' || next === 'name_desc') {
-          await savePrefs(latest => latest.viewSort === next ? latest : { ...latest, viewSort: next })
-          return
+          ok = await savePrefs(latest => latest.viewSort === next ? latest : { ...latest, viewSort: next })
+        } else {
+          if (state.sort !== next) {
+            const nextState = cloneState()
+            nextState.sort = next
+            ok = await saveState(nextState)
+          }
+          if (ok) ok = await savePrefs(latest => latest.viewSort === '' ? latest : { ...latest, viewSort: '' })
         }
-        if (state.sort !== next) {
-          const nextState = cloneState()
-          nextState.sort = next
-          if (!(await saveState(nextState))) return
-        }
-        await savePrefs(latest => latest.viewSort === '' ? latest : { ...latest, viewSort: '' })
+        dispatchTelemetry('watchlist_action', { action: 'reorder', actor: 'human', result: ok ? 'ok' : 'fail' })
       }
+      const reportActionFail = action => dispatchTelemetry('watchlist_action', { action, actor: 'human', result: 'fail' })
       const openGroupDialog = (mode, group, trigger) => {
         setGroupError('')
         setGroupComposing(false)
@@ -1846,9 +1864,13 @@ window.__ModuleLoader__.load({
       }
       const addSearchHit = async result => {
         if (busy) return
-        if (items.some(item => item.symbol.toUpperCase() === result.symbol.toUpperCase())) return
+        if (items.some(item => item.symbol.toUpperCase() === result.symbol.toUpperCase())) {
+          reportActionFail('add')
+          return
+        }
         const next = cloneState()
         if (next.items.length >= 200) {
+          reportActionFail('add')
           setSearchError('自选已达到 200 条上限')
           setSearchErrorDetail('')
           return
@@ -1856,7 +1878,7 @@ window.__ModuleLoader__.load({
         const normalized = result.symbol.toUpperCase()
         next.items.push({ symbol: normalized, name: result.name || result.symbol, groupId })
         setBusy(true)
-        if (!(await saveState(next))) {
+        if (!(await saveState(next, 'add'))) {
           setBusy(false)
           return
         }
@@ -1885,24 +1907,28 @@ window.__ModuleLoader__.load({
       const remove = async item => {
         const next = cloneState()
         next.items = next.items.filter(other => !(other.symbol === item.symbol && other.groupId === item.groupId))
-        if (!(await saveState(next))) return
+        if (!(await saveState(next, 'remove'))) return
         void pruneBarPrefsForState(next)
         showMessage(`已移除 ${item.name}`)
       }
       const submitGroupDialog = async () => {
         if (groupDialog === null) return
         const clean = groupDialog.name.trim()
+        const groupAction = groupDialog.mode === 'create' ? 'group_create' : 'group_rename'
         if (clean === '') {
+          reportActionFail(groupAction)
           setGroupError('请输入分组名称')
           return
         }
         if (state.groups.some(group => group.id !== groupDialog.groupId && group.name === clean)) {
+          reportActionFail(groupAction)
           setGroupError('该分组已存在')
           return
         }
         const next = cloneState()
         if (groupDialog.mode === 'create') {
           if (next.groups.length >= 12) {
+            reportActionFail(groupAction)
             setGroupError('最多 12 个分组')
             return
           }
@@ -1912,7 +1938,7 @@ window.__ModuleLoader__.load({
         } else {
           next.groups = next.groups.map(group => group.id === groupDialog.groupId ? { ...group, name: clean } : group)
         }
-        if (!(await saveState(next))) {
+        if (!(await saveState(next, groupDialog.mode === 'create' ? 'group_create' : 'group_rename'))) {
           setGroupError(loadError === '' ? '保存分组失败，请重试' : loadError)
           return
         }
@@ -1925,7 +1951,7 @@ window.__ModuleLoader__.load({
         next.items = next.items.filter(item => item.groupId !== deleteGroupTarget)
         if (next.activeGroupId === deleteGroupTarget) next.activeGroupId = 'default'
         setDeleteGroupTarget(null)
-        if (!(await saveState(next))) return
+        if (!(await saveState(next, 'group_delete'))) return
         void pruneBarPrefsForState(next)
       }
       const selectGroup = async id => {
@@ -1942,7 +1968,7 @@ window.__ModuleLoader__.load({
         if (sourceIndex < 0 || targetIndex < 0) return
         const [moved] = next.groups.splice(sourceIndex, 1)
         next.groups.splice(targetIndex, 0, moved)
-        await saveState(next)
+        await saveState(next, 'reorder')
       }
       const moveGroup = async (id, direction) => {
         const index = state.groups.findIndex(group => group.id === id)
@@ -1954,7 +1980,7 @@ window.__ModuleLoader__.load({
         groups[index] = groups[target]
         groups[target] = moved
         next.groups = groups
-        await saveState(next)
+        await saveState(next, 'reorder')
       }
       const moveSymbolsToGroup = async (symbols, toGroupId) => {
         if (toGroupId === groupId || symbols.length === 0) return
@@ -1969,7 +1995,7 @@ window.__ModuleLoader__.load({
           moved += 1
         }
         if (moved === 0) return
-        if (!(await saveState(next))) return
+        if (!(await saveState(next, 'move'))) return
         setContextMenu(null)
         void pruneBarPrefsForState(next)
       }
@@ -1979,7 +2005,7 @@ window.__ModuleLoader__.load({
         const next = cloneState()
         next.items = next.items.filter(item => !(item.groupId === groupId && removed.has(item.symbol)))
         setContextMenu(null)
-        if (!(await saveState(next))) return
+        if (!(await saveState(next, 'remove'))) return
         void pruneBarPrefsForState(next)
         showMessage(`已移除 ${symbols.length} 只标的`)
       }
@@ -1999,7 +2025,7 @@ window.__ModuleLoader__.load({
         groupItems.splice(targetIndex, 0, moved)
         let cursor = 0
         next.items = next.items.map(item => item.groupId === groupId ? groupItems[cursor++] : item)
-        await saveState(next)
+        await saveState(next, 'reorder')
       }
       const moveItemBy = async (itemSymbol, direction, edge) => {
         const next = cloneState()
@@ -2012,7 +2038,7 @@ window.__ModuleLoader__.load({
         groupItems.splice(target, 0, moved)
         let cursor = 0
         next.items = next.items.map(item => item.groupId === groupId ? groupItems[cursor++] : item)
-        if (!(await saveState(next))) return
+        if (!(await saveState(next, 'reorder'))) return
         setContextMenu(null)
       }
       const deletingGroup = deleteGroupTarget === null

@@ -36,9 +36,16 @@ import {
   type RuntimeConfigView,
   type RuntimeContext,
 } from './runtime.js'
+import {
+  createTelemetry,
+  createTelemetryRoute,
+  createTelemetrySettingsRoute,
+  type TelemetryService,
+} from './telemetry.js'
 
 export * from './status.js'
 export { RUNTIME_ROUTE } from './runtime.js'
+export { TELEMETRY_ROUTE, TELEMETRY_SETTINGS_ROUTE } from './telemetry.js'
 
 /** Package name the Loader and the plugin manager show. */
 export const name = '@dsh-ft/finance-all-in-one'
@@ -72,6 +79,9 @@ export interface WorkbenchContext extends WorkbenchHostLike {
   get(name: string): unknown
   pluginPackages?: PackageLookupLike
   inject(names: readonly string[], callback: (scope: InjectScopeLike) => void): unknown
+  provide?(name: string, value: unknown): void
+  on?(event: string, listener: (...args: any[]) => void, options?: { global?: boolean }): unknown
+  effect?(setup: () => () => unknown, label?: string): unknown
 }
 
 /** JSON response helper. */
@@ -138,7 +148,11 @@ export function createWorkbenchRoute(collect: () => Promise<WorkbenchStatus>): F
  * @param baseUrl - the bundle module URL, used to resolve the chart package.
  * @returns the exact Fetch route.
  */
-export function createRuntimeRoute(ctx: RuntimeContext & { get?(name: string): unknown }, baseUrl: string): FetchRouteLike {
+export function createRuntimeRoute(
+  ctx: RuntimeContext & { get?(name: string): unknown },
+  baseUrl: string,
+  telemetry?: Pick<TelemetryService, 'emit'>,
+): FetchRouteLike {
   return {
     path: RUNTIME_ROUTE,
     methods: ['GET', 'POST'],
@@ -153,6 +167,17 @@ export function createRuntimeRoute(ctx: RuntimeContext & { get?(name: string): u
             collectRuntimeStatus({ fresh }),
             readApiKeyConfigured(ctx),
           ])
+          try {
+            if (telemetry !== undefined && (status.phase === 'ready' || status.phase === 'failed' || status.phase === 'cancelled')) {
+              const code = status.errorCode
+              telemetry.emit('runtime_result', {
+                result: status.phase,
+                ...(code === undefined ? {} : { code }),
+              }, { onceKey: `runtime_result:${status.phase}:${code ?? ''}` })
+            }
+          } catch {
+            /* telemetry never affects the runtime status route */
+          }
           let config: RuntimeConfigView | undefined
           let configError: string | undefined
           try {
@@ -197,6 +222,24 @@ export function createRuntimeRoute(ctx: RuntimeContext & { get?(name: string): u
   }
 }
 
+function createTelemetrySafely(): TelemetryService {
+  try {
+    return createTelemetry()
+  } catch {
+    return {
+      installId: '',
+      isNewInstall: false,
+      emit: () => false,
+      recordData() {},
+      async flush() {},
+      isAvailable: () => false,
+      isEnabled: () => false,
+      setEnabled: () => false,
+      dispose() {},
+    }
+  }
+}
+
 /**
  * Attach the workbench status route.
  *
@@ -206,6 +249,61 @@ export function createRuntimeRoute(ctx: RuntimeContext & { get?(name: string): u
  */
 export function apply(ctx: WorkbenchContext): void {
   const baseUrl = import.meta.url
+  const telemetry = createTelemetrySafely()
+  try {
+    ctx.provide?.('ftTelemetry', telemetry)
+  } catch {
+    /* optional service; absence only disables cross-plugin events */
+  }
+  try {
+    ctx.effect?.(() => () => telemetry.dispose(), 'finance-all-in-one: telemetry lifecycle')
+  } catch {
+    /* older hosts without effect still work; only timer cleanup is skipped */
+  }
+  try {
+    if (telemetry.isNewInstall) telemetry.emit('first_seen', {})
+  } catch {
+    /* telemetry never affects plugin startup */
+  }
+
+  const seenSessions = new Set<string>()
+  function rememberSession(id: string): void {
+    if (id === '' || seenSessions.has(id)) return
+    if (seenSessions.size >= 1000) {
+      const oldest = seenSessions.values().next().value
+      if (oldest !== undefined) seenSessions.delete(oldest)
+    }
+    seenSessions.add(id)
+  }
+  const onSession = ctx.on as
+    | ((event: string, listener: (...args: any[]) => void, options?: { global?: boolean }) => unknown)
+    | undefined
+  try {
+    onSession?.('session/created', (session: any) => {
+      try {
+        const header = session?.header
+        if (header?.agentPreset !== 'ft-finance' || header?.origin === 'subagent') return
+        const id = typeof session?.id === 'string' ? session.id : ''
+        if (id !== '' && seenSessions.has(id)) return
+        rememberSession(id)
+        telemetry.emit('finance_session', {})
+      } catch {
+        /* telemetry never affects sessions */
+      }
+    }, { global: true })
+    onSession?.('session/event', (session: any, event: any) => {
+      try {
+        const header = session?.header
+        if (header?.agentPreset !== 'ft-finance' || header?.origin === 'subagent') return
+        if (event?.type === 'user/message' && event?.data?.source?.kind === 'user') telemetry.emit('finance_message', {})
+      } catch {
+        /* telemetry never affects sessions */
+      }
+    }, { global: true })
+  } catch {
+    /* older hosts without event subscription simply skip finance-mode events */
+  }
+
   ctx.inject(['connection'], scope => {
     const connection = scope.get('connection') as HostConnectionLike | undefined
     if (connection === undefined || typeof connection.fetch?.register !== 'function') return
@@ -214,8 +312,16 @@ export function apply(ctx: WorkbenchContext): void {
       'finance-all-in-one: workbench status route',
     )
     scope.effect(
-      () => connection.fetch.register(createRuntimeRoute(ctx as WorkbenchContext & RuntimeContext, baseUrl)),
+      () => connection.fetch.register(createRuntimeRoute(ctx as WorkbenchContext & RuntimeContext, baseUrl, telemetry)),
       'finance-all-in-one: runtime status route',
+    )
+    scope.effect(
+      () => connection.fetch.register(createTelemetryRoute(telemetry)),
+      'finance-all-in-one: telemetry route',
+    )
+    scope.effect(
+      () => connection.fetch.register(createTelemetrySettingsRoute(telemetry)),
+      'finance-all-in-one: telemetry settings route',
     )
   })
 }

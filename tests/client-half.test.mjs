@@ -61,7 +61,7 @@ describe('browser half', () => {
     assert.ok(exportsObject.inject.includes('slots'))
   })
 
-  it('contributes the runtime and workbench cards to the existing FT settings page', () => {
+  it('contributes the runtime, workbench and telemetry cards to the existing FT settings page', () => {
     const spec = loadClient()
     const exportsObject = spec.factory(id => {
       if (id === 'react') return fakeReact()
@@ -85,15 +85,18 @@ describe('browser half', () => {
       }),
     }
     exportsObject.apply(ctx)
-    assert.deepEqual(injections, ['ftshare.settings.card', 'ftshare.settings.card', 'settings.onboarding', 'ftshare.settings.key-ready'])
+    assert.deepEqual(injections, ['ftshare.settings.card', 'ftshare.settings.card', 'ftshare.settings.card', 'settings.onboarding', 'ftshare.settings.key-ready'])
     const runtime = registrations.find(entry => entry.options.id === 'runtime')
     const workbench = registrations.find(entry => entry.options.id === 'workbench')
+    const telemetry = registrations.find(entry => entry.options.id === 'telemetry')
     const landing = registrations.find(entry => entry.key === 'settings.onboarding')
     assert.ok(runtime, 'runtime card was not registered')
     assert.equal(runtime.options.order, 0)
     assert.ok(workbench, 'workbench card was not registered')
     // Sits between the API Key card (10) and the request log card (20).
     assert.equal(workbench.options.order, 15)
+    assert.ok(telemetry, 'telemetry card was not registered')
+    assert.equal(telemetry.options.order, 25)
     assert.ok(landing, 'landing step was not registered')
     assert.equal(landing.options.id, 'ft-landing')
     assert.equal(landing.options.order, 10)

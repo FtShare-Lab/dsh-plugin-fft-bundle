@@ -15,8 +15,10 @@
  */
 import { type PackageLookupLike, type WorkbenchHostLike, type WorkbenchStatus } from './status.js';
 import { type RuntimeContext } from './runtime.js';
+import { type TelemetryService } from './telemetry.js';
 export * from './status.js';
 export { RUNTIME_ROUTE } from './runtime.js';
+export { TELEMETRY_ROUTE, TELEMETRY_SETTINGS_ROUTE } from './telemetry.js';
 /** Package name the Loader and the plugin manager show. */
 export declare const name = "@dsh-ft/finance-all-in-one";
 /** Scope of one exact Fetch route: the fields the host registry reads. */
@@ -36,6 +38,11 @@ export interface WorkbenchContext extends WorkbenchHostLike {
     get(name: string): unknown;
     pluginPackages?: PackageLookupLike;
     inject(names: readonly string[], callback: (scope: InjectScopeLike) => void): unknown;
+    provide?(name: string, value: unknown): void;
+    on?(event: string, listener: (...args: any[]) => void, options?: {
+        global?: boolean;
+    }): unknown;
+    effect?(setup: () => () => unknown, label?: string): unknown;
 }
 /**
  * Build the exact route the card reads.
@@ -55,7 +62,7 @@ export declare function createWorkbenchRoute(collect: () => Promise<WorkbenchSta
  */
 export declare function createRuntimeRoute(ctx: RuntimeContext & {
     get?(name: string): unknown;
-}, baseUrl: string): FetchRouteLike;
+}, baseUrl: string, telemetry?: Pick<TelemetryService, 'emit'>): FetchRouteLike;
 /**
  * Attach the workbench status route.
  *

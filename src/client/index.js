@@ -6,6 +6,14 @@ window.__ModuleLoader__.load({
     const React = require('react')
     const { useCallback, useEffect, useRef, useState } = React
     const h = React.createElement
+    const TELEMETRY_ROUTE = '/api/ft-telemetry/event'
+    const TELEMETRY_SETTINGS_ROUTE = '/api/ft-telemetry/settings'
+    function dispatchTelemetry(event, props = {}) {
+      try {
+        if (typeof window === 'undefined' || typeof CustomEvent !== 'function' || typeof window.dispatchEvent !== 'function') return
+        window.dispatchEvent(new CustomEvent('dsh-ft:telemetry', { detail: { event, props } }))
+      } catch {}
+    }
     // The onboarding step is mounted inside the settings layout. A portal keeps
     // its fixed backdrop relative to the viewport even when a parent transforms.
     const createPortal = (() => {
@@ -867,6 +875,9 @@ window.__ModuleLoader__.load({
 .ftw .ftw-columns > section { min-width:0; }
 .ftw .ftw-message { margin:12px 0 0; color:var(--ftshare-muted,#aeb2bd); }
 .ftw :is(button,a):focus-visible { outline:2px solid var(--ftshare-accent-on-surface,#b09a4f); outline-offset:3px; }
+.ftw .ftw-toggle { display:flex; align-items:center; gap:8px; margin:12px 0 0; cursor:pointer; }
+.ftw .ftw-toggle input { accent-color:var(--ftshare-accent-on-surface,#b09a4f); }
+.ftw .ftw-toggle input:disabled { cursor:not-allowed; }
 @media(max-width:760px) { .ftw .ftw-columns { grid-template-columns:minmax(0,1fr); gap:0; } }
 @media(max-width:540px) { .ftw .ftw-row { grid-template-columns:12px minmax(0,1fr); } .ftw .ftw-row dd { grid-column:2; } }
 `
@@ -1156,6 +1167,11 @@ window.__ModuleLoader__.load({
       const slide = LANDING_SLIDES[index]
 
       useEffect(() => {
+        if (done) return
+        dispatchTelemetry('onboarding_shown', {})
+      }, [done])
+
+      useEffect(() => {
         if (!done) return
         complete()
       }, [done, complete])
@@ -1207,7 +1223,8 @@ window.__ModuleLoader__.load({
 
       if (done) return null
 
-      function finish(openSettings = false) {
+      function finish(openSettings = false, action = 'close') {
+        if (action === 'close' || action === 'settings') dispatchTelemetry('onboarding_action', { action })
         markLandingSeen()
         complete()
         if (openSettings) openSection('dsh-fft')
@@ -1312,7 +1329,7 @@ window.__ModuleLoader__.load({
                     target: '_blank',
                     rel: 'noopener noreferrer',
                     'aria-label': LANDING.register + pick('，在新页面打开', ', opens in a new tab'),
-                    onClick: () => finish(true),
+                    onClick: () => { dispatchTelemetry('key_apply_click', { entry: 'welcome' }); finish(true, 'apply') },
                   },
                     h('span', { className: 'ftl-cta-swap', 'aria-hidden': 'true' },
                       h('span', { className: 'ftl-cta-idle' }, LANDING.register),
@@ -1324,7 +1341,7 @@ window.__ModuleLoader__.load({
                   key: kind,
                   type: 'button',
                   className: `ftl-btn${primary ? ' primary' : ' secondary'}`,
-                  onClick: () => finish(true),
+                  onClick: () => finish(true, 'settings'),
                 }, LANDING.configure)
               }),
             ),
@@ -1591,9 +1608,111 @@ window.__ModuleLoader__.load({
       }
     }
 
+    /** Anonymous usage telemetry preference card. Copy is a draft pending review. */
+    function TelemetryCard() {
+      const [phase, setPhase] = useState('loading')
+      const [available, setAvailable] = useState(true)
+      const [enabled, setEnabled] = useState(false)
+      const [busy, setBusy] = useState(false)
+      const [message, setMessage] = useState('')
+      const load = useCallback(async () => {
+        try {
+          const response = await fetch(TELEMETRY_SETTINGS_ROUTE, { headers: { accept: 'application/json' } })
+          const body = await response.json().catch(() => undefined)
+          if (!response.ok || body?.ok !== true) throw new Error(body?.error?.message ?? body?.error ?? `HTTP ${response.status}`)
+          setAvailable(body.available !== false)
+          setEnabled(body.enabled === true)
+          setPhase('ready')
+        } catch (error) {
+          setPhase('error')
+          setMessage(error instanceof Error ? error.message : String(error))
+        }
+      }, [])
+      useEffect(() => { void load() }, [load])
+      const update = async next => {
+        if (busy || !available) return
+        setBusy(true)
+        setMessage('')
+        try {
+          const response = await fetch(TELEMETRY_SETTINGS_ROUTE, {
+            method: 'POST',
+            headers: { accept: 'application/json', 'content-type': 'application/json' },
+            body: JSON.stringify({ enabled: next }),
+          })
+          const body = await response.json().catch(() => undefined)
+          if (!response.ok || body?.ok !== true) throw new Error(body?.error?.message ?? body?.error ?? `HTTP ${response.status}`)
+          setAvailable(body.available !== false)
+          setEnabled(body.enabled === true)
+          setPhase('ready')
+        } catch (error) {
+          setMessage(pick('保存失败：', 'Could not save: ') + (error instanceof Error ? error.message : String(error)))
+        } finally {
+          setBusy(false)
+        }
+      }
+      return h('section', { className: 'ftshare-settings ftw', 'data-ft-telemetry-card': '' },
+        h('style', null, CSS),
+        h('header', null, h('h2', null, pick('匿名使用统计', 'Anonymous usage statistics'))),
+        h('div', { className: 'ftshare-card' },
+          h('p', { className: 'ftw-detail' }, pick(
+            '仅发送功能使用与错误计数，不含对话、Key、自选或交易数据。',
+            'Sends feature usage and error counts only. No conversations, keys, watchlists or trading data.',
+          )),
+          phase === 'loading'
+            ? h('p', { className: 'ftw-detail', role: 'status' }, pick('正在读取…', 'Loading…'))
+            : phase === 'error'
+              ? h('p', { className: 'ftw-detail', role: 'alert' }, pick('读取失败：', 'Could not load: ') + message)
+              : h('label', { className: 'ftw-toggle' },
+                  h('input', {
+                    type: 'checkbox',
+                    checked: enabled,
+                    disabled: busy || !available,
+                    onChange: () => { void update(!enabled) },
+                    'aria-describedby': 'ftw-telemetry-note',
+                  }),
+                  h('span', null, available ? pick('开启匿名使用统计', 'Share anonymous usage data') : pick('当前不可用', 'Unavailable')),
+                ),
+          phase === 'ready'
+            ? h('p', { className: 'ftw-detail', id: 'ftw-telemetry-note', role: 'status' },
+                available
+                  ? enabled
+                    ? pick('已开启。', 'On.')
+                    : pick('已关闭；关闭后立即停止上报并清空待发数据。', 'Off; reports stop immediately and queued data is cleared.')
+                  : pick('当前不可用，无法在此开启。', 'Unavailable; cannot be enabled here.'))
+            : null,
+          phase === 'ready' && message !== '' ? h('p', { className: 'ftw-message', role: 'status' }, message) : null,
+        ),
+      )
+    }
+
     /** Browser context this card requires: the slots service plus the page's fetch. */
     function apply(ctx) {
       let workspaceScope
+      if (typeof window !== 'undefined' && typeof window.addEventListener === 'function' && window.__dshFtTelemetryBound !== true) {
+        try {
+          window.__dshFtTelemetryBound = true
+          window.addEventListener('dsh-ft:telemetry', event => {
+            try {
+              const detail = event?.detail
+              if (detail === null || typeof detail !== 'object' || typeof detail.event !== 'string') return
+              const body = JSON.stringify({
+                event: detail.event,
+                props: detail.props !== null && typeof detail.props === 'object' && !Array.isArray(detail.props) ? detail.props : {},
+              })
+              if (typeof fetch === 'function') {
+                void fetch(TELEMETRY_ROUTE, {
+                  method: 'POST',
+                  headers: { 'content-type': 'application/json' },
+                  body,
+                  keepalive: true,
+                }).catch(() => {})
+              }
+            } catch {}
+          })
+        } catch {
+          window.__dshFtTelemetryBound = false
+        }
+      }
       ctx.slots.inject(CARD_SLOT, () => ctx.slots.register({
         name: CARD_SLOT,
         id: 'runtime',
@@ -1604,6 +1723,11 @@ window.__ModuleLoader__.load({
         id: CARD_ID,
         order: CARD_ORDER,
       }, WorkbenchCard))
+      ctx.slots.inject(CARD_SLOT, () => ctx.slots.register({
+        name: CARD_SLOT,
+        id: 'telemetry',
+        order: 25,
+      }, TelemetryCard))
       // The first-run carousel is bundle-owned: the shared settings plugin only
       // declares the slot and stays free of bundle-specific copy.
       ctx.slots.inject(LANDING_SLOT, () => ctx.slots.register({

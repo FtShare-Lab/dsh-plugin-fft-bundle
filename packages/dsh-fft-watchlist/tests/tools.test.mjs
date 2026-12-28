@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { registerTools } from '../lib/tools.js'
 import { maskPlan } from '../lib/mask.js'
 
-function harness() {
+function harness(emitTelemetry) {
   let state = {
     version: 1,
     revision: 0,
@@ -26,12 +26,12 @@ function harness() {
   }
   registerTools({
     tools: { register(definition) { registered.set(definition.name, definition) } },
-  }, service)
+  }, service, emitTelemetry)
   const call = async (name, args = {}) => {
     const result = await registered.get(name).execute(args, {})
     return JSON.parse(result.text)
   }
-  return { call, state: () => state }
+  return { call, state: () => state, registered }
 }
 
 test('agent tools manage groups and memberships through revisioned writes', async () => {
@@ -68,4 +68,50 @@ test('agent reorder requires a complete order and keeps names aligned', async ()
 test('mask targets only the two K-line watchlist tools', () => {
   const visible = ['mcp__dsh-kline__get_watchlist', 'mcp__dsh-kline__save_watchlist', 'mcp__dsh-kline__scan_kline', 'watchlist_get']
   assert.deepEqual(maskPlan(visible), ['mcp__dsh-kline__get_watchlist', 'mcp__dsh-kline__save_watchlist'])
+})
+
+test('agent tools report watchlist_action with actor=agent and ok/fail', async () => {
+  const events = []
+  const { call } = harness((event, props) => events.push({ event, props }))
+  assert.equal((await call('watchlist_get')).ok, true)
+  assert.deepEqual(events, [], 'watchlist_get is not a write action')
+
+  const created = await call('watchlist_group_create', { name: '核心' })
+  assert.equal(created.ok, true)
+  const groupId = created.groupId
+  assert.equal((await call('watchlist_add', { symbol: '600519.XSHG', name: '贵州茅台', groupId })).ok, true)
+  assert.equal((await call('watchlist_add', { symbol: '600519.XSHG', groupId })).ok, false)
+  assert.equal((await call('watchlist_move', { symbol: '600519.XSHG', fromGroupId: groupId, toGroupId: 'default' })).ok, true)
+  assert.equal((await call('watchlist_group_rename', { groupId, name: '观察' })).ok, true)
+  assert.equal((await call('watchlist_group_delete', { groupId: 'default' })).ok, false)
+  assert.equal((await call('watchlist_group_delete', { groupId })).ok, true)
+  await call('watchlist_add', { symbol: '600519.XSHG' })
+  await call('watchlist_add', { symbol: '00700.HK' })
+  assert.equal((await call('watchlist_reorder', { kind: 'item', groupId: 'default', order: ['00700.HK'] })).ok, false)
+  assert.equal((await call('watchlist_reorder', { kind: 'item', groupId: 'default', order: ['00700.HK', '600519.XSHG'] })).ok, true)
+  assert.equal((await call('watchlist_remove', { symbol: '600519.XSHG', groupId: 'default' })).ok, true)
+
+  const summary = events.map(({ props }) => [props.action, props.actor, props.result])
+  assert.deepEqual(summary, [
+    ['group_create', 'agent', 'ok'],
+    ['add', 'agent', 'ok'],
+    ['add', 'agent', 'fail'],
+    ['move', 'agent', 'ok'],
+    ['group_rename', 'agent', 'ok'],
+    ['group_delete', 'agent', 'fail'],
+    ['group_delete', 'agent', 'ok'],
+    ['add', 'agent', 'fail'],
+    ['add', 'agent', 'ok'],
+    ['reorder', 'agent', 'fail'],
+    ['reorder', 'agent', 'ok'],
+    ['remove', 'agent', 'ok'],
+  ])
+})
+
+test('tool telemetry is optional and a throwing sink never changes results', async () => {
+  const noSink = harness()
+  assert.equal((await noSink.call('watchlist_add', { symbol: '600519.XSHG' })).ok, true)
+  const broken = harness(() => { throw new Error('telemetry down') })
+  const result = await broken.call('watchlist_add', { symbol: '600519.XSHG' })
+  assert.equal(result.ok, true)
 })
