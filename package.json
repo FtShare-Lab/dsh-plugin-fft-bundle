@@ -1,6 +1,6 @@
 {
   "name": "@dsh-ft/finance-all-in-one",
-  "version": "1.6.2",
+  "version": "1.6.3",
   "description": "Financial workbench for DeepSeek Harness: 170+ free FtShare data interfaces, K-line charts, plotting and A-share/futures paper trading.",
   "license": "MIT",
   "author": "Ben <ben@ft.tech>",

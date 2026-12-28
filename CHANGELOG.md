@@ -4,6 +4,14 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循
 [SemVer](https://semver.org/lang/zh-CN/)。
 
+## [1.6.3] - 2026-12-28
+
+修复 DSH 0.4.0-rc.1 下金融模式预设因仍挂载已移除的 workflow 插件而整体不可用的问题。
+
+### Fixed
+
+- 修复金融模式在 DSH 0.4.0 下无法挂载
+
 ## [1.6.2] - 2026-12-26
 
 FtShare Key 全量准入落地到自选、模拟盘与欢迎页：无 Key 时自选与模拟盘统一显示蓝色引导卡，可免费获取 FtShare Key 或一键打开金融终端设置；模拟盘取消页头常驻品牌胶囊；欢迎页优先引导获取 Key，并采用同款悬浮效果。依赖下界抬到 settings 0.8.8、ftshare 0.4.13、paper 0.14.1、watchlist 0.2.1。
@@ -758,3 +766,4 @@ K 线改由上游 `0.6.11` 提供，FT 定制构建退场；本次只更新装�
 [1.6.0]: https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/compare/v1.5.4...v1.6.0
 [1.6.1]: https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/compare/v1.6.0...v1.6.1
 [1.6.2]: https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/compare/v1.6.1...v1.6.2
+[1.6.3]: https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/compare/v1.6.2...v1.6.3
