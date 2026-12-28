@@ -4,6 +4,28 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循
 [SemVer](https://semver.org/lang/zh-CN/)。
 
+## [1.6.4] - 2026-12-28
+
+新增匿名使用统计，默认开启，可在设置页关闭或设环境变量 `FAIO_TELEMETRY=off` 停用；覆盖首屏、Key 配置、数据取数、运行环境、金融会话、自选与模拟盘。事件保留 90 天后自动删除。依赖下界抬到 settings 0.8.9、ftshare 0.4.14、paper 0.14.2；自选升至 0.2.2。
+
+### Added
+
+- 新增匿名使用统计，可在设置页关闭
+
+### Changed
+
+- 设置页可关闭匿名使用统计，关闭后清空待发数据
+
+### Components
+
+- `@dsh-ft/dsh-fft-settings`：0.8.8 → 0.8.9
+- `@dsh-ft/dsh-fft-ftshare`：0.4.13 → 0.4.14
+- `@dsh-ft/dsh-fft-paper-trading`：0.14.1 → 0.14.2
+- `@dsh-ft/dsh-fft-watchlist`：0.2.1 → 0.2.2
+- `@dsh-ft/dsh-fft-gallery`：0.1.6（不变）
+- `@dsh-ft/dsh-fft-plot`：0.2.0（不变）
+- `superkline`：0.9.0（不变）
+
 ## [1.6.3] - 2026-12-28
 
 修复 DSH 0.4.0-rc.1 下金融模式预设因仍挂载已移除的 workflow 插件而整体不可用的问题。
@@ -767,3 +789,4 @@ K 线改由上游 `0.6.11` 提供，FT 定制构建退场；本次只更新装�
 [1.6.1]: https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/compare/v1.6.0...v1.6.1
 [1.6.2]: https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/compare/v1.6.1...v1.6.2
 [1.6.3]: https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/compare/v1.6.2...v1.6.3
+[1.6.4]: https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/compare/v1.6.3...v1.6.4
